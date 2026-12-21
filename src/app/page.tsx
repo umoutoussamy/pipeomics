@@ -1,69 +1,122 @@
-import Image from "next/image";
+import Link from "next/link";
+import { DATA_TYPES } from "@/lib/types";
+import { tools, templates } from "@/lib/catalog";
+import { DataTypeIcon } from "@/components/DataTypeIcon";
+import { PipelineCard } from "@/components/PipelineCard";
+import { Arrow, Container, FormatChip, ProBadge, SectionTitle } from "@/components/ui";
+
+const TYPE_BLURB: Record<string, string> = {
+  DNA: "Alignment, variant calling, assembly",
+  RNA: "Quantification, splicing, expression",
+  Proteins: "Search, alignment, phylogeny",
+  Metagenomics: "Taxonomic profiling, assembly",
+  Structure: "Prediction, conversion",
+};
+
+const STEPS = [
+  ["Find the tool", "Search the catalog by name, task or file format. Every tool has one page: what it does, how to install it and a command ready to copy."],
+  ["Check the formats", "Each page lists exactly which formats the tool reads and writes, with links to plain-language format sheets."],
+  ["Chain and run", "In the Pro builder, chain tools together. Mismatched formats are converted automatically, with a warning if information would be lost."],
+];
 
 export default function Home() {
   return (
-    <div className="flex flex-col flex-1 items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex flex-1 w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert h-5 w-[100px]"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the{" "}
-            <code className="rounded bg-black/[.06] px-1.5 py-0.5 font-mono text-[0.9em] dark:bg-white/[.08]">
-              page.tsx
-            </code>{" "}
-            file.
-          </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Learning
-            </a>{" "}
-            center.
+    <>
+      <section className="border-b border-bd bg-sf">
+        <div className="mx-auto max-w-7xl px-4 sm:px-8 pt-20 pb-20 flex flex-col items-center text-center gap-5">
+          <span className="font-mono text-[13px] text-ac px-3 py-1 rounded-full bg-acs">The open atlas of bioinformatics tools</span>
+          <h1 className="font-display m-0 text-5xl sm:text-6xl leading-[1.05] font-bold max-w-3xl">Every bioinformatics tool, decoded.</h1>
+          <p className="m-0 text-lg sm:text-[19px] text-mu max-w-2xl">
+            How to install it, what it reads, what it writes, and how to chain it with others into a pipeline that actually runs.
           </p>
-        </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert h-[14px] w-4"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={14}
+          <form role="search" action="/tools" className="w-full max-w-2xl flex gap-2 mt-2">
+            <label htmlFor="q" className="sr-only">Search tools and formats</label>
+            <input
+              id="q"
+              name="q"
+              type="search"
+              placeholder="Find a tool or a format… e.g. FastQC, BAM, variant calling"
+              className="flex-1 min-w-0 h-14 px-4 rounded-xl border border-bd bg-bg text-tx text-base"
             />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
+            <button type="submit" className="min-h-14 px-5 rounded-xl bg-ac text-sf font-semibold cursor-pointer hover:opacity-90">
+              Search
+            </button>
+          </form>
+          <div className="flex flex-wrap gap-2 justify-center items-center text-mu text-sm">
+            Popular formats:
+            {["fastq", "fasta", "bam", "vcf", "gtf"].map((f) => (
+              <FormatChip key={f} id={f} />
+            ))}
+          </div>
+          <div className="flex flex-wrap gap-3 justify-center mt-2">
+            <Link href="/tools" className="inline-flex items-center min-h-12 px-5 rounded-xl font-semibold border border-bd text-tx hover:bg-sf2">
+              Browse the catalog
+            </Link>
+            <Link href="/builder" className="inline-flex items-center gap-2 min-h-12 px-5 rounded-xl font-semibold bg-tx text-bg hover:opacity-90">
+              Build a pipeline <ProBadge />
+            </Link>
+          </div>
         </div>
-      </main>
-    </div>
+      </section>
+
+      <Container className="pt-14">
+        <SectionTitle>Browse by data type</SectionTitle>
+        <div className="grid gap-4 grid-cols-[repeat(auto-fit,minmax(210px,1fr))]">
+          {DATA_TYPES.map((dt) => {
+            const top = tools
+              .filter((t) => t.dataTypes.includes(dt))
+              .sort((a, b) => b.popularity - a.popularity)
+              .slice(0, 3);
+            return (
+              <Link key={dt} href={`/tools?type=${dt}`} className="bg-sf border border-bd rounded-2xl p-5 text-tx flex flex-col gap-2.5 hover:border-ac transition-colors">
+                <DataTypeIcon type={dt} />
+                <span className="font-display text-lg font-semibold">{dt}</span>
+                <span className="text-mu text-sm">{TYPE_BLURB[dt]}</span>
+                <span className="font-mono text-xs text-mu">{top.map((t) => t.name).join(" · ")}</span>
+              </Link>
+            );
+          })}
+        </div>
+      </Container>
+
+      <Container className="pt-14">
+        <SectionTitle>From a raw file to a result</SectionTitle>
+        <div className="grid gap-4 grid-cols-[repeat(auto-fit,minmax(280px,1fr))]">
+          {STEPS.map(([title, text], i) => (
+            <div key={title} className="bg-sf border border-bd rounded-2xl p-5 flex flex-col gap-2">
+              <span className="font-mono w-8 h-8 rounded-lg grid place-items-center bg-acs text-ac font-medium">{i + 1}</span>
+              <span className="font-display text-lg font-semibold">{title}</span>
+              <span className="text-mu">{text}</span>
+            </div>
+          ))}
+        </div>
+        <div className="bg-sf border border-bd rounded-2xl mt-4 p-5 flex flex-col gap-3.5">
+          <span className="text-[13px] text-mu">Example: germline variant calling, every link checked for format compatibility</span>
+          <div className="flex flex-wrap items-center gap-2.5">
+            <FormatChip id="fastq" />
+            {["fastp", "BWA-MEM2", "SAMtools sort", "GATK HaplotypeCaller"].map((name) => (
+              <span key={name} className="contents">
+                <Arrow />
+                <span className="px-3 py-2 rounded-lg bg-sf border border-bd font-semibold text-sm">{name}</span>
+              </span>
+            ))}
+            <Arrow />
+            <FormatChip id="vcf" on />
+          </div>
+        </div>
+      </Container>
+
+      <Container className="pt-14">
+        <div className="flex flex-wrap justify-between items-baseline gap-3 mb-4">
+          <SectionTitle>Ready-made pipelines</SectionTitle>
+          <Link className="link" href="/pipelines">See all templates</Link>
+        </div>
+        <div className="grid gap-4 grid-cols-[repeat(auto-fit,minmax(280px,1fr))]">
+          {templates.slice(0, 3).map((t) => (
+            <PipelineCard key={t.id} t={t} />
+          ))}
+        </div>
+      </Container>
+    </>
   );
 }

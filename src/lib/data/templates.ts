@@ -1,0 +1,68 @@
+import type { PipelineTemplate } from "../types";
+
+export const templates: PipelineTemplate[] = [
+  {
+    id: "germline-variants",
+    name: "Germline variant calling",
+    dataType: "DNA",
+    summary: "From raw reads to annotated SNPs and indels, following the usual short-read best practices.",
+    input: "fastq",
+    steps: ["fastp", "bwa-mem2", "samtools", "picard-markdup", "gatk-hc", "snpeff"],
+  },
+  {
+    id: "rnaseq-counts",
+    name: "Bulk RNA-seq differential expression",
+    dataType: "RNA",
+    summary: "Trim reads, align them with STAR, count reads per gene and test for differential expression.",
+    input: "fastq",
+    steps: ["fastp", "star", "featurecounts", "deseq2"],
+  },
+  {
+    id: "rnaseq-salmon",
+    name: "RNA-seq transcript quantification",
+    dataType: "RNA",
+    summary: "Fast transcript-level abundances with Salmon, without a full genome alignment.",
+    input: "fastq",
+    steps: ["fastp", "salmon"],
+  },
+  {
+    id: "bacterial-assembly",
+    name: "Bacterial genome assembly and annotation",
+    dataType: "DNA",
+    summary: "Assemble a bacterial genome de novo from short reads and annotate its genes.",
+    input: "fastq",
+    steps: ["fastp", "spades", "prokka"],
+  },
+  {
+    id: "chip-coverage",
+    name: "Coverage track (ChIP-seq, ATAC-seq)",
+    dataType: "DNA",
+    summary: "Align reads and build a normalised bigWig coverage track for a genome browser.",
+    input: "fastq",
+    steps: ["fastp", "bowtie2", "samtools", "bamcoverage"],
+  },
+  {
+    id: "metagenome-profile",
+    name: "Metagenome taxonomic profile",
+    dataType: "Metagenomics",
+    summary: "Clean shotgun reads and estimate which organisms are present.",
+    input: "fastq",
+    steps: ["fastp", "kraken2"],
+  },
+  {
+    id: "protein-phylogeny",
+    name: "Protein phylogeny",
+    dataType: "Proteins",
+    summary: "Align homologous protein sequences and infer a maximum-likelihood tree.",
+    input: "fasta",
+    steps: ["mafft", "iqtree"],
+  },
+  {
+    id: "structure-prediction",
+    name: "Protein structure prediction",
+    dataType: "Structure",
+    summary: "Predict the 3D structure of a protein from its amino-acid sequence.",
+    input: "fasta",
+    steps: ["alphafold"],
+  },
+];
