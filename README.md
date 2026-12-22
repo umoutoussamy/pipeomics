@@ -1,36 +1,23 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# PipeOmics
 
-## Getting Started
+The open atlas of bioinformatics tools: one page per tool (install, input and output formats, example command, compatible tools), one page per file format, ready-made pipelines, and a pipeline builder that checks format compatibility between steps.
 
-First, run the development server:
+## Run it locally
 
 ```bash
+npm install
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Then open http://localhost:3000.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Where things are
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+- `src/lib/data/` holds the catalog: `tools.ts`, `formats.ts`, `converters.ts` (format converters, with what each one loses) and `templates.ts` (ready-made pipelines). Adding a tool means adding an entry to `tools.ts`.
+- `src/lib/pipeline.ts` is the builder engine: it checks each link of a pipeline, finds the cheapest chain of converters when formats do not match (lossless conversions are preferred), and exports a pipeline as a shell script.
+- `src/components/builder/` is the builder UI. Any conversion that loses information opens a warning, and the user decides whether to continue.
 
-## Learn More
+## Not done yet
 
-To learn more about Next.js, take a look at the following resources:
-
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+- Running analyses on a server (the Run button explains this and offers the shell script instead).
+- Accounts and payments: the workspace stores pipelines in the browser, and prices are placeholders.
