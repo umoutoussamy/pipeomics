@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { converters, formats, getFormat, toolsReading, toolsWriting } from "@/lib/catalog";
+import { countByFormat } from "@/lib/full-catalog";
 import { impossible } from "@/lib/data/converters";
 import { Arrow, Card, Container, FormatChip } from "@/components/ui";
 import type { Tool } from "@/lib/types";
@@ -22,6 +23,7 @@ export default async function FormatPage({ params }: PageProps<"/formats/[id]">)
   if (!format) notFound();
   const readers = toolsReading(id);
   const writers = toolsWriting(id);
+  const { reads, writes } = countByFormat(id);
   const convs = converters.filter((c) => c.from === id || c.to === id);
   const cannot = impossible.filter((i) => i.from === id || i.to === id);
 
@@ -63,8 +65,8 @@ export default async function FormatPage({ params }: PageProps<"/formats/[id]">)
           </Card>
 
           <Card className="grid gap-5 sm:grid-cols-2">
-            <ToolColumn title={`Tools that read ${format.name}`} list={readers} />
-            <ToolColumn title={`Tools that write ${format.name}`} list={writers} />
+            <ToolColumn title={`Tools that read ${format.name}`} list={readers} more={{ n: reads, href: `/tools?input=${id}` }} />
+            <ToolColumn title={`Tools that write ${format.name}`} list={writers} more={{ n: writes, href: `/tools?output=${id}` }} />
           </Card>
         </div>
 
@@ -108,7 +110,7 @@ export default async function FormatPage({ params }: PageProps<"/formats/[id]">)
   );
 }
 
-function ToolColumn({ title, list }: { title: string; list: Tool[] }) {
+function ToolColumn({ title, list, more }: { title: string; list: Tool[]; more: { n: number; href: string } }) {
   return (
     <div className="flex flex-col gap-2">
       <h2 className="font-display text-lg font-semibold m-0">{title}</h2>
@@ -123,6 +125,9 @@ function ToolColumn({ title, list }: { title: string; list: Tool[] }) {
             </li>
           ))}
         </ul>
+      )}
+      {more.n > list.length && (
+        <Link className="link text-sm" href={more.href}>See all {more.n.toLocaleString("en")} in the catalog</Link>
       )}
     </div>
   );

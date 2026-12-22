@@ -13,6 +13,9 @@ export function Footer() {
           <Link className="link" href="/pipelines">Ready-made pipelines</Link>
           <Link className="link" href="/pricing">Pricing</Link>
         </span>
+        <span className="basis-full text-xs">
+          Tool data adapted from <a className="link" href="https://bio.tools" target="_blank" rel="noopener noreferrer">bio.tools</a> (<a className="link" href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer">CC BY 4.0</a>), <a className="link" href="https://bioconda.github.io" target="_blank" rel="noopener noreferrer">Bioconda</a> and Europe PMC.
+        </span>
       </div>
     </footer>
   );

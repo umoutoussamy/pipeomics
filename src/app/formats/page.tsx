@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { formats, toolsReading, toolsWriting } from "@/lib/catalog";
+import { formats } from "@/lib/catalog";
+import { countByFormat } from "@/lib/full-catalog";
 import { Container, PageHeader } from "@/components/ui";
 
 export const metadata: Metadata = { title: "File formats" };
@@ -22,7 +23,7 @@ export default function FormatsPage() {
                 </span>
                 <span className="text-mu text-sm flex-1">{f.summary}</span>
                 <span className="text-xs text-mu">
-                  Read by {toolsReading(f.id).length} · written by {toolsWriting(f.id).length} tools
+                  Read by {countByFormat(f.id).reads} · written by {countByFormat(f.id).writes} tools
                 </span>
               </Link>
             </li>

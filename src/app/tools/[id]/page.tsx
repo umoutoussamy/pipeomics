@@ -2,9 +2,14 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { tools, getTool, toolsAfter, toolsBefore, formatName } from "@/lib/catalog";
+import { curatedArticles, getRecord, isComplete, missingOf } from "@/lib/full-catalog";
+import { isPipelineReady } from "@/lib/data/pipeline-ready";
+import { CompleteBadge, ReadyBadge } from "@/components/badges";
+import { ArticleList, RecordPage } from "@/components/RecordPage";
 import { Card, Container, FormatChip, ProBadge } from "@/components/ui";
 import { CodeBlock } from "@/components/CodeBlock";
 
+/** Hand-checked tools are built ahead; the other pages are built on their first visit. */
 export function generateStaticParams() {
   return tools.map((t) => ({ id: t.id }));
 }
@@ -12,13 +17,20 @@ export function generateStaticParams() {
 export async function generateMetadata({ params }: PageProps<"/tools/[id]">): Promise<Metadata> {
   const { id } = await params;
   const t = getTool(id);
-  return t ? { title: t.name, description: t.summary } : {};
+  if (t) return { title: t.name, description: t.summary };
+  const r = getRecord(decodeURIComponent(id));
+  return r ? { title: r.name, description: r.description?.slice(0, 200) } : {};
 }
 
 export default async function ToolPage({ params }: PageProps<"/tools/[id]">) {
   const { id } = await params;
   const tool = getTool(id);
-  if (!tool) notFound();
+  if (!tool) {
+    const record = getRecord(decodeURIComponent(id));
+    if (!record) notFound();
+    return <RecordPage r={record} />;
+  }
+  const articles = curatedArticles(id);
   const before = toolsBefore(tool);
   const after = toolsAfter(tool);
 
@@ -31,6 +43,8 @@ export default async function ToolPage({ params }: PageProps<"/tools/[id]">) {
           </nav>
           <div className="flex flex-wrap items-center gap-3">
             <h1 className="font-display text-4xl sm:text-[44px] leading-tight font-bold m-0">{tool.name}</h1>
+            {isPipelineReady(tool.id) && <ReadyBadge />}
+            {isComplete({ missing: missingOf(tool) }) && <CompleteBadge />}
             {tool.dataTypes.map((d) => (
               <Link key={d} href={`/tools?type=${d}`} className="text-xs font-semibold text-mu uppercase tracking-wider border border-bd rounded-md px-2 py-0.5 hover:text-ac">
                 {d}
@@ -132,6 +146,12 @@ export default async function ToolPage({ params }: PageProps<"/tools/[id]">) {
             <Info label="License" value={tool.license} />
             <Info label="Latest version" value="See the official releases" />
           </Card>
+          {!tool.citation && articles.length > 0 && (
+            <Card className="flex flex-col gap-2 text-sm">
+              <span className="font-semibold">Articles</span>
+              <ArticleList list={articles} />
+            </Card>
+          )}
           {tool.citation && (
             <Card className="flex flex-col gap-2 text-sm">
               <span className="font-semibold">How to cite</span>
