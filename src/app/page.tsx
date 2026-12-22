@@ -1,6 +1,8 @@
 import Link from "next/link";
 import { DATA_TYPES } from "@/lib/types";
 import { tools, templates } from "@/lib/catalog";
+import { catalogStats, searchCatalog } from "@/lib/full-catalog";
+import { CompleteBadge } from "@/components/badges";
 import { DataTypeIcon } from "@/components/DataTypeIcon";
 import { PipelineCard } from "@/components/PipelineCard";
 import { Arrow, Container, FormatChip, ProBadge, SectionTitle } from "@/components/ui";
@@ -14,17 +16,19 @@ const TYPE_BLURB: Record<string, string> = {
 };
 
 const STEPS = [
-  ["Find the tool", "Search the catalog by name, task or file format. Every tool has one page: what it does, how to install it and a command ready to copy."],
-  ["Check the formats", "Each page lists exactly which formats the tool reads and writes, with links to plain-language format sheets."],
+  ["Find the tool", "Search the catalog by name, task or file format. Every tool has one page with what is known about it: what it does, how to install it, its license and its article."],
+  ["Check the formats", "Each page lists the formats the tool reads and writes when they are documented, with links to plain-language format sheets."],
   ["Chain and run", "In the builder, chain tools together. Mismatched formats are converted automatically, with a warning if information would be lost. Download the result as a script; running it on our servers is coming soon."],
 ];
 
 export default function Home() {
+  const { total, complete } = catalogStats();
+  const featured = searchCatalog({ badge: "complete" }).rows.slice(0, 6);
   return (
     <>
       <section className="border-b border-bd bg-sf">
         <div className="mx-auto max-w-7xl px-4 sm:px-8 pt-20 pb-20 flex flex-col items-center text-center gap-5">
-          <span className="font-mono text-[13px] text-ac px-3 py-1 rounded-full bg-acs">The open atlas of bioinformatics tools</span>
+          <span className="font-mono text-[13px] text-ac px-3 py-1 rounded-full bg-acs">{total.toLocaleString("en")} bioinformatics tools and counting</span>
           <h1 className="font-display m-0 text-5xl sm:text-6xl leading-[1.05] font-bold max-w-3xl">Every bioinformatics tool, decoded.</h1>
           <p className="m-0 text-lg sm:text-[19px] text-mu max-w-2xl">
             How to install it, what it reads, what it writes, and how to chain it with others into a pipeline that actually runs.
@@ -76,6 +80,24 @@ export default function Home() {
               </Link>
             );
           })}
+        </div>
+      </Container>
+
+      <Container className="pt-14">
+        <div className="flex flex-wrap justify-between items-baseline gap-3 mb-4">
+          <SectionTitle>Best documented tools</SectionTitle>
+          <Link className="link" href="/tools?badge=complete">See all {complete.toLocaleString("en")} complete pages</Link>
+        </div>
+        <div className="grid gap-4 grid-cols-[repeat(auto-fit,minmax(280px,1fr))]">
+          {featured.map((t) => (
+            <Link key={t.id} href={`/tools/${t.id}`} className="bg-sf border border-bd rounded-2xl p-5 text-tx flex flex-col gap-2 hover:border-ac transition-colors">
+              <span className="flex flex-wrap items-center gap-2">
+                <span className="font-display text-lg font-semibold">{t.name}</span>
+                <CompleteBadge />
+              </span>
+              <span className="text-mu text-sm">{t.summary}</span>
+            </Link>
+          ))}
         </div>
       </Container>
 

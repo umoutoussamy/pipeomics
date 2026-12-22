@@ -7,7 +7,8 @@ const nextConfig: NextConfig = {
   async headers() {
     return allowIndexing ? [] : [{ source: "/:path*", headers: [{ key: "X-Robots-Tag", value: "noindex, nofollow" }] }];
   },
-  /* config options here */
+  // The catalog files are read at request time, so they must be deployed with the server code.
+  outputFileTracingIncludes: { "/*": ["./data/catalog/**/*"] },
   cacheComponents: true,
   partialPrefetching: true,
   turbopack: {
