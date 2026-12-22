@@ -7,11 +7,11 @@ import { converters, formats, formatName, getConverter, getTemplate, getTool, de
 import {
   analyse,
   converterStep,
-  isLossy,
   newUid,
   stepName,
   stepOutput,
   toShellScript,
+  toolNumbers,
   toolStep,
   type Link as PipeLink,
   type Pipeline,
@@ -19,6 +19,7 @@ import {
 } from "@/lib/pipeline";
 import { loadSaved, savePipeline } from "@/lib/storage";
 import type { Converter } from "@/lib/types";
+import { ConversionLabel, ConverterIcon, ConverterMark, LossTag, ToolIcon } from "../converter";
 import { Arrow, FormatChip, ProBadge } from "../ui";
 import { LossDialog, type LossRequest } from "./LossDialog";
 
@@ -68,6 +69,9 @@ function BuilderView({ query }: { query: string }) {
   const [runOpen, setRunOpen] = useState(false);
 
   const analysis = useMemo(() => analyse(pipeline), [pipeline]);
+  const numbers = toolNumbers(pipeline.steps);
+  const toolCount = pipeline.steps.filter((s) => s.kind === "tool").length;
+  const converterCount = pipeline.steps.length - toolCount;
 
   function flash(msg: string) {
     setNotice(msg);
@@ -89,7 +93,8 @@ function BuilderView({ query }: { query: string }) {
 
   function addTool(toolId: string, index = pipeline.steps.length) {
     insertSteps(index, [toolStep(toolId)]);
-    flash(`${getTool(toolId)?.name} added at step ${index + 1}.`);
+    const before = pipeline.steps.slice(0, index).filter((s) => s.kind === "tool").length;
+    flash(`${getTool(toolId)?.name} added at step ${before + 1}.`);
   }
 
   function addConverter(id: string, index = pipeline.steps.length) {
@@ -202,15 +207,30 @@ function BuilderView({ query }: { query: string }) {
 
         {pipeline.steps.map((step, i) => (
           <div key={step.uid} className="flex flex-col">
-            <LinkView link={analysis.links[i]} onFix={(path) => requestConverters(i, path)} />
-            <StepCard
-              step={step}
-              index={i}
-              count={pipeline.steps.length}
-              onRemove={() => removeStep(step.uid)}
-              onMove={(to) => moveStep(step.uid, to)}
-              onOutput={(o) => setOutput(step.uid, o)}
+            <LinkView
+              link={analysis.links[i]}
+              besideConverter={step.kind === "converter" || pipeline.steps[i - 1]?.kind === "converter"}
+              onFix={(path) => requestConverters(i, path)}
             />
+            {step.kind === "converter" ? (
+              <ConverterConnector
+                step={step}
+                index={i}
+                count={pipeline.steps.length}
+                onRemove={() => removeStep(step.uid)}
+                onMove={(to) => moveStep(step.uid, to)}
+              />
+            ) : (
+              <ToolCard
+                step={step}
+                number={numbers[i]}
+                index={i}
+                count={pipeline.steps.length}
+                onRemove={() => removeStep(step.uid)}
+                onMove={(to) => moveStep(step.uid, to)}
+                onOutput={(o) => setOutput(step.uid, o)}
+              />
+            )}
             <DropZone index={i + 1} onDrop={onDrop} />
           </div>
         ))}
@@ -225,6 +245,16 @@ function BuilderView({ query }: { query: string }) {
       <aside aria-label="Pipeline status" className="flex flex-col gap-4">
         <div className="bg-sf border border-bd rounded-2xl p-4 flex flex-col gap-3 lg:sticky lg:top-4">
           <span className="font-display text-lg font-semibold">Status</span>
+          {pipeline.steps.length > 0 && (
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
+              <span className="inline-flex items-center gap-1.5 text-ac">
+                <ToolIcon /> {toolCount} {toolCount === 1 ? "tool" : "tools"}
+              </span>
+              <span className="inline-flex items-center gap-1.5 text-cv">
+                <ConverterIcon /> {converterCount} {converterCount === 1 ? "converter" : "converters"}
+              </span>
+            </div>
+          )}
           {pipeline.steps.length === 0 ? (
             <p className="m-0 text-sm text-mu">Add tools from the list, or drag them into the pipeline.</p>
           ) : analysis.ready ? (
@@ -297,7 +327,7 @@ function Palette({ onAddTool, onAddConverter }: { onAddTool: (id: string) => voi
   const convList = converters.filter((c) => !needle || `${c.from} ${c.to} ${c.tool}`.toLowerCase().includes(needle));
 
   return (
-    <aside aria-label="Tools to add" className="flex flex-col gap-3 lg:max-h-[calc(100vh-120px)] lg:sticky lg:top-4">
+    <aside aria-label="Tools and converters to add" className="flex flex-col gap-3 lg:max-h-[calc(100vh-120px)] lg:sticky lg:top-4">
       <div role="tablist" className="shrink-0 flex gap-1 bg-sf2 rounded-xl p-1">
         {(["tools", "converters"] as const).map((t) => (
           <button
@@ -306,14 +336,20 @@ function Palette({ onAddTool, onAddConverter }: { onAddTool: (id: string) => voi
             type="button"
             aria-selected={tab === t}
             onClick={() => setTab(t)}
-            className={`flex-1 min-h-9 rounded-lg text-sm font-medium cursor-pointer capitalize ${tab === t ? "bg-sf text-tx shadow-sm" : "text-mu"}`}
+            className={`flex-1 min-h-9 rounded-lg text-sm font-medium cursor-pointer capitalize inline-flex items-center justify-center gap-1.5 ${
+              tab === t ? `bg-sf shadow-sm ${t === "tools" ? "text-ac" : "text-cv"}` : "text-mu"
+            }`}
           >
+            {t === "tools" ? <ToolIcon /> : <ConverterIcon />}
             {t}
           </button>
         ))}
       </div>
       <label htmlFor="pal-q" className="sr-only">Filter</label>
       <input id="pal-q" type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Filter by name or format" className="shrink-0 h-10 px-3 rounded-xl border border-bd bg-sf" />
+      <p className="m-0 text-xs text-mu shrink-0">
+        {tab === "tools" ? "Tools analyse your data. Each one is a step of the pipeline." : "Converters only change the file format, between two tools."}
+      </p>
       <ul className="list-none m-0 p-0 flex flex-col gap-2 overflow-y-auto pr-1 max-h-72 lg:max-h-none">
         {tab === "tools"
           ? toolList.map((t) => (
@@ -324,7 +360,10 @@ function Palette({ onAddTool, onAddConverter }: { onAddTool: (id: string) => voi
                 className="bg-sf border border-bd rounded-xl p-3 flex flex-col gap-1.5 cursor-grab"
               >
                 <div className="flex items-center justify-between gap-2">
-                  <span className="font-semibold text-sm">{t.name}</span>
+                  <span className="font-semibold text-sm inline-flex items-center gap-2">
+                    <span className="text-ac"><ToolIcon /></span>
+                    {t.name}
+                  </span>
                   <button type="button" onClick={() => onAddTool(t.id)} aria-label={`Add ${t.name}`} className="min-h-8 px-2.5 rounded-lg border border-bd text-xs font-medium cursor-pointer hover:bg-sf2">
                     Add
                   </button>
@@ -339,19 +378,19 @@ function Palette({ onAddTool, onAddConverter }: { onAddTool: (id: string) => voi
                 key={c.id}
                 draggable
                 onDragStart={(e) => e.dataTransfer.setData(DRAG_MIME, JSON.stringify({ kind: "converter", id: c.id }))}
-                className="bg-sf border border-bd rounded-xl p-3 flex flex-col gap-1.5 cursor-grab"
+                className="bg-cvs rounded-3xl py-2 pl-2 pr-2.5 flex items-center gap-2.5 cursor-grab"
               >
-                <div className="flex items-center justify-between gap-2">
-                  <span className="font-semibold text-sm">
-                    {formatName(c.from)} → {formatName(c.to)}
+                <ConverterMark />
+                <span className="flex-1 min-w-0 flex flex-col">
+                  <ConversionLabel c={c} />
+                  <span className="text-xs text-mu">
+                    with {c.tool}
+                    {c.loss && <span className="block text-or font-medium">Loses information</span>}
                   </span>
-                  <button type="button" onClick={() => onAddConverter(c.id)} aria-label={`Add ${formatName(c.from)} to ${formatName(c.to)} converter`} className="min-h-8 px-2.5 rounded-lg border border-bd text-xs font-medium cursor-pointer hover:bg-sf2">
-                    Add
-                  </button>
-                </div>
-                <span className="text-xs text-mu">
-                  {c.tool} · {c.loss ? <span className="text-or font-medium">loses information</span> : "lossless"}
                 </span>
+                <button type="button" onClick={() => onAddConverter(c.id)} aria-label={`Add ${formatName(c.from)} to ${formatName(c.to)} converter`} className="min-h-8 px-2.5 rounded-full border border-cv text-cv text-xs font-medium cursor-pointer hover:bg-sf">
+                  Add
+                </button>
               </li>
             ))}
       </ul>
@@ -378,13 +417,16 @@ function DropZone({ index, onDrop, empty = false }: { index: number; onDrop: (i:
           : `${over ? "h-12 my-1 border-2 border-dashed border-ac bg-acs" : "h-3"}`
       }`}
     >
+      {!empty && !over && <span aria-hidden="true" className="block w-px h-full ml-6 bg-bd" />}
       {empty && "Drop a tool here, or use Add in the list"}
     </div>
   );
 }
 
-function LinkView({ link, onFix }: { link: PipeLink; onFix: (path: Converter[]) => void }) {
+function LinkView({ link, besideConverter, onFix }: { link: PipeLink; besideConverter: boolean; onFix: (path: Converter[]) => void }) {
   if (link.status === "ok") {
+    // A converter already names both formats, so the line alone is enough next to it.
+    if (besideConverter) return <span aria-hidden="true" className="ml-6 w-px h-3 bg-bd" />;
     return (
       <div className="flex items-center gap-2 pl-6 py-1.5 text-xs text-mu">
         <span aria-hidden="true" className="w-px h-5 bg-bd" />
@@ -395,7 +437,8 @@ function LinkView({ link, onFix }: { link: PipeLink; onFix: (path: Converter[]) 
   if (link.status === "convert") {
     const label = link.path.map((c) => `${formatName(c.from)} → ${formatName(c.to)}`).join(", then ");
     return (
-      <div className={`my-1.5 rounded-xl p-3 text-sm flex flex-wrap items-center gap-3 ${link.lossy ? "bg-ors text-or" : "bg-acs text-ac"}`}>
+      <div className={`my-1.5 rounded-xl p-3 text-sm flex flex-wrap items-center gap-3 ${link.lossy ? "bg-ors text-or" : "bg-cvs text-cv"}`}>
+        <ConverterIcon size={18} />
         <span className="flex-1 min-w-[200px]">
           {formatName(link.format)} does not fit here. Insert a converter ({label})?
           {link.lossy && " This conversion loses information."}
@@ -414,51 +457,74 @@ function LinkView({ link, onFix }: { link: PipeLink; onFix: (path: Converter[]) 
   );
 }
 
-function StepCard({
-  step,
-  index,
-  count,
-  onRemove,
-  onMove,
-  onOutput,
-}: {
-  step: Step;
+interface StepControls {
   index: number;
   count: number;
   onRemove: () => void;
   onMove: (to: number) => void;
-  onOutput: (o: string) => void;
-}) {
-  const tool = step.kind === "tool" ? getTool(step.toolId) : undefined;
-  const conv = step.kind === "converter" ? getConverter(step.converterId) : undefined;
-  const lossy = isLossy(step);
+}
+
+function MoveButtons({ index, count, onRemove, onMove, what }: StepControls & { what: string }) {
+  const button = "w-9 h-9 rounded-lg border border-bd bg-sf grid place-items-center cursor-pointer disabled:opacity-30";
+  return (
+    <span className="flex items-center gap-2 ml-auto">
+      <button type="button" disabled={index === 0} onClick={() => onMove(index - 1)} aria-label={`Move ${what} up`} className={`${button} hover:bg-sf2`}>
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d="M6 15l6-6 6 6" /></svg>
+      </button>
+      <button type="button" disabled={index === count - 1} onClick={() => onMove(index + 2)} aria-label={`Move ${what} down`} className={`${button} hover:bg-sf2`}>
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d="M6 9l6 6 6-6" /></svg>
+      </button>
+      <button type="button" onClick={onRemove} aria-label={`Remove ${what}`} className={`${button} hover:bg-rds hover:text-rd`}>
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
+      </button>
+    </span>
+  );
+}
+
+/** A converter joins two steps: a compact pill on the line, with no step number. */
+function ConverterConnector({ step, ...controls }: { step: Extract<Step, { kind: "converter" }> } & StepControls) {
+  const conv = getConverter(step.converterId);
+  if (!conv) return null;
   return (
     <div
       draggable
       onDragStart={(e) => e.dataTransfer.setData(DRAG_MIME, JSON.stringify({ kind: "move", uid: step.uid }))}
-      className={`bg-sf border rounded-2xl p-4 flex flex-col gap-2 cursor-grab ${lossy ? "border-or" : "border-bd"}`}
+      className="self-start max-w-full ml-1 rounded-3xl bg-cvs p-1.5 flex flex-col gap-1 cursor-grab"
+    >
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 pl-1">
+        <ConverterMark />
+        <ConversionLabel c={conv} />
+        <span className="text-xs text-mu">Converter, with {conv.tool}</span>
+        {conv.loss && <LossTag />}
+        <MoveButtons {...controls} what={`${stepName(step)} converter`} />
+      </div>
+      {conv.loss && <span className="text-sm text-or pl-11 pr-3 pb-1.5">{conv.loss}</span>}
+      {conv.note && <span className="text-sm text-mu pl-11 pr-3 pb-1.5">{conv.note}</span>}
+    </div>
+  );
+}
+
+function ToolCard({
+  step,
+  number,
+  onOutput,
+  ...controls
+}: { step: Extract<Step, { kind: "tool" }>; number: number; onOutput: (o: string) => void } & StepControls) {
+  const tool = getTool(step.toolId);
+  return (
+    <div
+      draggable
+      onDragStart={(e) => e.dataTransfer.setData(DRAG_MIME, JSON.stringify({ kind: "move", uid: step.uid }))}
+      className="bg-sf border border-bd rounded-2xl p-4 flex flex-col gap-2 cursor-grab"
     >
       <div className="flex flex-wrap items-center gap-2">
-        <span className="font-mono w-7 h-7 rounded-lg grid place-items-center bg-acs text-ac text-sm">{index + 1}</span>
+        <span className="font-mono w-7 h-7 rounded-lg grid place-items-center bg-acs text-ac text-sm">{number}</span>
         <span className="font-semibold">
           {tool ? <Link className="hover:text-ac" href={`/tools/${tool.id}`}>{tool.name}</Link> : stepName(step)}
         </span>
-        {conv && <span className="text-xs text-mu">converter · {conv.tool}</span>}
-        {lossy && <span className="text-xs font-semibold px-2 py-0.5 rounded-md bg-ors text-or">Information lost</span>}
-        <span className="flex-1" />
-        <button type="button" disabled={index === 0} onClick={() => onMove(index - 1)} aria-label="Move up" className="w-9 h-9 rounded-lg border border-bd grid place-items-center cursor-pointer hover:bg-sf2 disabled:opacity-30">
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d="M6 15l6-6 6 6" /></svg>
-        </button>
-        <button type="button" disabled={index === count - 1} onClick={() => onMove(index + 2)} aria-label="Move down" className="w-9 h-9 rounded-lg border border-bd grid place-items-center cursor-pointer hover:bg-sf2 disabled:opacity-30">
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d="M6 9l6 6 6-6" /></svg>
-        </button>
-        <button type="button" onClick={onRemove} aria-label="Remove step" className="w-9 h-9 rounded-lg border border-bd grid place-items-center cursor-pointer hover:bg-rds hover:text-rd">
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
-        </button>
+        <MoveButtons {...controls} what={stepName(step)} />
       </div>
       {tool && <span className="text-sm text-mu">{tool.summary}</span>}
-      {conv?.loss && <span className="text-sm text-or">{conv.loss}</span>}
-      {conv?.note && <span className="text-sm text-mu">{conv.note}</span>}
       {tool?.extraInputs && tool.extraInputs.length > 0 && (
         <span className="text-xs text-mu">Also needs: {tool.extraInputs.map((x) => x.label).join(", ")}</span>
       )}

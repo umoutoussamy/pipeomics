@@ -3,7 +3,8 @@
 import Link from "next/link";
 import { useSyncExternalStore } from "react";
 import { deleteSaved, loadSaved, type SavedPipeline } from "@/lib/storage";
-import { analyse, stepName } from "@/lib/pipeline";
+import { analyse } from "@/lib/pipeline";
+import { StepTrail } from "./converter";
 import { Arrow, FormatChip } from "./ui";
 
 let cache: { raw: string | null; list: SavedPipeline[] } = { raw: null, list: [] };
@@ -57,7 +58,7 @@ export function Workspace() {
             <div className="flex flex-wrap items-center gap-2 text-sm">
               <FormatChip id={p.pipeline.input} link={false} />
               <Arrow />
-              <span className="font-mono text-xs text-mu">{p.pipeline.steps.map(stepName).join(" → ")}</span>
+              <StepTrail steps={p.pipeline.steps} />
               <Arrow />
               <FormatChip id={a.finalFormat} on link={false} />
             </div>
