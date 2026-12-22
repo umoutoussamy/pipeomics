@@ -16,7 +16,7 @@ const TYPE_BLURB: Record<string, string> = {
 const STEPS = [
   ["Find the tool", "Search the catalog by name, task or file format. Every tool has one page: what it does, how to install it and a command ready to copy."],
   ["Check the formats", "Each page lists exactly which formats the tool reads and writes, with links to plain-language format sheets."],
-  ["Chain and run", "In the Pro builder, chain tools together. Mismatched formats are converted automatically, with a warning if information would be lost."],
+  ["Chain and run", "In the builder, chain tools together. Mismatched formats are converted automatically, with a warning if information would be lost. Download the result as a script; running it on our servers is coming soon."],
 ];
 
 export default function Home() {

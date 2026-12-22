@@ -46,8 +46,8 @@ export function Header() {
           <Link href="/workspace" className="inline-flex items-center min-h-11 px-3.5 rounded-xl border border-bd text-tx font-medium hover:bg-sf2">
             My workspace
           </Link>
-          <Link href="/pricing" className="inline-flex items-center min-h-11 px-4 rounded-xl bg-ac text-sf font-semibold hover:opacity-90">
-            Get Pro
+          <Link href="/builder" className="inline-flex items-center min-h-11 px-4 rounded-xl bg-ac text-sf font-semibold hover:opacity-90">
+            Build a pipeline
           </Link>
         </div>
       </div>
