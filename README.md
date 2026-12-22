@@ -11,6 +11,10 @@ npm run dev
 
 Then open http://localhost:3000.
 
+## Search engines
+
+Until the official launch, every page is sent with `noindex, nofollow` (meta tag and `X-Robots-Tag` header), so Google does not list the site. On launch day, add the environment variable `ALLOW_INDEXING=true` in Vercel (Settings > Environment Variables, Production) and redeploy. `robots.txt` stays open on purpose: blocking crawlers there would stop them from seeing the noindex.
+
 ## Where things are
 
 - `src/lib/data/` holds the catalog: `tools.ts`, `formats.ts`, `converters.ts` (format converters, with what each one loses) and `templates.ts` (ready-made pipelines). Adding a tool means adding an entry to `tools.ts`.
