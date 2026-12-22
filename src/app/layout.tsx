@@ -2,14 +2,25 @@ import type { Metadata } from "next";
 import "./globals.css";
 import { Header } from "@/components/Header";
 import { Footer } from "@/components/Footer";
+import { SITE_URL } from "@/lib/site";
+
+const DESCRIPTION =
+  "Every bioinformatics tool, decoded: how to install it, what it reads, what it writes, and how to chain it with others into a pipeline.";
 
 export const metadata: Metadata = {
+  metadataBase: new URL(SITE_URL),
   title: {
     default: "PipeOmics · The open atlas of bioinformatics tools",
     template: "%s · PipeOmics",
   },
-  description:
-    "Every bioinformatics tool, decoded: how to install it, what it reads, what it writes, and how to chain it with others into a pipeline.",
+  description: DESCRIPTION,
+  openGraph: {
+    type: "website",
+    siteName: "PipeOmics",
+    title: "PipeOmics · The open atlas of bioinformatics tools",
+    description: DESCRIPTION,
+  },
+  twitter: { card: "summary_large_image" },
 };
 
 // Applies the saved theme before the first paint, to avoid a flash of the wrong theme.
