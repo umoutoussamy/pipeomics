@@ -14,18 +14,17 @@ const PLANS = [
   },
   {
     name: "Pro",
-    price: "[PRICE] / month",
+    price: "Coming soon",
     blurb: "For researchers who run analyses.",
-    features: ["Pipeline builder with automatic format conversion", "Saved pipelines and history", "Included compute: [QUOTA]"],
-    cta: { label: "Try the builder", href: "/builder" },
+    features: ["Pipeline builder with automatic format conversion", "Saved pipelines and history", "Analyses run on our servers"],
+    cta: { label: "Try the builder preview", href: "/builder" },
     highlight: true,
   },
   {
     name: "Lab / Institution",
-    price: "[PRICE]",
+    price: "Coming soon",
     blurb: "For teams and core facilities.",
     features: ["Everything in Pro", "Shared workspaces and quotas", "Priority support"],
-    cta: { label: "Contact us", href: "#" },
   },
 ];
 
@@ -33,7 +32,10 @@ export default function PricingPage() {
   return (
     <>
       <PageHeader title="Pricing">
-        <p className="m-0 text-mu max-w-2xl">The catalog stays free. Pro adds the pipeline builder and compute. Prices are not set yet.</p>
+        <p className="m-0 text-mu max-w-2xl">
+          The catalog is free and will stay free. Paid plans with the pipeline builder and compute are not open yet: during the preview, the builder is free for
+          everyone.
+        </p>
       </PageHeader>
       <Container className="py-8 grid gap-4 md:grid-cols-3">
         {PLANS.map((p) => (
@@ -46,9 +48,11 @@ export default function PricingPage() {
                 <li key={f}>{f}</li>
               ))}
             </ul>
-            <Link href={p.cta.href} className={`inline-flex justify-center items-center min-h-11 px-4 rounded-xl font-semibold ${p.highlight ? "bg-or text-sf" : "border border-bd"}`}>
-              {p.cta.label}
-            </Link>
+            {p.cta && (
+              <Link href={p.cta.href} className={`inline-flex justify-center items-center min-h-11 px-4 rounded-xl font-semibold ${p.highlight ? "bg-or text-sf" : "border border-bd"}`}>
+                {p.cta.label}
+              </Link>
+            )}
           </div>
         ))}
       </Container>
