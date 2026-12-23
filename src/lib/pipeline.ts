@@ -34,11 +34,18 @@ function pairedCommand(step: Step, twoFiles: boolean): string | undefined {
   return command?.includes("{in1}") === twoFiles ? command : undefined;
 }
 
+/** The format that a step receives: that of the last step that changed the data. */
+function incomingFormat(p: Pipeline, step: Step): string {
+  const before = p.steps.slice(0, p.steps.indexOf(step)).filter((s) => !isReportOnly(s));
+  return before.length ? stepOutput(before[before.length - 1]) : p.input;
+}
+
 /** The settings that matter for this step, in this pipeline. */
 export function stepSettings(p: Pipeline, step: Step): ToolSetting[] {
   const tool = step.kind === "tool" ? getTool(step.toolId) : undefined;
   if (!tool?.settings) return [];
-  const command = [(isPaired(p) && tool.pairedCommand) || tool.command, tool.prepare].join(" ");
+  const main = tool.commandFrom?.[incomingFormat(p, step)] || (isPaired(p) && tool.pairedCommand) || tool.command;
+  const command = [main, tool.prepare].join(" ");
   return tool.settings.filter(
     (s) =>
       command.includes(`{set.${s.setting.id}}`) &&

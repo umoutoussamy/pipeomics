@@ -34,7 +34,9 @@ interface SettingBase {
 export type Setting = SettingBase &
   (
     | { kind: "choice"; options: { value: string; label: string }[] }
-    | { kind: "number"; min: number; max: number }
+    | { kind: "number"; min: number; max: number; decimals?: boolean }
+    /** A short text that must match the pattern. The pattern must refuse quotes, spaces and line breaks. */
+    | { kind: "text"; pattern: string; format: string; required?: boolean }
     /** A number of bases, with an optional k, m or g. */
     | { kind: "size"; required?: boolean }
     /** Whether a control sample goes through the same steps as the sample. */
@@ -43,7 +45,7 @@ export type Setting = SettingBase &
 
 export interface ToolSetting {
   setting: Setting;
-  /** What {set.<id>} becomes in the command: a text for each choice, or one text where {value} is the value. */
+  /** What {set.<id>} becomes in the command: a text for each choice, or one text where {value} is the value and {fraction} is the value divided by 100. */
   text: string | Record<string, string>;
   /** The setting only matters when the step passes on one of these formats. */
   outputs?: string[];

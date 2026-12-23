@@ -1,4 +1,20 @@
-import { CONTROL, GENOME_SIZE, LONG_READS, PLOIDY, PLOIDY_1_OR_2, REQUIRED_GENOME_SIZE, STRAND } from "./settings";
+import {
+  ADAPTER,
+  CONTROL,
+  GENOME_SIZE,
+  LONG_READS,
+  MAX_P,
+  minFold,
+  minLength,
+  minQuality,
+  PLOIDY,
+  PLOIDY_1_OR_2,
+  REGION,
+  REQUIRED_GENOME_SIZE,
+  STRAND,
+  VARIANT_FREQUENCY,
+  VARIANT_QUALITY,
+} from "./settings";
 import type { Tool } from "../types";
 import { DESEQ2_SCRIPT } from "./deseq2-script";
 import {
@@ -62,8 +78,12 @@ export const tools: Tool[] = [
       docker: "docker pull quay.io/biocontainers/fastp:<tag>",
       source: "https://github.com/OpenGene/fastp",
     },
-    command: "fastp -w {threads} -i {in} -o {out} -h fastp.html -j fastp.json",
-    pairedCommand: "fastp -w {threads} -i {in1} -I {in2} -o {out1} -O {out2} -h fastp.html -j fastp.json",
+    command: "fastp -w {threads} -q {set.minQuality} -l {set.minLength} -i {in} -o {out} -h fastp.html -j fastp.json",
+    pairedCommand: "fastp -w {threads} -q {set.minQuality} -l {set.minLength} -i {in1} -I {in2} -o {out1} -O {out2} -h fastp.html -j fastp.json",
+    settings: [
+      { setting: minQuality("15", "A read is left out when more than 40 % of its bases are under this quality."), text: "{value}" },
+      { setting: minLength("15"), text: "{value}" },
+    ],
     license: "MIT",
     language: "C++",
     homepage: "https://github.com/OpenGene/fastp",
@@ -84,8 +104,12 @@ export const tools: Tool[] = [
       docker: "docker pull quay.io/biocontainers/trimmomatic:<tag>",
       source: "https://github.com/usadellab/Trimmomatic",
     },
-    command: "trimmomatic SE -threads {threads} {in} {out} SLIDINGWINDOW:4:20 MINLEN:36",
-    pairedCommand: "trimmomatic PE -threads {threads} {in1} {in2} {out1} unpaired_1.fastq {out2} unpaired_2.fastq SLIDINGWINDOW:4:20 MINLEN:36",
+    command: "trimmomatic SE -threads {threads} {in} {out} SLIDINGWINDOW:4:{set.minQuality} MINLEN:{set.minLength}",
+    pairedCommand: "trimmomatic PE -threads {threads} {in1} {in2} {out1} unpaired_1.fastq {out2} unpaired_2.fastq SLIDINGWINDOW:4:{set.minQuality} MINLEN:{set.minLength}",
+    settings: [
+      { setting: minQuality("20", "A read is cut where four bases in a row fall under this average quality."), text: "{value}" },
+      { setting: minLength("36"), text: "{value}" },
+    ],
     license: "GPL-3.0",
     language: "Java",
     homepage: "https://github.com/usadellab/Trimmomatic",
@@ -335,11 +359,14 @@ export const tools: Tool[] = [
       docker: "docker pull quay.io/biocontainers/bcftools:<tag>",
       source: "https://github.com/samtools/bcftools",
     },
-    command: "bcftools mpileup -f {ref} {in} | bcftools call --ploidy {set.ploidy} -mv | bcftools view -i 'QUAL>=20' {format} -o {out}",
+    command: "bcftools mpileup -f {ref} {in} | bcftools call --ploidy {set.ploidy} -mv | bcftools view -i 'QUAL>={set.variantQuality}' {format} -o {out}",
     // Variants that are already called are only put in their standard form.
     commandFrom: { vcf: "bcftools norm -f {ref} {format} -o {out} {in}", bcf: "bcftools norm -f {ref} {format} -o {out} {in}" },
     formatOptions: { vcf: "-Ov", bcf: "-Ob" },
-    settings: [{ setting: PLOIDY_1_OR_2, text: "{value}" }],
+    settings: [
+      { setting: PLOIDY_1_OR_2, text: "{value}" },
+      { setting: VARIANT_QUALITY, text: "{value}" },
+    ],
     license: "MIT or GPL-3.0 (dual)",
     language: "C",
     homepage: "https://samtools.github.io/bcftools/",
@@ -362,8 +389,12 @@ export const tools: Tool[] = [
       source: "https://github.com/freebayes/freebayes",
     },
     // Left alone, FreeBayes also writes every position where it finds no variant (quality near 0).
-    command: "freebayes -p {set.ploidy} -f {ref} {in} | awk '/^#/ || $6 >= 20' > {out}",
-    settings: [{ setting: PLOIDY, text: "{value}" }],
+    command: "freebayes -p {set.ploidy} -F {set.variantFrequency} -f {ref} {in} | awk '/^#/ || $6 >= {set.variantQuality}' > {out}",
+    settings: [
+      { setting: PLOIDY, text: "{value}" },
+      { setting: VARIANT_QUALITY, text: "{value}" },
+      { setting: VARIANT_FREQUENCY, text: "{fraction}" },
+    ],
     license: "MIT",
     language: "C++",
     homepage: "https://github.com/freebayes/freebayes",
@@ -808,7 +839,7 @@ export const tools: Tool[] = [
     category: "Read trimming",
     summary: "Removes adapters, primers and poor-quality ends from reads.",
     description:
-      "Cutadapt searches each read for adapter, primer or poly-A sequences, allowing sequencing errors, and cuts them off. It can also trim low-quality ends and drop reads that become too short. The command here removes the standard Illumina adapter.",
+      "Cutadapt searches each read for adapter, primer or poly-A sequences, allowing sequencing errors, and cuts them off. It can also trim low-quality ends and drop reads that become too short. It removes the standard Illumina adapter unless you give another one.",
     inputs: ["fastq"],
     outputs: ["fastq"],
     install: {
@@ -816,8 +847,13 @@ export const tools: Tool[] = [
       docker: "docker pull quay.io/biocontainers/cutadapt:<tag>",
       source: "https://github.com/marcelm/cutadapt",
     },
-    command: "cutadapt -j {threads} -a AGATCGGAAGAGC -q 20 -m 20 -o {out} {in}",
-    pairedCommand: "cutadapt -j {threads} -a AGATCGGAAGAGC -A AGATCGGAAGAGC -q 20 -m 20 -o {out1} -p {out2} {in1} {in2}",
+    command: "cutadapt -j {threads} -a {set.adapter} -q {set.minQuality} -m {set.minLength} -o {out} {in}",
+    pairedCommand: "cutadapt -j {threads} -a {set.adapter} -A {set.adapter} -q {set.minQuality} -m {set.minLength} -o {out1} -p {out2} {in1} {in2}",
+    settings: [
+      { setting: ADAPTER, text: "{value}" },
+      { setting: minQuality("20", "The end of a read is cut while its bases are under this quality."), text: "{value}" },
+      { setting: minLength("20"), text: "{value}" },
+    ],
     license: "MIT",
     language: "Python",
     homepage: "https://cutadapt.readthedocs.io/",
@@ -831,7 +867,7 @@ export const tools: Tool[] = [
     category: "Read trimming",
     summary: "Filters long reads by quality and length.",
     description:
-      "Chopper keeps the Oxford Nanopore or PacBio reads that are long enough and good enough. It replaces NanoFilt and NanoLyse. The command here keeps reads of at least 1 000 bases with a mean quality of 10 or more.",
+      "Chopper keeps the Oxford Nanopore or PacBio reads that are long enough and good enough. It replaces NanoFilt and NanoLyse. Unless you change it, it keeps reads of at least 1 000 bases with a mean quality of 10 or more.",
     inputs: ["fastq"],
     outputs: ["fastq"],
     install: {
@@ -839,7 +875,11 @@ export const tools: Tool[] = [
       docker: "docker pull quay.io/biocontainers/chopper:<tag>",
       source: "https://github.com/wdecoster/chopper",
     },
-    command: "chopper -t {threads} -q 10 -l 1000 -i {in} > {out}",
+    command: "chopper -t {threads} -q {set.minQuality} -l {set.minLength} -i {in} > {out}",
+    settings: [
+      { setting: minQuality("10", "A read is left out when its average quality is lower."), text: "{value}" },
+      { setting: minLength("1000"), text: "{value}" },
+    ],
     license: "MIT",
     language: "Rust",
     homepage: "https://github.com/wdecoster/chopper",
@@ -1164,7 +1204,7 @@ export const tools: Tool[] = [
     category: "Variant calling",
     summary: "Sensitive caller for small variants, including rare ones.",
     description:
-      "VarDict finds SNPs, insertions and deletions, down to variants carried by a small share of the reads, which suits tumour or mixed samples. The command here reads the whole genome in windows and keeps variants present in at least 5 % of the reads and in four reads. Plan 8 GB of memory.",
+      "VarDict finds SNPs, insertions and deletions, down to variants carried by a small share of the reads, which suits tumour or mixed samples. The command here reads the whole genome in windows and keeps variants carried by at least four reads, and by 5 % of the reads unless you change it. Plan 8 GB of memory.",
     inputs: ["bam"],
     outputs: ["vcf"],
     extraInputs: [REF],
@@ -1176,7 +1216,10 @@ export const tools: Tool[] = [
     // Windows of 50 000 bases that overlap by 150, so that no variant is lost at an edge.
     prepare: "samtools faidx {ref} && awk -v OFS='\\t' '{ for (s = 0; s < $2; s += 50000) print $1, s, (s + 50150 < $2 ? s + 50150 : $2) }' {ref}.fai > vardict_windows.bed",
     command:
-      "vardict-java -th {threads} -G {ref} -f 0.05 -r 4 -N {sample} -b {in} -c 1 -S 2 -E 3 {shared}vardict_windows.bed | teststrandbias.R | var2vcf_valid.pl -N {sample} -E -f 0.05 | awk '/^#/ || !seen[$1, $2, $4, $5]++' > {out}",
+      "vardict-java -th {threads} -G {ref} -f {set.variantFrequency} -r 4 -N {sample} -b {in} -c 1 -S 2 -E 3 {shared}vardict_windows.bed | teststrandbias.R | var2vcf_valid.pl -N {sample} -E -f {set.variantFrequency} | awk '/^#/ || !seen[$1, $2, $4, $5]++' > {out}",
+    settings: [
+      { setting: VARIANT_FREQUENCY, text: "{fraction}" },
+    ],
     license: "MIT",
     language: "Java",
     homepage: "https://github.com/AstraZeneca-NGS/VarDictJava",
@@ -1431,7 +1474,7 @@ export const tools: Tool[] = [
     category: "Variant calling",
     summary: "VarDict in one program, without Java, R or Perl.",
     description:
-      "VarDictRust joins the three programs of the VarDict pipeline in one. It finds SNPs, insertions and deletions, down to variants carried by a small share of the reads. The command here reads the whole genome in windows and keeps variants present in at least 5 % of the reads and in four reads.",
+      "VarDictRust joins the three programs of the VarDict pipeline in one. It finds SNPs, insertions and deletions, down to variants carried by a small share of the reads. The command here reads the whole genome in windows and keeps variants carried by at least four reads, and by 5 % of the reads unless you change it.",
     inputs: ["bam"],
     outputs: ["vcf"],
     extraInputs: [REF],
@@ -1441,7 +1484,10 @@ export const tools: Tool[] = [
       source: "https://github.com/palakpsheth/VarDictRust",
     },
     prepare: "samtools faidx {ref} && awk -v OFS='\\t' '{ for (s = 0; s < $2; s += 50000) print $1, s, (s + 50150 < $2 ? s + 50150 : $2) }' {ref}.fai > vardict_windows.bed",
-    command: "vardictrust -G {ref} -f 0.05 -r 4 -N {sample} -b {in} -c 1 -S 2 -E 3 {shared}vardict_windows.bed | awk '/^#/ || !seen[$1, $2, $4, $5]++' > {out}",
+    command: "vardictrust -G {ref} -f {set.variantFrequency} -r 4 -N {sample} -b {in} -c 1 -S 2 -E 3 {shared}vardict_windows.bed | awk '/^#/ || !seen[$1, $2, $4, $5]++' > {out}",
+    settings: [
+      { setting: VARIANT_FREQUENCY, text: "{fraction}" },
+    ],
     license: "MIT AND GPL-2.0-or-later",
     language: "Rust",
     homepage: "https://github.com/palakpsheth/VarDictRust",
@@ -2156,6 +2202,31 @@ export const tools: Tool[] = [
     popularity: 40,
   },
   {
+    id: "breseq_bam2aln",
+    name: "breseq bam2aln",
+    dataTypes: ["DNA"],
+    category: "Alignment processing",
+    summary: "Shows the reads aligned on a region, base by base.",
+    description:
+      "bam2aln, from the breseq suite, draws the reads that cover a region of the genome, one under the other, in a web page. It is the way to check a variant with your own eyes: a real one is carried by many reads, on both strands and at different places of the reads. Give the region in the settings of the step. The page shows up to 100 reads.",
+    inputs: ["bam"],
+    outputs: ["html"],
+    extraInputs: [REF],
+    install: {
+      conda: "conda install -c conda-forge -c bioconda breseq",
+      docker: "docker pull quay.io/biocontainers/breseq:<tag>",
+      source: "https://github.com/barricklab/breseq",
+    },
+    command: "samtools index {in} && samtools faidx {ref} && breseq bam2aln -b {in} -f {ref} -r '{set.region}' -o {out}",
+    reportOnly: true,
+    settings: [{ setting: REGION, text: "{value}" }],
+    license: "GPL-2.0-or-later",
+    language: "C++",
+    homepage: "https://barricklab.org/breseq",
+    citation: "Deatherage D.E., Barrick J.E. (2014) Identification of mutations in laboratory-evolved microbes from next-generation sequencing data using breseq. Methods in Molecular Biology 1151:165-188.",
+    popularity: 30,
+  },
+  {
     id: "breseq_bam2cov",
     name: "breseq bam2cov",
     dataTypes: ["DNA"],
@@ -2566,15 +2637,19 @@ export const tools: Tool[] = [
     category: "Visualisation",
     summary: "Draws the result of a differential expression test as a volcano plot.",
     description:
-      "A volcano plot shows every gene of a comparison at once: how much it changes from left to right, how sure the test is from bottom to top. EnhancedVolcano colours the genes that pass both limits (an adjusted p-value under 0.05 and a change of at least two-fold) and names the ones it has room for. It reads the table written by DESeq2, edgeR, limma or the other tests of the catalog.",
+      "A volcano plot shows every gene of a comparison at once: how much it changes from left to right, how sure the test is from bottom to top. EnhancedVolcano colours the genes that pass both limits (an adjusted p-value under 0.05 and a change of at least two-fold, unless you set others) and names the ones it has room for. It reads the table written by DESeq2, edgeR, limma or the other tests of the catalog.",
     inputs: ["tsv"],
     outputs: ["pdf", "png", "svg"],
     install: {
       conda: "conda install -c conda-forge -c bioconda bioconductor-enhancedvolcano",
       source: "https://bioconductor.org/packages/EnhancedVolcano/",
     },
-    command: "Rscript run_enhancedvolcano.R {in} {out}",
+    command: "Rscript run_enhancedvolcano.R {in} {out} {set.maxP} {set.minFold}",
     script: { name: "run_enhancedvolcano.R", code: VOLCANO_SCRIPT },
+    settings: [
+      { setting: MAX_P, text: "{value}" },
+      { setting: minFold("2", ""), text: "{value}" },
+    ],
     license: "GPL-3.0",
     language: "R",
     homepage: "https://bioconductor.org/packages/EnhancedVolcano/",
@@ -2619,8 +2694,12 @@ export const tools: Tool[] = [
       conda: "conda install -c conda-forge -c bioconda bioconductor-clusterprofiler",
       source: "https://bioconductor.org/packages/clusterProfiler/",
     },
-    command: "Rscript run_clusterprofiler.R {in} {sets} {out}",
+    command: "Rscript run_clusterprofiler.R {in} {sets} {out} {set.maxP} {set.minFold}",
     script: { name: "run_clusterprofiler.R", code: CLUSTERPROFILER_SCRIPT },
+    settings: [
+      { setting: MAX_P, text: "{value}" },
+      { setting: minFold("1", "1 keeps every gene that passes the p-value."), text: "{value}" },
+    ],
     license: "Artistic-2.0",
     language: "R",
     homepage: "https://bioconductor.org/packages/clusterProfiler/",

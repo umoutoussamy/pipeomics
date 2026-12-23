@@ -10,7 +10,12 @@ export function settingProblem(setting: Setting, value: string | undefined): str
     case "choice":
       return setting.options.some((o) => o.value === v) ? null : "Choose one of the values of the list.";
     case "number":
-      return /^\d{1,9}$/.test(v) && +v >= setting.min && +v <= setting.max ? null : `Give a whole number from ${setting.min} to ${setting.max}.`;
+      return (setting.decimals ? /^\d{1,9}(\.\d{1,12})?$/ : /^\d{1,9}$/).test(v) && +v >= setting.min && +v <= setting.max
+        ? null
+        : `Give a ${setting.decimals ? "" : "whole "}number from ${setting.min} to ${setting.max}.`;
+    case "text":
+      if (v === "") return setting.required ? "This tool needs it to start." : null;
+      return new RegExp(`^(?:${setting.pattern})$`).test(v) ? null : `Give ${setting.format}.`;
     case "size":
       if (v === "") return setting.required ? "This tool needs it to start." : null;
       return /^\d{1,12}(\.\d{1,6})?[kmg]?$/i.test(v) && parseFloat(v) > 0 ? null : "Give a number of bases, such as 4600000, 4.6m or 3.1g.";
@@ -28,7 +33,7 @@ export function isChanged(setting: Setting, values: SettingValues | undefined): 
 export function settingText({ setting, text }: ToolSetting, values: SettingValues | undefined): string {
   const v = usedValue(setting, values);
   if (typeof text !== "string") return text[v] ?? "";
-  return v === "" ? "" : text.replaceAll("{value}", v);
+  return v === "" ? "" : text.replaceAll("{value}", v).replaceAll("{fraction}", String(+(+v / 100).toFixed(6)));
 }
 
 /** The value in use: the default when nothing was chosen, or when the choice is impossible. */
@@ -45,7 +50,12 @@ export function settingLabel(setting: Setting, values: SettingValues | undefined
   return v || "not given";
 }
 
-/** Fills the {set.…} places of a command. */
-export function fillSettings(tool: Tool, command: string, values: SettingValues | undefined): string {
-  return (tool.settings ?? []).reduce((c, s) => c.replaceAll(`{set.${s.setting.id}}`, () => settingText(s, values)), command);
+/** The command as an example: with the defaults, and a made-up value where the user has to give one. */
+export function exampleCommand(tool: Tool, command: string): string {
+  return (tool.settings ?? []).reduce((c, s) => {
+    const { id, kind } = s.setting;
+    const example = kind === "size" ? "4.6m" : kind === "text" ? s.setting.format.replace(/^.*such as /, "") : "";
+    const values = "required" in s.setting && s.setting.required && !s.setting.default ? { [id]: example } : undefined;
+    return c.replaceAll(`{set.${id}}`, () => settingText(s, values));
+  }, command);
 }

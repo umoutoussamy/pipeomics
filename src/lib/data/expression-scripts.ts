@@ -339,19 +339,21 @@ if (tolower(tools::file_ext(args[2])) == "tsv") {
 message("The first two axes hold ", round(sum(fit$variance[1:2])), " % of the variation.")
 `;
 
-export const VOLCANO_SCRIPT = String.raw`# Usage: Rscript run_enhancedvolcano.R <results.tsv> <figure.pdf|png|svg>
+export const VOLCANO_SCRIPT = String.raw`# Usage: Rscript run_enhancedvolcano.R <results.tsv> <figure.pdf|png|svg> [adjusted p, 0.05] [fold, 2]
 # results.tsv is the table that DESeq2, edgeR, limma or another test of differential expression wrote.
 suppressPackageStartupMessages(library(EnhancedVolcano))
 args <- commandArgs(trailingOnly = TRUE)
 
 ` + READ_RESULTS + String.raw`` + OPEN_FIGURE + String.raw`res <- read_results(args[1])
 res <- res[!is.na(res$padj), ]
+max_p <- if (length(args) > 2) as.numeric(args[3]) else 0.05
+fold <- if (length(args) > 3) as.numeric(args[4]) else 2
 open_figure(args[2], width = 9, height = 8)
-print(EnhancedVolcano(res, lab = res$gene, x = "log2FoldChange", y = "padj", pCutoff = 0.05, FCcutoff = 1,
+print(EnhancedVolcano(res, lab = res$gene, x = "log2FoldChange", y = "padj", pCutoff = max_p, FCcutoff = log2(fold),
                       ylab = bquote(~-Log[10] ~ "adjusted p"), title = "Differential expression", subtitle = NULL,
-                      legendLabels = c("Not significant", "Change over 2-fold", "Adjusted p < 0.05", "Both")))
+                      legendLabels = c("Not significant", paste0("Change over ", fold, "-fold"), paste("Adjusted p <", max_p), "Both")))
 invisible(dev.off())
-message(sum(res$padj < 0.05 & abs(res$log2FoldChange) > 1), " genes pass both limits (adjusted p < 0.05, change over 2-fold).")
+message(sum(res$padj < max_p & abs(res$log2FoldChange) > log2(fold)), " genes pass both limits (adjusted p < ", max_p, ", change over ", fold, "-fold).")
 `;
 
 export const FGSEA_SCRIPT = String.raw`# Usage: Rscript run_fgsea.R <results.tsv> <gene_sets.gmt> <pathways.tsv>
@@ -379,16 +381,19 @@ message(sum(found$padj < 0.05, na.rm = TRUE), " of ", nrow(found), " gene sets m
         round(100 * known), " % of their genes are in the table.")
 `;
 
-export const CLUSTERPROFILER_SCRIPT = String.raw`# Usage: Rscript run_clusterprofiler.R <results.tsv> <gene_sets.gmt> <pathways.tsv|figure.pdf|png|svg>
+export const CLUSTERPROFILER_SCRIPT = String.raw`# Usage: Rscript run_clusterprofiler.R <results.tsv> <gene_sets.gmt> <pathways.tsv|figure.pdf|png|svg> [adjusted p, 0.05] [fold, 1]
 # results.tsv is the table that DESeq2, edgeR, limma or another test of differential expression wrote.
 # gene_sets.gmt has one set per line: its name, a description, then its genes, all separated by tabs.
+# A gene is "changed" when its adjusted p is under the first limit and its change is at least the second one.
 suppressPackageStartupMessages(library(clusterProfiler))
 args <- commandArgs(trailingOnly = TRUE)
+max_p <- if (length(args) > 3) as.numeric(args[4]) else 0.05
+fold <- if (length(args) > 4) as.numeric(args[5]) else 1
 
 ` + READ_RESULTS + OPEN_FIGURE + String.raw`res <- read_results(args[1])
 sets <- read.gmt(args[2])
-changed <- res$gene[!is.na(res$padj) & res$padj < 0.05]
-if (length(changed) == 0) stop("No gene has an adjusted p-value under 0.05: there is no list of genes to look into.")
+changed <- res$gene[!is.na(res$padj) & res$padj < max_p & abs(res$log2FoldChange) >= log2(fold)]
+if (length(changed) == 0) stop("No gene passes the limits (adjusted p < ", max_p, ", change of at least ", fold, "-fold): there is no list of genes to look into.")
 if (!any(res$gene %in% sets$gene)) stop("No gene of the sets is in the table: do both use the same kind of gene names?")
 # The genes that were tested are the background: a gene that was never seen cannot be in the list.
 found <- enricher(changed, universe = unique(res$gene), TERM2GENE = sets, pvalueCutoff = 1, qvalueCutoff = 1)

@@ -73,3 +73,89 @@ export const CONTROL: Setting = {
   help: "The control (input DNA, or a mock antibody) goes through the same steps as your sample. Regions that pile up in both are then left out.",
   default: "",
 };
+
+/** Each tool judges the quality its own way, so each gives its own help. */
+export const minQuality = (value: string, help: string): Setting => ({
+  id: "minQuality",
+  kind: "number",
+  label: "Minimum quality",
+  help: `${help} 10 means one error in 10 bases, 20 one in 100, 30 one in 1,000.`,
+  min: 0,
+  max: 60,
+  default: value,
+});
+
+export const minLength = (value: string): Setting => ({
+  id: "minLength",
+  kind: "number",
+  label: "Minimum length",
+  help: "Reads that are shorter, once cut, are left out. In bases.",
+  min: 1,
+  max: 1000000,
+  default: value,
+});
+
+export const ADAPTER: Setting = {
+  id: "adapter",
+  kind: "text",
+  label: "Adapter",
+  help: "The sequence to cut off the end of the reads. The default suits Illumina TruSeq kits; Nextera kits use CTGTCTCTTATACACATCT.",
+  pattern: "[ACGTNacgtn]{3,80}",
+  format: "3 to 80 letters among A, C, G, T and N, such as CTGTCTCTTATACACATCT",
+  required: true,
+  default: "AGATCGGAAGAGC",
+};
+
+export const VARIANT_QUALITY: Setting = {
+  id: "variantQuality",
+  kind: "number",
+  label: "Minimum variant quality",
+  help: "Variants with a lower score are left out. 20 means one chance in 100 that the variant is wrong, 30 one in 1,000.",
+  min: 0,
+  max: 10000,
+  default: "20",
+};
+
+export const VARIANT_FREQUENCY: Setting = {
+  id: "variantFrequency",
+  kind: "number",
+  label: "Minimum share of the reads (%)",
+  help: "A variant must be carried by at least this share of the reads. Lower it to look for rare variants, at the price of more errors.",
+  min: 0.1,
+  max: 100,
+  decimals: true,
+  default: "5",
+};
+
+export const MAX_P: Setting = {
+  id: "maxP",
+  kind: "number",
+  label: "Adjusted p-value under",
+  help: "With 0.05, about 5 % of the genes that pass are expected to be false. Lower it to be stricter.",
+  min: 0.000001,
+  max: 1,
+  decimals: true,
+  default: "0.05",
+};
+
+export const minFold = (value: string, help: string): Setting => ({
+  id: "minFold",
+  kind: "number",
+  label: "Smallest change (fold)",
+  help: `2 keeps the genes that at least double or halve. ${help}`.trim(),
+  min: 1,
+  max: 1000,
+  decimals: true,
+  default: value,
+});
+
+export const REGION: Setting = {
+  id: "region",
+  kind: "text",
+  label: "Region to show",
+  help: "The name of the sequence, as in the reference file, then the first and last positions. Keep it under a few hundred bases.",
+  pattern: "[A-Za-z0-9_.|-]{1,60}:[0-9]{1,10}-[0-9]{1,10}",
+  format: "a region, such as chr1:1200-1260",
+  required: true,
+  default: "",
+};

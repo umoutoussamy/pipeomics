@@ -34,10 +34,10 @@ export function SettingField({ setting, values, onChange }: { setting: Setting; 
       ) : (
         <input
           {...field}
-          inputMode={setting.kind === "number" ? "numeric" : "text"}
-          placeholder={setting.kind === "size" ? "for example 4.6m" : undefined}
+          inputMode={setting.kind !== "number" ? "text" : setting.decimals ? "decimal" : "numeric"}
+          placeholder={setting.kind === "size" ? "for example 4.6m" : setting.kind === "text" ? setting.format.replace(/^.*such as /, "for example ") : undefined}
           autoComplete="off"
-          size={16}
+          size={setting.kind === "text" ? 32 : 16}
         />
       )}
       {problem && <span role="alert" className="text-rd">{problem}</span>}
