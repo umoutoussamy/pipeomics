@@ -124,13 +124,18 @@ export default async function ToolPage({ params }: PageProps<"/tools/[id]">) {
           <Card className="flex flex-col gap-3">
             <h2 className="font-display text-xl font-semibold m-0">Example command</h2>
             <CodeBlock
-              code={tool.command
+              code={[...(tool.prepare?.split(" && ") ?? []), tool.command]
+                .join("\n")
                 .replaceAll("{in}", `input${tool.inputs[0] ? "." + tool.inputs[0] : ""}`)
                 .replaceAll("{out}", `output.${tool.outputs[0]}`)
                 .replaceAll("{ref}", "reference.fasta")
                 .replaceAll("{annot}", "annotation.gtf")
+                .replaceAll("{refbase}", "reference")
+                .replaceAll("{sample}", "sample1")
+                .replaceAll("{shared}", "")
                 .replaceAll("{outdir}", "results/")}
             />
+            {tool.script && <CodeBlock label={tool.script.name} code={tool.script.code} />}
             <p className="m-0 text-xs text-mu">A minimal example. Check the official documentation for the options that fit your data.</p>
           </Card>
 

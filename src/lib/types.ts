@@ -44,8 +44,17 @@ export interface Tool {
     docker?: string;
     source?: string;
   };
-  /** Shell template. {in} = main input, {out} = main output, {ref}/{annot} = extra inputs. */
+  /**
+   * Shell template. {in} = main input, {out} = main output, {ref}/{annot} = extra inputs, {sample} = sample name.
+   * {shared} goes before a file or folder that all samples share, such as an index.
+   */
   command: string;
+  /** What to run once before the command, even for many samples: an index, a database. {refbase} = {ref} without its extension. */
+  prepare?: string;
+  /** Compares several samples: {in} is then a table with the columns sample, condition and file. */
+  comparesSamples?: boolean;
+  /** Script that the command calls, written by the exported pipeline. */
+  script?: { name: string; code: string };
   /**
    * Command for paired-end reads. {in1}/{in2} = the two read files, {out1}/{out2} = the two files it writes.
    * With {in} instead of {in1}/{in2}, it applies to a single file made from paired reads (a BAM).

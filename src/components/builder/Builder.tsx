@@ -6,8 +6,10 @@ import { useSearchParams } from "next/navigation";
 import { converters, formats, formatName, getConverter, getTemplate, getTool, detectFormat, tools } from "@/lib/catalog";
 import {
   analyse,
+  comparesSamples,
   converterStep,
   newUid,
+  sampleSheetExample,
   stepName,
   stepOutput,
   toShellScript,
@@ -190,14 +192,18 @@ function BuilderView({ query, accounts, saved }: BuilderProps & { query: string 
     }
   }
 
-  function downloadScript() {
-    const blob = new Blob([toShellScript(pipeline, name)], { type: "text/x-shellscript" });
+  function download(content: string, type: string, fileName: string) {
+    const blob = new Blob([content], { type });
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
-    a.download = `${name.replace(/[^\w-]+/g, "_").toLowerCase() || "pipeline"}.sh`;
+    a.download = fileName;
     a.click();
     URL.revokeObjectURL(url);
+  }
+
+  function downloadScript() {
+    download(toShellScript(pipeline, name), "text/x-shellscript", `${name.replace(/[^\w-]+/g, "_").toLowerCase() || "pipeline"}.sh`);
   }
 
   const issues = analysis.links.filter((l) => l.status !== "ok").length;
@@ -253,6 +259,21 @@ function BuilderView({ query, accounts, saved }: BuilderProps & { query: string 
             </label>
           </div>
           <span className="text-xs text-mu">Your file stays on your computer: only its name is read, to detect the format.</span>
+          {comparesSamples(pipeline) && (
+            <div className="rounded-xl bg-acs p-3 text-sm flex flex-col items-start gap-2">
+              <span>
+                <span className="font-semibold">This pipeline compares samples.</span> Its script reads a sample sheet, with one line per sample, instead of
+                a single input. It needs two conditions, with at least two samples each.
+              </span>
+              <button
+                type="button"
+                onClick={() => download(sampleSheetExample(pipeline), "text/tab-separated-values", "samples.tsv")}
+                className="min-h-9 px-3 rounded-lg bg-sf border border-bd font-medium cursor-pointer hover:bg-sf2"
+              >
+                Download an example sheet
+              </button>
+            </div>
+          )}
         </div>
 
         <DropZone index={0} onDrop={onDrop} empty={pipeline.steps.length === 0} />
