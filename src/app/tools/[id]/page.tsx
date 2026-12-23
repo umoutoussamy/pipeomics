@@ -132,6 +132,7 @@ export default async function ToolPage({ params }: PageProps<"/tools/[id]">) {
                 .replaceAll("{out}", `output.${tool.outputs[0]}`)
                 .replaceAll("{ref}", "reference.fasta")
                 .replaceAll("{annot}", "annotation.gtf")
+                .replaceAll("{sets}", "gene_sets.gmt")
                 .replaceAll("{refbase}", "reference")
                 .replaceAll("{sample}", "sample1")
                 .replaceAll("{threads}", "4")

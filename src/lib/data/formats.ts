@@ -275,6 +275,18 @@ export const formats: Format[] = [
     example: "gene\tcontrol_1\tcontrol_2\ttreated_1\ttreated_2\nTP53\t1204\t1180\t2310\t2402\nMYC\t884\t902\t431\t455",
   },
   {
+    id: "gmt",
+    name: "GMT",
+    fullName: "Gene Matrix Transposed",
+    extensions: [".gmt"],
+    binary: false,
+    summary: "Sets of genes, one set per line.",
+    description:
+      "A GMT file lists groups of genes that work together, such as the members of a pathway. Each line holds the name of the set, a short description or a link, then the names of its genes, all separated by tabs; lines have different lengths. MSigDB, Reactome and WikiPathways publish their collections in this form. The names must be of the same kind (symbols, Ensembl or Entrez numbers) as in the table they are compared with.",
+    example: "GLYCOLYSIS\tcentral metabolism\tHK1\tGPI\tPFKM\tALDOA\nAPOPTOSIS\tcell death\tCASP3\tBAX\tBCL2",
+    specUrl: "https://docs.gsea-msigdb.org/#GSEA/Data_Formats/",
+  },
+  {
     id: "xlsx",
     name: "Excel workbook",
     fullName: "Office Open XML spreadsheet",

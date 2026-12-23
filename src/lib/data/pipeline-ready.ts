@@ -149,10 +149,34 @@ export const PIPELINE_READY: Record<string, { testedOn: string; version: string 
   edger: { testedOn: "2026-12-23", version: "4.10.7" },
   // Same data: 188 of the 300 found, 4 extra.
   limma: { testedOn: "2026-12-23", version: "3.68.5" },
-  // Same data: 19 of the 50 genes drawn are among the 300.
+  // Same data: 47 of the 50 genes drawn are among the 300.
   pheatmap: { testedOn: "2026-12-23", version: "1.0.13" },
   // Salmon counts of a yeast sample: gene counts follow Rsubread, r = 0.98.
   tximport: { testedOn: "2026-12-23", version: "1.38.2" },
+  // Six simulated samples, 300 of 4 000 genes changed: 208 found, 9 extra, all in the right direction.
+  rots: { testedOn: "2026-12-23", version: "2.2.0" },
+  // Same data: 219 found, 32 extra.
+  ebseq: { testedOn: "2026-12-23", version: "2.8.0" },
+  // Same data: 178 found, 10 extra; the package's own log2FC had the wrong sign, so the step computes it.
+  noiseq: { testedOn: "2026-12-23", version: "2.54.0" },
+  // Same data: 61 found, none extra.
+  aldex2: { testedOn: "2026-12-23", version: "1.42.0" },
+  // Twelve samples with a hidden batch: 292 of 300 found with 12 extra, against 253 and 5 without the correction.
+  sva: { testedOn: "2026-12-23", version: "3.58.0" },
+  // Same twelve samples: the two groups are exactly the two batches; on the first data, the two conditions.
+  consensusclusterplus: { testedOn: "2026-12-23", version: "1.74.0" },
+  // 49 of the 50 genes drawn are among the 300 changed.
+  complexheatmap: { testedOn: "2026-12-23", version: "2.26.1" },
+  // The first axis separates the two conditions.
+  "bioconductor-pcatools": { testedOn: "2026-12-23", version: "2.22.4" },
+  // Figure checked by eye, from the tables of DESeq2 and edgeR.
+  "bioconductor-enhancedvolcano": { testedOn: "2026-12-23", version: "1.28.2" },
+  // 100 gene sets, 6 of them planted: 5 found after DESeq2, 6 after limma, none of the random ones.
+  fgsea: { testedOn: "2026-12-23", version: "1.36.2" },
+  // 16 proteins of known alignment: 48 000 of 48 000 aligned pairs.
+  decipher: { testedOn: "2026-12-23", version: "3.6.0" },
+  // Simulated signal 100 bases after each start: the profile peaks at +100, on both strands.
+  genomation: { testedOn: "2026-12-23", version: "1.42.0" },
 };
 
 export function isPipelineReady(id: string): boolean {

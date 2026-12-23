@@ -267,11 +267,13 @@ export function toShellScript(p: Pipeline, name = "pipeline"): string {
       "SAMPLE=${SAMPLE:-sample}",
     );
   }
-  const usesThreads = p.steps.some((step) => {
-    const tool = step.kind === "tool" ? getTool(step.toolId) : undefined;
-    return !!tool && JSON.stringify([tool.command, tool.commandFrom, tool.pairedCommand, tool.prepare]).includes("{threads}");
-  });
-  if (usesThreads) lines.push("# Every core of the machine, unless you set THREADS.", "THREADS=${THREADS:-$(getconf _NPROCESSORS_ONLN)}");
+  const uses = (placeholder: string) =>
+    p.steps.some((step) => {
+      const tool = step.kind === "tool" ? getTool(step.toolId) : undefined;
+      return !!tool && JSON.stringify([tool.command, tool.commandFrom, tool.pairedCommand, tool.prepare]).includes(placeholder);
+    });
+  if (uses("{sets}")) lines.push("# The gene sets to look for (GMT format), unless you set GENE_SETS.", "GENE_SETS=${GENE_SETS:-gene_sets.gmt}");
+  if (uses("{threads}")) lines.push("# Every core of the machine, unless you set THREADS.", "THREADS=${THREADS:-$(getconf _NPROCESSORS_ONLN)}");
   lines.push("");
 
   // The data on its way to the next step: one file, or two for paired reads.
@@ -287,6 +289,7 @@ export function toShellScript(p: Pipeline, name = "pipeline"): string {
       .replaceAll("{ref}", '"$REF"')
       .replaceAll("{refbase}", '"${REF%.*}"')
       .replaceAll("{annot}", '"$ANNOT"')
+      .replaceAll("{sets}", '"$GENE_SETS"')
       .replaceAll("{threads}", '"$THREADS"')
       .split(" && ");
 
