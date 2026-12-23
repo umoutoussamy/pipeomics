@@ -224,6 +224,7 @@ function BuilderView({ query }: { query: string }) {
               <ToolCard
                 step={step}
                 number={numbers[i]}
+                passedOn={analysis.passedOn[i]}
                 index={i}
                 count={pipeline.steps.length}
                 onRemove={() => removeStep(step.uid)}
@@ -236,8 +237,11 @@ function BuilderView({ query }: { query: string }) {
         ))}
 
         {pipeline.steps.length > 0 && (
-          <div className="flex items-center gap-2 text-sm text-mu pl-2">
-            Final result: <FormatChip id={analysis.finalFormat} on />
+          <div className="flex flex-wrap items-center gap-2 text-sm text-mu pl-2">
+            Final result:
+            {analysis.results.map((f) => (
+              <FormatChip key={f} id={f} on />
+            ))}
           </div>
         )}
       </section>
@@ -507,9 +511,10 @@ function ConverterConnector({ step, ...controls }: { step: Extract<Step, { kind:
 function ToolCard({
   step,
   number,
+  passedOn,
   onOutput,
   ...controls
-}: { step: Extract<Step, { kind: "tool" }>; number: number; onOutput: (o: string) => void } & StepControls) {
+}: { step: Extract<Step, { kind: "tool" }>; number: number; passedOn: string; onOutput: (o: string) => void } & StepControls) {
   const tool = getTool(step.toolId);
   return (
     <div
@@ -530,7 +535,14 @@ function ToolCard({
       )}
       <div className="flex flex-wrap items-center gap-2 text-sm">
         <Arrow />
-        {tool && tool.outputs.length > 1 ? (
+        {tool?.reportOnly ? (
+          <>
+            Writes
+            {tool.outputs.map((o) => (
+              <FormatChip key={o} id={o} link={false} />
+            ))}
+          </>
+        ) : tool && tool.outputs.length > 1 ? (
           <label className="flex items-center gap-2">
             Passes on
             <select value={stepOutput(step)} onChange={(e) => onOutput(e.target.value)} className="h-9 px-2 rounded-lg border border-bd bg-sf text-tx">
@@ -543,6 +555,9 @@ function ToolCard({
           <FormatChip id={stepOutput(step)} link={false} />
         )}
       </div>
+      {tool?.reportOnly && (
+        <span className="text-xs text-mu">Only reads your data: the {formatName(passedOn)} continues unchanged to the next step.</span>
+      )}
     </div>
   );
 }

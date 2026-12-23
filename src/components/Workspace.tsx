@@ -60,7 +60,9 @@ export function Workspace() {
               <Arrow />
               <StepTrail steps={p.pipeline.steps} />
               <Arrow />
-              <FormatChip id={a.finalFormat} on link={false} />
+              {a.results.map((f) => (
+                <FormatChip key={f} id={f} on link={false} />
+              ))}
             </div>
             <div className="flex flex-wrap gap-2 items-center">
               <Link href={`/builder?saved=${p.id}`} className="inline-flex items-center min-h-10 px-3.5 rounded-xl bg-ac text-sf font-semibold text-sm">
