@@ -134,6 +134,7 @@ export default async function ToolPage({ params }: PageProps<"/tools/[id]">) {
                 .replaceAll("{annot}", "annotation.gtf")
                 .replaceAll("{refbase}", "reference")
                 .replaceAll("{sample}", "sample1")
+                .replaceAll("{threads}", "4")
                 .replaceAll("{shared}", "")
                 .replaceAll("{outdir}", "results/")}
             />

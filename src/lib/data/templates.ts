@@ -50,6 +50,22 @@ export const templates: PipelineTemplate[] = [
     steps: ["chopper", "minimap2", "samtools", "sniffles"],
   },
   {
+    id: "structural-variants-short",
+    name: "Structural variants from short reads",
+    dataType: "DNA",
+    summary: "Find large deletions, duplications, inversions and translocations in Illumina paired reads.",
+    input: "fastq",
+    steps: ["fastp", "bwa", "samtools", "delly2"],
+  },
+  {
+    id: "resistance-genes",
+    name: "Resistance genes in raw reads",
+    dataType: "Metagenomics",
+    summary: "Clean reads, then find which genes of a reference set, such as antibiotic resistance genes, are present.",
+    input: "fastq",
+    steps: ["fastp", "kma"],
+  },
+  {
     id: "chip-peaks",
     name: "ChIP-seq peak calling",
     dataType: "DNA",

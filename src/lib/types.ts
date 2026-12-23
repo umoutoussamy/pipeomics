@@ -45,7 +45,8 @@ export interface Tool {
     source?: string;
   };
   /**
-   * Shell template. {in} = main input, {out} = main output, {ref}/{annot} = extra inputs, {sample} = sample name.
+   * Shell template. {in} = main input, {out} = main output, {ref}/{annot} = extra inputs, {sample} = sample name,
+   * {threads} = number of cores to use.
    * {shared} goes before a file or folder that all samples share, such as an index.
    */
   command: string;

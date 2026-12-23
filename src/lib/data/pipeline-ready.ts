@@ -59,6 +59,20 @@ export const PIPELINE_READY: Record<string, { testedOn: string; version: string 
   covtobed: { testedOn: "2026-12-23", version: "1.4.0" },
   // Same vertebrate tree as with MAFFT.
   muscle: { testedOn: "2026-12-23", version: "5.3" },
+  // E. coli reads again (DRR171216): quality, planted variants, assemblies checked with QUAST, proteins and known genes.
+  sequali: { testedOn: "2026-12-23", version: "1.0.2" },
+  rastqc: { testedOn: "2026-12-23", version: "0.2.1" },
+  "vardict-java": { testedOn: "2026-12-23", version: "1.8.4" },
+  delly2: { testedOn: "2026-12-23", version: "2.8.5" },
+  abyss: { testedOn: "2026-12-23", version: "2.3.7" },
+  minia: { testedOn: "2026-12-23", version: "3.2.6" },
+  plass: { testedOn: "2026-12-23", version: "5.cf8933" },
+  fraggenescan: { testedOn: "2026-12-23", version: "1.32" },
+  kma: { testedOn: "2026-12-23", version: "1.7.2" },
+  // Yeast chromosome II, with the proteins of Candida glabrata.
+  metaeuk: { testedOn: "2026-12-23", version: "7.bba0d80" },
+  // Plasmid R388, whose integron is described.
+  integron_finder: { testedOn: "2026-12-23", version: "2.0.6" },
 };
 
 export function isPipelineReady(id: string): boolean {
