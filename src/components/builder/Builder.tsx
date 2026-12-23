@@ -17,10 +17,11 @@ import {
   type Pipeline,
   type Step,
 } from "@/lib/pipeline";
-import { loadSaved, savePipeline } from "@/lib/storage";
+import { savePipelineAction } from "@/lib/actions";
+import { loadSaved, savePipeline, type SavedPipeline } from "@/lib/storage";
 import type { Converter } from "@/lib/types";
 import { ConversionLabel, ConverterIcon, ConverterMark, LossTag, ToolIcon } from "../converter";
-import { Arrow, FormatChip, ProBadge } from "../ui";
+import { Arrow, FormatChip } from "../ui";
 import { LossDialog, type LossRequest } from "./LossDialog";
 
 type DragPayload = { kind: "tool"; id: string } | { kind: "converter"; id: string } | { kind: "move"; uid: string };
@@ -34,7 +35,7 @@ interface Initial {
 }
 
 /** Starting state from the URL: a template, a saved pipeline, or a single tool. */
-function initialState(params: URLSearchParams): Initial {
+function initialState(params: URLSearchParams, fromAccount: SavedPipeline | undefined): Initial {
   const blank: Initial = { pipeline: { input: "fastq", steps: [] }, name: "Untitled pipeline", savedId: null };
   const templateId = params.get("template");
   const saved = params.get("saved");
@@ -42,6 +43,8 @@ function initialState(params: URLSearchParams): Initial {
   if (templateId) {
     const t = getTemplate(templateId);
     if (t) return { pipeline: { input: t.input, steps: t.steps.map((id) => toolStep(id)) }, name: t.name, savedId: null };
+  } else if (fromAccount) {
+    return { pipeline: fromAccount.pipeline, name: fromAccount.name, savedId: fromAccount.id };
   } else if (saved && typeof window !== "undefined") {
     const entry = loadSaved().find((p) => p.id === saved);
     if (entry) return { pipeline: entry.pipeline, name: entry.name, savedId: entry.id };
@@ -52,14 +55,21 @@ function initialState(params: URLSearchParams): Initial {
   return blank;
 }
 
-/** Remounts the builder when the URL changes (another template or saved pipeline). */
-export function Builder() {
-  const params = useSearchParams().toString();
-  return <BuilderView key={params} query={params} />;
+interface BuilderProps {
+  /** Pipelines are saved in the account. Otherwise, in this browser. */
+  accounts: boolean;
+  /** The pipeline of the account named in the URL. */
+  saved?: SavedPipeline;
 }
 
-function BuilderView({ query }: { query: string }) {
-  const [initial] = useState(() => initialState(new URLSearchParams(query)));
+/** Remounts the builder when the URL changes (another template or saved pipeline). */
+export function Builder(props: BuilderProps) {
+  const params = useSearchParams().toString();
+  return <BuilderView key={params} query={params} {...props} />;
+}
+
+function BuilderView({ query, accounts, saved }: BuilderProps & { query: string }) {
+  const [initial] = useState(() => initialState(new URLSearchParams(query), saved));
   const [pipeline, setPipeline] = useState<Pipeline>(initial.pipeline);
   const [name, setName] = useState(initial.name);
   const [savedId, setSavedId] = useState<string | null>(initial.savedId);
@@ -67,6 +77,8 @@ function BuilderView({ query }: { query: string }) {
   const [lossRequest, setLossRequest] = useState<LossRequest | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [runOpen, setRunOpen] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [saveProblem, setSaveProblem] = useState<{ text: string; signIn?: boolean } | null>(null);
 
   const analysis = useMemo(() => analyse(pipeline), [pipeline]);
   const numbers = toolNumbers(pipeline.steps);
@@ -143,11 +155,39 @@ function BuilderView({ query }: { query: string }) {
     }
   }
 
-  function save() {
+  function saveInBrowser() {
     const id = savedId ?? newUid();
     savePipeline({ id, name, savedAt: new Date().toISOString(), pipeline });
-    setSavedId(id);
-    flash("Saved to your workspace (in this browser).");
+    return id;
+  }
+
+  async function save() {
+    setSaveProblem(null);
+    if (!accounts) {
+      setSavedId(saveInBrowser());
+      flash("Saved to your workspace (in this browser).");
+      return;
+    }
+    setSaving(true);
+    try {
+      const result = await savePipelineAction(savedId, name, pipeline);
+      if ("id" in result) {
+        setSavedId(result.id);
+        flash("Saved to your account.");
+      } else if (result.error === "signed-out") {
+        // Nothing is lost: the workspace offers to bring this copy into the account.
+        saveInBrowser();
+        setSaveProblem({ text: "You were signed out. We kept a copy in this browser: sign in to add it to your account.", signIn: true });
+      } else if (result.error === "full") {
+        setSaveProblem({ text: "Your account already holds 500 pipelines. Delete one from My pipelines, then save again." });
+      } else {
+        setSaveProblem({ text: "This pipeline could not be saved. Download it as a script to keep it." });
+      }
+    } catch {
+      setSaveProblem({ text: "Not saved: the server did not answer. Check your connection and try again." });
+    } finally {
+      setSaving(false);
+    }
   }
 
   function downloadScript() {
@@ -175,7 +215,6 @@ function BuilderView({ query }: { query: string }) {
             onChange={(e) => setName(e.target.value)}
             className="font-display text-2xl font-semibold bg-transparent border border-transparent hover:border-bd focus:border-bd rounded-lg px-2 py-1 flex-1 min-w-0"
           />
-          <ProBadge />
         </div>
 
         <div className="bg-sf border border-bd rounded-2xl p-4 flex flex-col gap-3">
@@ -294,12 +333,17 @@ function BuilderView({ query }: { query: string }) {
           </button>
           <button
             type="button"
-            disabled={pipeline.steps.length === 0}
+            disabled={pipeline.steps.length === 0 || saving}
             onClick={save}
             className="min-h-11 rounded-xl border border-bd font-medium cursor-pointer hover:bg-sf2 disabled:opacity-40 disabled:cursor-not-allowed"
           >
-            Save to workspace
+            {saving ? "Saving…" : accounts ? "Save to my account" : "Save to workspace"}
           </button>
+          {saveProblem && (
+            <p role="alert" className="m-0 text-sm text-rd">
+              {saveProblem.text} {saveProblem.signIn && <a className="link" href="/sign-in?next=%2Fworkspace">Sign in</a>}
+            </p>
+          )}
           <button
             type="button"
             onClick={() => {

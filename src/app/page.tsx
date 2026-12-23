@@ -5,7 +5,7 @@ import { catalogStats, searchCatalog } from "@/lib/full-catalog";
 import { CompleteBadge } from "@/components/badges";
 import { DataTypeIcon } from "@/components/DataTypeIcon";
 import { PipelineCard } from "@/components/PipelineCard";
-import { Arrow, Container, FormatChip, ProBadge, SectionTitle } from "@/components/ui";
+import { Arrow, Container, FormatChip, SectionTitle } from "@/components/ui";
 
 const TYPE_BLURB: Record<string, string> = {
   DNA: "Alignment, variant calling, assembly",
@@ -57,7 +57,7 @@ export default function Home() {
               Browse the catalog
             </Link>
             <Link href="/builder" className="inline-flex items-center gap-2 min-h-12 px-5 rounded-xl font-semibold bg-tx text-bg hover:opacity-90">
-              Build a pipeline <ProBadge />
+              Build a pipeline
             </Link>
           </div>
         </div>

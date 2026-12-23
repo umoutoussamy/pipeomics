@@ -2,10 +2,6 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { formatName } from "@/lib/catalog";
 
-export function ProBadge() {
-  return <span className="text-[11px] font-semibold px-1.5 py-px rounded-[5px] bg-ors text-or">PRO</span>;
-}
-
 export function Arrow() {
   return (
     <svg width="22" height="12" viewBox="0 0 22 12" fill="none" stroke="var(--mu)" strokeWidth="1.6" aria-hidden="true" className="shrink-0">

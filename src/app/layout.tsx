@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
+import { Suspense } from "react";
 import "./globals.css";
+import { HeaderAccount } from "@/components/account/HeaderAccount";
 import { Header } from "@/components/Header";
 import { Footer } from "@/components/Footer";
 import { ALLOW_INDEXING, SITE_URL } from "@/lib/site";
@@ -37,7 +39,13 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <a href="#main" className="sr-only focus:not-sr-only focus:absolute focus:top-2 focus:left-2 focus:z-50 bg-sf px-3 py-2 rounded-lg">
           Skip to content
         </a>
-        <Header />
+        <Header
+          account={
+            <Suspense fallback={<span className="inline-block min-h-11 w-24" />}>
+              <HeaderAccount />
+            </Suspense>
+          }
+        />
         <main id="main" className="flex-1">
           {children}
         </main>
