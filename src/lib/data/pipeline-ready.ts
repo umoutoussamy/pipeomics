@@ -177,6 +177,10 @@ export const PIPELINE_READY: Record<string, { testedOn: string; version: string 
   decipher: { testedOn: "2026-12-23", version: "3.6.0" },
   // Simulated signal 100 bases after each start: the profile peaks at +100, on both strands.
   genomation: { testedOn: "2026-12-23", version: "1.42.0" },
+  // 100 gene sets, 6 of them planted: all 6 found after edgeR, none of the random ones.
+  clusterprofiler: { testedOn: "2026-12-23", version: "4.18.4" },
+  // 500 random peaks: nearest gene, distance and promoter right for all of them.
+  chipseeker: { testedOn: "2026-12-23", version: "1.46.1" },
 };
 
 export function isPipelineReady(id: string): boolean {

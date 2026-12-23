@@ -2,6 +2,7 @@ import type { Tool } from "../types";
 import { DESEQ2_SCRIPT } from "./deseq2-script";
 import {
   ALDEX2_SCRIPT,
+  CLUSTERPROFILER_SCRIPT,
   COMPLEXHEATMAP_SCRIPT,
   CONSENSUS_SCRIPT,
   EBSEQ_SCRIPT,
@@ -16,7 +17,7 @@ import {
   TXIMPORT_SCRIPT,
   VOLCANO_SCRIPT,
 } from "./expression-scripts";
-import { DECIPHER_SCRIPT, GENOMATION_SCRIPT, GGTREE_SCRIPT, GREYLIST_SCRIPT, MSA_SCRIPT, RBOWTIE_SCRIPT, RSUBREAD_SCRIPT } from "./r-scripts";
+import { CHIPSEEKER_SCRIPT, DECIPHER_SCRIPT, GENOMATION_SCRIPT, GGTREE_SCRIPT, GREYLIST_SCRIPT, MSA_SCRIPT, RBOWTIE_SCRIPT, RSUBREAD_SCRIPT } from "./r-scripts";
 
 const REF = { label: "Reference genome", formats: ["fasta"] };
 const ANNOT = { label: "Gene annotation", formats: ["gtf", "gff3"] };
@@ -2559,6 +2560,52 @@ export const tools: Tool[] = [
     homepage: "https://bioconductor.org/packages/fgsea/",
     citation: "Korotkevich G. et al. (2021) Fast gene set enrichment analysis. bioRxiv 060012.",
     popularity: 88,
+  },
+  {
+    id: "clusterprofiler",
+    name: "clusterProfiler",
+    dataTypes: ["RNA"],
+    category: "Pathway analysis",
+    summary: "Finds the pathways that hold more changed genes than chance would give.",
+    description:
+      "clusterProfiler takes the genes that a test called different, and asks for each set of genes whether it holds more of them than expected, compared with all the genes that were tested. This is the over-representation test found in most articles. It needs a clear list of changed genes; when few genes pass the limit but many lean the same way, fgsea sees more. It reads the table written by DESeq2, edgeR or another test, and a file of gene sets in GMT format that uses the same kind of gene names.",
+    inputs: ["tsv"],
+    outputs: ["tsv", "pdf", "png", "svg"],
+    extraInputs: [{ label: "Gene sets", formats: ["gmt"] }],
+    install: {
+      conda: "conda install -c conda-forge -c bioconda bioconductor-clusterprofiler",
+      source: "https://bioconductor.org/packages/clusterProfiler/",
+    },
+    command: "Rscript run_clusterprofiler.R {in} {sets} {out}",
+    script: { name: "run_clusterprofiler.R", code: CLUSTERPROFILER_SCRIPT },
+    license: "Artistic-2.0",
+    language: "R",
+    homepage: "https://bioconductor.org/packages/clusterProfiler/",
+    citation: "Yu G. et al. (2012) clusterProfiler: an R package for comparing biological themes among gene clusters. OMICS 16(5):284-287.",
+    popularity: 94,
+  },
+  {
+    id: "chipseeker",
+    name: "ChIPseeker",
+    dataTypes: ["DNA"],
+    category: "Peak annotation",
+    summary: "Says which gene each peak is near, and what part of the genome it falls in.",
+    description:
+      "A peak is only a position. ChIPseeker finds the nearest gene and its distance, and says whether the peak falls in a promoter, an exon, an intron or between genes. The table has one line per peak; the figure sums up where the peaks fall. A promoter is taken as the 3 000 bases on each side of the start of a gene, which suits large genomes: set PROMOTER_SIZE to 1000 or less for yeast or bacteria, whose genes are close together.",
+    inputs: ["bed"],
+    outputs: ["tsv", "pdf", "png", "svg"],
+    extraInputs: [{ label: "Annotation of the genes", formats: ["gtf"] }],
+    install: {
+      conda: "conda install -c conda-forge -c bioconda bioconductor-chipseeker bioconductor-txdbmaker",
+      source: "https://bioconductor.org/packages/ChIPseeker/",
+    },
+    command: "Rscript run_chipseeker.R {in} {annot} {out}",
+    script: { name: "run_chipseeker.R", code: CHIPSEEKER_SCRIPT },
+    license: "Artistic-2.0",
+    language: "R",
+    homepage: "https://bioconductor.org/packages/ChIPseeker/",
+    citation: "Yu G. et al. (2015) ChIPseeker: an R/Bioconductor package for ChIP peak annotation, comparison and visualization. Bioinformatics 31(14):2382-2383.",
+    popularity: 86,
   },
   {
     id: "decipher",

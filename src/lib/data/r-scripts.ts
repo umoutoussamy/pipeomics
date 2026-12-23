@@ -106,3 +106,27 @@ if (extension == "tsv") {
 }
 message(nrow(scores), " genes averaged.")
 `;
+
+export const CHIPSEEKER_SCRIPT = String.raw`# Usage: Rscript run_chipseeker.R <peaks.bed> <annotation.gtf> <annotated_peaks.tsv|figure.pdf|png|svg>
+# Says for each peak which gene is the nearest, and whether the peak is in a promoter, an exon, an intron or between genes.
+suppressPackageStartupMessages({ library(ChIPseeker); library(txdbmaker) })
+args <- commandArgs(trailingOnly = TRUE)
+peaks <- readPeakFile(args[1])
+genes <- suppressWarnings(makeTxDbFromGFF(args[2], format = "gtf"))
+known <- as.character(seqnames(peaks)) %in% seqlevels(genes)
+if (!any(known)) stop("The peaks and the annotation do not name the chromosomes alike.")
+# A promoter is taken as the 3 000 bases on each side of the start of a gene; 1 000 suits small genomes better.
+reach <- as.integer(Sys.getenv("PROMOTER_SIZE", "3000"))
+found <- annotatePeak(peaks[known], tssRegion = c(-reach, reach), TxDb = genes, verbose = FALSE)
+extension <- tolower(tools::file_ext(args[3]))
+if (extension == "tsv") {
+  write.table(as.data.frame(found), args[3], sep = "\t", quote = FALSE, row.names = FALSE)
+} else {
+  switch(extension, pdf = pdf(args[3], 9, 4), svg = svg(args[3], 9, 4), png = png(args[3], 9, 4, units = "in", res = 200),
+         stop("The figure must be a .pdf, .png or .svg file: ", args[3]))
+  print(plotAnnoBar(found, title = "Where the peaks fall"))
+  invisible(dev.off())
+}
+promoter <- startsWith(as.data.frame(found)$annotation, "Promoter")
+message(length(promoter), " of ", length(peaks), " peaks annotated, ", round(100 * mean(promoter)), " % of them in a promoter.")
+`;

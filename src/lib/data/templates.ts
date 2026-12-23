@@ -225,4 +225,20 @@ export const templates: PipelineTemplate[] = [
     input: "fastq",
     steps: ["fastp", "bowtie2", "samtools", "bamcoverage", "genomation"],
   },
+  {
+    id: "rnaseq-enrichment",
+    name: "RNA-seq up to the over-represented pathways",
+    dataType: "RNA",
+    summary: "Tests the genes with DESeq2, then finds the pathways that hold more of the changed genes than expected. Needs a file of gene sets (GMT).",
+    input: "fastq",
+    steps: ["fastp", "star", "featurecounts", "deseq2", "clusterprofiler"],
+  },
+  {
+    id: "chipseq-peak-genes",
+    name: "ChIP-seq peaks and their genes",
+    dataType: "DNA",
+    summary: "Aligns the reads, calls the peaks, and names the gene that each peak is near.",
+    input: "fastq",
+    steps: ["fastp", "bowtie2", "samtools", "macs2", "chipseeker"],
+  },
 ];

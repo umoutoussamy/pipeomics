@@ -378,3 +378,29 @@ write.table(found, args[3], sep = "\t", quote = FALSE, row.names = FALSE)
 message(sum(found$padj < 0.05, na.rm = TRUE), " of ", nrow(found), " gene sets move together (adjusted p < 0.05); ",
         round(100 * known), " % of their genes are in the table.")
 `;
+
+export const CLUSTERPROFILER_SCRIPT = String.raw`# Usage: Rscript run_clusterprofiler.R <results.tsv> <gene_sets.gmt> <pathways.tsv|figure.pdf|png|svg>
+# results.tsv is the table that DESeq2, edgeR, limma or another test of differential expression wrote.
+# gene_sets.gmt has one set per line: its name, a description, then its genes, all separated by tabs.
+suppressPackageStartupMessages(library(clusterProfiler))
+args <- commandArgs(trailingOnly = TRUE)
+
+` + READ_RESULTS + OPEN_FIGURE + String.raw`res <- read_results(args[1])
+sets <- read.gmt(args[2])
+changed <- res$gene[!is.na(res$padj) & res$padj < 0.05]
+if (length(changed) == 0) stop("No gene has an adjusted p-value under 0.05: there is no list of genes to look into.")
+if (!any(res$gene %in% sets$gene)) stop("No gene of the sets is in the table: do both use the same kind of gene names?")
+# The genes that were tested are the background: a gene that was never seen cannot be in the list.
+found <- enricher(changed, universe = unique(res$gene), TERM2GENE = sets, pvalueCutoff = 1, qvalueCutoff = 1)
+table <- if (is.null(found)) data.frame() else as.data.frame(found)
+if (nrow(table) == 0) stop("None of the gene sets holds enough of the changed genes to be tested.")
+if (tolower(tools::file_ext(args[3])) == "tsv") {
+  write.table(table, args[3], sep = "\t", quote = FALSE, row.names = FALSE)
+} else {
+  open_figure(args[3], width = 9, height = 8)
+  print(enrichplot::dotplot(found, showCategory = 20, title = "Gene sets over-represented among the changed genes"))
+  invisible(dev.off())
+}
+message(sum(table$p.adjust < 0.05), " of ", nrow(table), " gene sets hold more of the ", length(changed),
+        " changed genes than expected (adjusted p < 0.05).")
+`;
