@@ -9,6 +9,7 @@ import {
   comparesSamples,
   converterStep,
   newUid,
+  passableOutputs,
   sampleSheetExample,
   stepName,
   stepOutput,
@@ -620,11 +621,11 @@ function ToolCard({
               <FormatChip key={o} id={o} link={false} />
             ))}
           </>
-        ) : tool && tool.outputs.length > 1 ? (
+        ) : tool && passableOutputs(tool).length > 1 ? (
           <label className="flex items-center gap-2">
             Passes on
             <select value={stepOutput(step)} onChange={(e) => onOutput(e.target.value)} className="h-9 px-2 rounded-lg border border-bd bg-sf text-tx">
-              {tool.outputs.map((o) => (
+              {passableOutputs(tool).map((o) => (
                 <option key={o} value={o}>{formatName(o)}</option>
               ))}
             </select>
