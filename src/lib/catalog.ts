@@ -35,13 +35,19 @@ export function toolsWriting(formatId: string): Tool[] {
   return tools.filter((t) => t.outputs.includes(formatId));
 }
 
-/** Tools that can directly consume one of this tool's outputs. */
-export function toolsAfter(tool: Tool): Tool[] {
-  return tools.filter((t) => t.id !== tool.id && t.inputs.some((f) => tool.outputs.includes(f)));
+/** What the next step can receive: the outputs, plus the untouched input after a report-only tool. */
+function passesOn(tool: Tool): string[] {
+  return tool.reportOnly ? [...tool.outputs, ...tool.inputs] : tool.outputs;
 }
-/** Tools whose output this tool can directly consume. */
+
+/** Tools that can directly consume what this tool passes on. */
+export function toolsAfter(tool: Tool): Tool[] {
+  const formats = passesOn(tool);
+  return tools.filter((t) => t.id !== tool.id && t.inputs.some((f) => formats.includes(f)));
+}
+/** Tools that pass on something this tool can directly consume. */
 export function toolsBefore(tool: Tool): Tool[] {
-  return tools.filter((t) => t.id !== tool.id && t.outputs.some((f) => tool.inputs.includes(f)));
+  return tools.filter((t) => t.id !== tool.id && passesOn(t).some((f) => tool.inputs.includes(f)));
 }
 
 export function impossibleReason(from: string, to: string): string | undefined {

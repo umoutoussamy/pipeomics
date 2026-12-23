@@ -108,6 +108,8 @@ export const converters: Converter[] = [
 /** Conversions people often expect but that cannot be done, with the reason. */
 export const impossible: Impossible[] = [
   { from: "fasta", to: "fastq", reason: "FASTA has no quality scores, so a FASTQ file cannot be rebuilt from it." },
+  { from: "fastq", to: "sam", reason: "FASTQ reads are not aligned yet. Add an aligner first, such as BWA-MEM2 or Bowtie 2." },
+  { from: "fastq", to: "bam", reason: "FASTQ reads are not aligned yet. Add an aligner first, such as BWA-MEM2 or STAR." },
   { from: "html", to: "*", reason: "An HTML report is meant to be read by a person and is not an input for other tools." },
   { from: "tsv", to: "bam", reason: "A results table no longer contains the reads or their alignments." },
   { from: "vcf", to: "bam", reason: "A VCF only lists variants; the reads they were called from are not in it." },
