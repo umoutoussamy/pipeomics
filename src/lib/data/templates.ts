@@ -161,4 +161,28 @@ export const templates: PipelineTemplate[] = [
     input: "fasta",
     steps: ["mashtree", "ggtree"],
   },
+  {
+    id: "rnaseq-edger",
+    name: "Bulk RNA-seq, tested with edgeR",
+    dataType: "RNA",
+    summary: "The same chain as the DESeq2 pipeline, with edgeR for the test; running both and keeping what they agree on is common practice.",
+    input: "fastq",
+    steps: ["fastp", "star", "featurecounts", "edger"],
+  },
+  {
+    id: "rnaseq-salmon-genes",
+    name: "RNA-seq genes from Salmon",
+    dataType: "RNA",
+    summary: "Salmon counts transcripts, tximport adds them up per gene with the length correction, and DESeq2 tests the genes.",
+    input: "fastq",
+    steps: ["fastp", "salmon", "tximport", "deseq2"],
+  },
+  {
+    id: "rnaseq-heatmap",
+    name: "RNA-seq heat map of the samples",
+    dataType: "RNA",
+    summary: "Counts the reads per gene, then draws the genes that vary the most, to see whether the samples of one condition group together.",
+    input: "fastq",
+    steps: ["fastp", "star", "featurecounts", "pheatmap"],
+  },
 ];

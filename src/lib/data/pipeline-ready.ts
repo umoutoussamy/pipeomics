@@ -145,6 +145,14 @@ export const PIPELINE_READY: Record<string, { testedOn: string; version: string 
   sourmash: { testedOn: "2026-12-23", version: "4.9.4" },
   // Tree of four genomes: a PDF holding the four names and the scale.
   ggtree: { testedOn: "2026-12-23", version: "4.0.5" },
+  // 300 genes planted as different out of 4 000: 213 found, 8 extra.
+  edger: { testedOn: "2026-12-23", version: "4.10.7" },
+  // Same data: 188 of the 300 found, 4 extra.
+  limma: { testedOn: "2026-12-23", version: "3.68.5" },
+  // Same data: 19 of the 50 genes drawn are among the 300.
+  pheatmap: { testedOn: "2026-12-23", version: "1.0.13" },
+  // Salmon counts of a yeast sample: gene counts follow Rsubread, r = 0.98.
+  tximport: { testedOn: "2026-12-23", version: "1.38.2" },
 };
 
 export function isPipelineReady(id: string): boolean {

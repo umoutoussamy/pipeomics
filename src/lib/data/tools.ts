@@ -1,5 +1,6 @@
 import type { Tool } from "../types";
 import { DESEQ2_SCRIPT } from "./deseq2-script";
+import { EDGER_SCRIPT, LIMMA_SCRIPT, PHEATMAP_SCRIPT, TXIMPORT_SCRIPT } from "./expression-scripts";
 import { GGTREE_SCRIPT, GREYLIST_SCRIPT, MSA_SCRIPT, RBOWTIE_SCRIPT, RSUBREAD_SCRIPT } from "./r-scripts";
 
 const REF = { label: "Reference genome", formats: ["fasta"] };
@@ -2211,5 +2212,100 @@ export const tools: Tool[] = [
     homepage: "https://bioconductor.org/packages/ggtree/",
     citation: "Yu G. et al. (2017) ggtree: an R package for visualization and annotation of phylogenetic trees with their covariates and other associated data. Methods in Ecology and Evolution 8(1):28-36.",
     popularity: 82,
+  },
+  {
+    id: "edger",
+    name: "edgeR",
+    dataTypes: ["RNA"],
+    category: "Differential expression",
+    summary: "Finds the genes whose expression differs between conditions.",
+    description:
+      "edgeR tests, gene by gene, whether the counts of one condition differ from another, with a negative binomial model and a dispersion shared between genes, which is what makes an experiment of three samples per condition usable. It answers the same question as DESeq2, with a different way of handling the spread between replicates; running both and keeping what they agree on is common practice.",
+    inputs: ["expression-matrix", "tsv"],
+    outputs: ["tsv"],
+    comparesSamples: true,
+    extraInputs: [{ label: "Sample sheet (two conditions, at least two samples each)", formats: ["tsv"] }],
+    install: {
+      conda: "conda install -c conda-forge -c bioconda bioconductor-edger",
+      source: "https://bioconductor.org/packages/edgeR/",
+    },
+    command: "Rscript run_edger.R {in} {out}",
+    script: { name: "run_edger.R", code: EDGER_SCRIPT },
+    license: "GPL-2.0-or-later",
+    language: "R",
+    homepage: "https://bioconductor.org/packages/edgeR/",
+    citation: "Robinson M.D. et al. (2010) edgeR: a Bioconductor package for differential expression analysis of digital gene expression data. Bioinformatics 26(1):139-140.",
+    popularity: 92,
+  },
+  {
+    id: "limma",
+    name: "limma",
+    dataTypes: ["RNA"],
+    category: "Differential expression",
+    summary: "Fits a linear model per gene, with voom for read counts.",
+    description:
+      "limma was written for microarrays and fits, for each gene, a linear model of its level against the design of the experiment, borrowing strength between genes to judge what is real. With voom, which turns counts into values with a weight saying how precise each one is, the same machinery serves RNA-seq. It is the fastest of the three on a large experiment, and the one that takes the most complicated designs.",
+    inputs: ["expression-matrix", "tsv"],
+    outputs: ["tsv"],
+    comparesSamples: true,
+    extraInputs: [{ label: "Sample sheet (two conditions, at least two samples each)", formats: ["tsv"] }],
+    install: {
+      conda: "conda install -c conda-forge -c bioconda bioconductor-limma bioconductor-edger",
+      source: "https://bioconductor.org/packages/limma/",
+    },
+    command: "Rscript run_limma.R {in} {out}",
+    script: { name: "run_limma.R", code: LIMMA_SCRIPT },
+    license: "GPL-2.0-or-later",
+    language: "R",
+    homepage: "https://bioconductor.org/packages/limma/",
+    citation: "Ritchie M.E. et al. (2015) limma powers differential expression analyses for RNA-sequencing and microarray studies. Nucleic Acids Research 43(7):e47.",
+    popularity: 95,
+  },
+  {
+    id: "pheatmap",
+    name: "pheatmap",
+    dataTypes: ["RNA"],
+    category: "Visualisation",
+    summary: "Draws the genes that vary the most as a heat map.",
+    description:
+      "pheatmap draws a table of numbers as a grid of colours, with the samples clustered by how alike they are. On gene expression it shows at a glance whether the samples of one condition group together, which is the first thing to check before reading any list of genes. The step takes the samples of the pipeline, keeps the fifty genes that vary the most, and centres each one on its own mean so that weakly and strongly expressed genes are drawn on the same scale.",
+    inputs: ["expression-matrix", "tsv"],
+    outputs: ["pdf", "png", "svg"],
+    comparesSamples: true,
+    extraInputs: [{ label: "Sample sheet (two conditions, at least two samples each)", formats: ["tsv"] }],
+    install: {
+      conda: "conda install -c conda-forge r-pheatmap",
+      source: "https://cran.r-project.org/package=pheatmap",
+    },
+    command: "Rscript run_pheatmap.R {in} {out}",
+    script: { name: "run_pheatmap.R", code: PHEATMAP_SCRIPT },
+    license: "GPL-2.0-or-later",
+    language: "R",
+    homepage: "https://cran.r-project.org/package=pheatmap",
+    citation: "Kolde R. (2019) pheatmap: pretty heatmaps. R package.",
+    popularity: 85,
+  },
+  {
+    id: "tximport",
+    name: "tximport",
+    dataTypes: ["RNA"],
+    category: "Quantification",
+    summary: "Adds up the transcripts of each gene, from Salmon or kallisto.",
+    description:
+      "Salmon and kallisto count transcripts, while most analyses are about genes. tximport adds up the transcripts of each gene and corrects for their length, which a plain sum does not do: a gene whose short transcript was used gets a different count from the same gene read through a long one. It needs a table saying which gene each transcript belongs to.",
+    inputs: ["tsv"],
+    outputs: ["expression-matrix"],
+    extraInputs: [{ label: "Transcript to gene table (two columns, no header)", formats: ["tsv"] }],
+    install: {
+      conda: "conda install -c conda-forge -c bioconda bioconductor-tximport",
+      source: "https://bioconductor.org/packages/tximport/",
+    },
+    command: "Rscript run_tximport.R {in} {annot} {out}",
+    script: { name: "run_tximport.R", code: TXIMPORT_SCRIPT },
+    license: "LGPL-2.1-or-later",
+    language: "R",
+    homepage: "https://bioconductor.org/packages/tximport/",
+    citation: "Soneson C. et al. (2015) Differential analyses for RNA-seq: transcript-level estimates improve gene-level inferences. F1000Research 4:1521.",
+    popularity: 88,
   },
 ];
