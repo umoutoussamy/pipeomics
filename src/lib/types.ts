@@ -49,6 +49,10 @@ export interface Tool {
    * {shared} goes before a file or folder that all samples share, such as an index.
    */
   command: string;
+  /** Input format → command to use instead of `command` for data in that format. */
+  commandFrom?: Record<string, string>;
+  /** Output format → what {format} stands for in the command: the options that make the tool write that format. */
+  formatOptions?: Record<string, string>;
   /** What to run once before the command, even for many samples: an index, a database. {refbase} = {ref} without its extension. */
   prepare?: string;
   /** Compares several samples: {in} is then a table with the columns sample, condition and file. */

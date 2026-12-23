@@ -1,5 +1,5 @@
 import { converters, getConverter, getFormat, getTool, impossibleReason, formatName } from "./catalog";
-import type { Converter } from "./types";
+import type { Converter, Tool } from "./types";
 
 export type Step =
   | { uid: string; kind: "tool"; toolId: string; output: string }
@@ -43,8 +43,17 @@ export function newUid(): string {
   return `s${Date.now().toString(36)}${counter}`;
 }
 
+/** The outputs of a tool that can go on to the next step. Reports are left out, unless the tool writes nothing else. */
+export function passableOutputs(tool: Tool): string[] {
+  const data = tool.outputs.filter((o) => o !== "html" && o !== "qc-logs");
+  return data.length ? data : tool.outputs;
+}
+
 export function stepOutput(step: Step): string {
-  if (step.kind === "tool") return step.output;
+  if (step.kind === "tool") {
+    const tool = getTool(step.toolId);
+    return !tool || passableOutputs(tool).includes(step.output) ? step.output : passableOutputs(tool)[0];
+  }
   return getConverter(step.converterId)?.to ?? "";
 }
 
@@ -127,6 +136,9 @@ export function findConversion(from: string, targets: string[]): Converter[] | n
 
 export function analyseLink(format: string, step: Step): Link {
   const accepts = stepAccepts(step);
+  // A tool that reads and writes the same formats (SeqKit) cannot add what the data lacks either.
+  const missing = step.kind === "tool" && accepts.includes(format) && accepts.includes(stepOutput(step)) && impossibleReason(format, stepOutput(step));
+  if (missing) return { status: "blocked", format, reason: `${missing} Choose ${formatName(format)} as the format that ${stepName(step)} passes on.` };
   if (accepts.includes(format)) return { status: "ok", format };
   const path = findConversion(format, accepts);
   if (path && path.length) return { status: "convert", format, path, lossy: path.some((c) => !!c.loss) };
@@ -259,6 +271,7 @@ export function toShellScript(p: Pipeline, name = "pipeline"): string {
 
   // The data on its way to the next step: one file, or two for paired reads.
   let current = paired ? ['"$INPUT1"', '"$INPUT2"'] : ['"$INPUT"'];
+  let format = p.input;
   const numbers = toolNumbers(p.steps);
   let conversions = 0; // since the last tool, to keep file names unique
   let table = ""; // the samples to compare, with the file that the last step before the comparison wrote for each
@@ -304,6 +317,7 @@ export function toShellScript(p: Pipeline, name = "pipeline"): string {
     const outs = [1, 2].map((n) => `${base}_${n}${ext(stepOutput(step))}`);
     const tool = step.kind === "tool" ? getTool(step.toolId) : undefined;
     const template =
+      (current.length === 1 && tool?.commandFrom?.[format]) ||
       (paired && pairedCommand(step, current.length === 2)) || (step.kind === "tool" ? tool?.command : getConverter(step.converterId)?.command) || "";
     lines.push(
       step.kind === "tool"
@@ -317,6 +331,7 @@ export function toShellScript(p: Pipeline, name = "pipeline"): string {
     lines.push(
       ...commands(
         template
+          .replaceAll("{format}", tool?.formatOptions?.[stepOutput(step)] ?? "")
           .replaceAll("{in1}", current[0])
           .replaceAll("{in2}", current[1] ?? "")
           .replaceAll("{out1}", outs[0])
@@ -333,7 +348,10 @@ export function toShellScript(p: Pipeline, name = "pipeline"): string {
     const written = tool?.outputFiles?.[stepOutput(step)];
     if (written) lines.push(`cp ${written} ${out}`);
     lines.push("");
-    if (!isReportOnly(step)) current = template.includes("{out1}") ? outs : [out];
+    if (!isReportOnly(step)) {
+      current = template.includes("{out1}") ? outs : [out];
+      format = stepOutput(step);
+    }
   });
   return lines.join("\n");
 }

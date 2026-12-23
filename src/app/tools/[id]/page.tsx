@@ -126,6 +126,8 @@ export default async function ToolPage({ params }: PageProps<"/tools/[id]">) {
             <CodeBlock
               code={[...(tool.prepare?.split(" && ") ?? []), tool.command]
                 .join("\n")
+                .replaceAll("{format}", tool.formatOptions?.[tool.outputs[0]] ?? "")
+                .replaceAll(" && ", "\n")
                 .replaceAll("{in}", `input${tool.inputs[0] ? "." + tool.inputs[0] : ""}`)
                 .replaceAll("{out}", `output.${tool.outputs[0]}`)
                 .replaceAll("{ref}", "reference.fasta")
