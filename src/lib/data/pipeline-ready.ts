@@ -43,6 +43,22 @@ export const PIPELINE_READY: Record<string, { testedOn: string; version: string 
   iqtree: { testedOn: "2026-12-23", version: "3.1.4" },
   // Mix of two bacteria in known proportions, with a small database made for the test.
   kraken2: { testedOn: "2026-12-23", version: "2.17.2" },
+  // Nanopore reads of E. coli (SRR26661812), against a genome where 60 large differences were planted: all found.
+  sniffles: { testedOn: "2026-12-23", version: "2.8.1" },
+  ngmlr: { testedOn: "2026-12-23", version: "0.2.7" },
+  // Same reads, assembled into a genome.
+  chopper: { testedOn: "2026-12-23", version: "0.15.0" },
+  flye: { testedOn: "2026-12-23", version: "2.9.7" },
+  dnaapler: { testedOn: "2026-12-23", version: "1.4.0" },
+  "cd-hit": { testedOn: "2026-12-23", version: "4.8.1" },
+  // Reb1 ChIP-seq again (SRR26071359): the strongest peaks sit on the known motif.
+  cutadapt: { testedOn: "2026-12-23", version: "5.2" },
+  bwa: { testedOn: "2026-12-23", version: "0.7.19" },
+  bowtie: { testedOn: "2026-12-23", version: "1.3.1" },
+  macs: { testedOn: "2026-12-23", version: "2.2.9.1" },
+  covtobed: { testedOn: "2026-12-23", version: "1.4.0" },
+  // Same vertebrate tree as with MAFFT.
+  muscle: { testedOn: "2026-12-23", version: "5.3" },
 };
 
 export function isPipelineReady(id: string): boolean {
