@@ -211,3 +211,25 @@ export function toShellScript(p: Pipeline, name = "pipeline"): string {
   });
   return lines.join("\n");
 }
+
+const shortText = (v: unknown): v is string => typeof v === "string" && v.length <= 100;
+
+/**
+ * Checks a pipeline that comes from outside (a request, the database). Returns null when it is malformed.
+ * A tool that has left the catalog is kept: the builder shows it as incompatible.
+ */
+export function parsePipeline(value: unknown): Pipeline | null {
+  if (!value || typeof value !== "object") return null;
+  const { input, steps } = value as Record<string, unknown>;
+  if (!shortText(input) || !Array.isArray(steps) || steps.length > 200) return null;
+  const clean: Step[] = [];
+  for (const s of steps as Record<string, unknown>[]) {
+    if (!s || !shortText(s.uid)) return null;
+    if (s.kind === "tool" && shortText(s.toolId) && shortText(s.output)) {
+      clean.push({ uid: s.uid, kind: "tool", toolId: s.toolId, output: s.output });
+    } else if (s.kind === "converter" && shortText(s.converterId)) {
+      clean.push({ uid: s.uid, kind: "converter", converterId: s.converterId, acceptedLoss: s.acceptedLoss === true });
+    } else return null;
+  }
+  return { input, steps: clean };
+}

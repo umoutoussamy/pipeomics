@@ -1,33 +1,14 @@
 "use client";
 
 import Link from "next/link";
-import { useSyncExternalStore } from "react";
-import { deleteSaved, loadSaved, type SavedPipeline } from "@/lib/storage";
+import { forgetBrowserPipeline, useBrowserPipelines } from "@/lib/use-browser-pipelines";
 import { analyse } from "@/lib/pipeline";
 import { StepTrail } from "./converter";
 import { Arrow, FormatChip } from "./ui";
 
-let cache: { raw: string | null; list: SavedPipeline[] } = { raw: null, list: [] };
-const listeners = new Set<() => void>();
-
-function read(): SavedPipeline[] {
-  const raw = localStorage.getItem("po-pipelines");
-  if (raw !== cache.raw) cache = { raw, list: loadSaved() };
-  return cache.list;
-}
-const EMPTY: SavedPipeline[] = [];
-
-function subscribe(cb: () => void) {
-  listeners.add(cb);
-  window.addEventListener("storage", cb);
-  return () => {
-    listeners.delete(cb);
-    window.removeEventListener("storage", cb);
-  };
-}
-
+/** Pipelines saved in this browser, for as long as accounts are not open. */
 export function Workspace() {
-  const list = useSyncExternalStore(subscribe, read, () => EMPTY);
+  const list = useBrowserPipelines();
 
   if (list.length === 0) {
     return (
@@ -70,10 +51,7 @@ export function Workspace() {
               </Link>
               <button
                 type="button"
-                onClick={() => {
-                  deleteSaved(p.id);
-                  listeners.forEach((l) => l());
-                }}
+                onClick={() => forgetBrowserPipeline(p.id)}
                 className="min-h-10 px-3.5 rounded-xl border border-bd text-sm cursor-pointer hover:bg-rds hover:text-rd"
               >
                 Delete

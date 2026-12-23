@@ -8,23 +8,22 @@ const PLANS = [
   {
     name: "Free",
     price: "Free",
-    blurb: "For anyone looking for a tool.",
-    features: ["Full tool and format catalog", "Install commands and examples", "Ready-made pipeline descriptions"],
-    cta: { label: "Browse the catalog", href: "/tools" },
+    blurb: "For anyone who wants to find tools and design an analysis.",
+    features: ["Full tool and format catalog, without an account", "Pipeline builder with automatic format conversion", "Saved pipelines, on any computer"],
+    cta: { label: "Open the builder", href: "/builder" },
   },
   {
     name: "Pro",
     price: "Coming soon",
     blurb: "For researchers who run analyses.",
-    features: ["Pipeline builder with automatic format conversion", "Saved pipelines and history", "Analyses run on our servers"],
-    cta: { label: "Try the builder preview", href: "/builder" },
+    features: ["Everything in Free", "Analyses run on our servers", "Results and history of every analysis"],
     highlight: true,
   },
   {
-    name: "Lab / Institution",
+    name: "Team",
     price: "Coming soon",
-    blurb: "For teams and core facilities.",
-    features: ["Everything in Pro", "Shared workspaces and quotas", "Priority support"],
+    blurb: "For labs, core facilities and companies.",
+    features: ["Everything in Pro", "Shared pipelines and results", "Shared credits, with a limit for each member"],
   },
 ];
 
@@ -33,8 +32,7 @@ export default function PricingPage() {
     <>
       <PageHeader title="Pricing">
         <p className="m-0 text-mu max-w-2xl">
-          The catalog is free and will stay free. Paid plans with the pipeline builder and compute are not open yet: during the preview, the builder is free for
-          everyone.
+          The catalog is open to everyone. Building and saving pipelines is free with an account. Paid plans will run your analyses, and are not open yet.
         </p>
       </PageHeader>
       <Container className="py-8 grid gap-4 md:grid-cols-3">
@@ -49,7 +47,7 @@ export default function PricingPage() {
               ))}
             </ul>
             {p.cta && (
-              <Link href={p.cta.href} className={`inline-flex justify-center items-center min-h-11 px-4 rounded-xl font-semibold ${p.highlight ? "bg-or text-sf" : "border border-bd"}`}>
+              <Link href={p.cta.href} className="inline-flex justify-center items-center min-h-11 px-4 rounded-xl font-semibold border border-bd hover:bg-sf2">
                 {p.cta.label}
               </Link>
             )}

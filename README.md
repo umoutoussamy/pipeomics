@@ -23,7 +23,22 @@ Until the official launch, every page is sent with `noindex, nofollow` (meta tag
 - `src/lib/pipeline.ts` is the builder engine: it checks each link of a pipeline, finds the cheapest chain of converters when formats do not match (lossless conversions are preferred), and exports a pipeline as a shell script.
 - `src/components/builder/` is the builder UI. Any conversion that loses information opens a warning, and the user decides whether to continue.
 
+## Accounts
+
+Accounts need a Postgres database (Neon) and the variables listed in `.env.example`. Without them the site still works: the builder is open and pipelines are saved in the browser. Each way to sign in (Google, link by email) appears once its own variables are set.
+
+```bash
+cp .env.example .env.local   # fill it in
+npm run db:migrate           # creates or updates the tables
+```
+
+- `db/migrations/` holds the tables. Add a new numbered file for each change, never edit one that was applied.
+- `src/lib/server/auth.ts` configures [Better Auth](https://better-auth.com), which handles sign-in and sessions.
+- `src/lib/server/accounts.ts` says who is signed in and what their role is. Every page and every action of `src/lib/actions.ts` checks it on the server.
+- Roles: `user`, `moderator` (reports, corrections of tool pages, list of people) and `admin` (also roles and activity log). The first admin is set in the database: `update users set role = 'admin' where email = '...'`.
+- Corrections made by moderators are stored in `tool_corrections` and shown over the catalog on the tool page. The search list keeps the catalog text.
+
 ## Not done yet
 
 - Running analyses on a server (the Run button explains this and offers the shell script instead).
-- Accounts and payments: the workspace stores pipelines in the browser, and prices are placeholders.
+- Payments, teams, and sign-in with ORCID.

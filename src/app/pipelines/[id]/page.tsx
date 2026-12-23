@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { templates, getTemplate, getTool } from "@/lib/catalog";
-import { Arrow, Card, Container, FormatChip, ProBadge } from "@/components/ui";
+import { Arrow, Card, Container, FormatChip } from "@/components/ui";
 import { templateOutput } from "@/components/PipelineCard";
 
 export function generateStaticParams() {
@@ -33,7 +33,7 @@ export default async function TemplatePage({ params }: PageProps<"/pipelines/[id
           <p className="m-0 text-lg text-mu max-w-3xl">{t.summary}</p>
           <div>
             <Link href={`/builder?template=${t.id}`} className="inline-flex items-center gap-2 min-h-11 px-4 rounded-xl bg-tx text-bg font-semibold hover:opacity-90">
-              Open in the builder <ProBadge />
+              Open in the builder
             </Link>
           </div>
         </Container>

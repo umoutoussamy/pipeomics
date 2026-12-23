@@ -2,19 +2,20 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import type { ReactNode } from "react";
 import { Logo } from "./Logo";
-import { ProBadge } from "./ui";
 import { ThemeToggle } from "./ThemeToggle";
 
 const NAV = [
   { href: "/tools", label: "Tools" },
   { href: "/formats", label: "Formats" },
   { href: "/pipelines", label: "Pipelines" },
-  { href: "/builder", label: "Builder", pro: true },
+  { href: "/builder", label: "Builder" },
   { href: "/pricing", label: "Pricing" },
 ];
 
-export function Header() {
+/** `account` comes from the server: the sign-in link, or the menu of the signed-in person. */
+export function Header({ account }: { account: ReactNode }) {
   const pathname = usePathname();
   return (
     <header className="border-b border-bd bg-sf">
@@ -36,16 +37,13 @@ export function Header() {
                 }`}
               >
                 {item.label}
-                {item.pro && <ProBadge />}
               </Link>
             );
           })}
         </nav>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <ThemeToggle />
-          <Link href="/workspace" className="inline-flex items-center min-h-11 px-3.5 rounded-xl border border-bd text-tx font-medium hover:bg-sf2">
-            My workspace
-          </Link>
+          {account}
           <Link href="/builder" className="inline-flex items-center min-h-11 px-4 rounded-xl bg-ac text-sf font-semibold hover:opacity-90">
             Build a pipeline
           </Link>

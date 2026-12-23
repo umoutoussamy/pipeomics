@@ -6,7 +6,9 @@ import { curatedArticles, getRecord, isComplete, missingOf } from "@/lib/full-ca
 import { isPipelineReady } from "@/lib/data/pipeline-ready";
 import { CompleteBadge, ReadyBadge } from "@/components/badges";
 import { ArticleList, RecordPage } from "@/components/RecordPage";
-import { Card, Container, FormatChip, ProBadge } from "@/components/ui";
+import { ReportLink } from "@/components/ReportLink";
+import { correctRecord, correctTool, getCorrection } from "@/lib/server/corrections";
+import { Card, Container, FormatChip } from "@/components/ui";
 import { CodeBlock } from "@/components/CodeBlock";
 
 /** Hand-checked tools are built ahead; the other pages are built on their first visit. */
@@ -18,18 +20,20 @@ export async function generateMetadata({ params }: PageProps<"/tools/[id]">): Pr
   const { id } = await params;
   const t = getTool(id);
   if (t) return { title: t.name, description: t.summary };
-  const r = getRecord(decodeURIComponent(id));
+  const record = getRecord(decodeURIComponent(id));
+  const r = record && correctRecord(record, await getCorrection(record.id));
   return r ? { title: r.name, description: r.description?.slice(0, 200) } : {};
 }
 
 export default async function ToolPage({ params }: PageProps<"/tools/[id]">) {
   const { id } = await params;
-  const tool = getTool(id);
-  if (!tool) {
+  const catalogTool = getTool(id);
+  if (!catalogTool) {
     const record = getRecord(decodeURIComponent(id));
     if (!record) notFound();
-    return <RecordPage r={record} />;
+    return <RecordPage r={correctRecord(record, await getCorrection(record.id))} />;
   }
+  const tool = correctTool(catalogTool, await getCorrection(catalogTool.id));
   const articles = curatedArticles(id);
   const before = toolsBefore(tool);
   const after = toolsAfter(tool);
@@ -54,7 +58,7 @@ export default async function ToolPage({ params }: PageProps<"/tools/[id]">) {
           <p className="m-0 text-lg text-mu max-w-3xl">{tool.summary}</p>
           <div className="flex flex-wrap gap-3 mt-1">
             <Link href={`/builder?add=${tool.id}`} className="inline-flex items-center gap-2 min-h-11 px-4 rounded-xl bg-tx text-bg font-semibold hover:opacity-90">
-              Add to a pipeline <ProBadge />
+              Add to a pipeline
             </Link>
             <a href={tool.homepage} target="_blank" rel="noopener noreferrer" className="inline-flex items-center min-h-11 px-4 rounded-xl border border-bd text-tx font-medium hover:bg-sf2">
               Official website
@@ -158,6 +162,7 @@ export default async function ToolPage({ params }: PageProps<"/tools/[id]">) {
               <span className="text-mu">{tool.citation}</span>
             </Card>
           )}
+          <ReportLink id={tool.id} />
         </aside>
       </Container>
     </>

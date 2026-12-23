@@ -4,6 +4,7 @@ import { getFormat } from "@/lib/catalog";
 import { isComplete, type Article, type CatalogRecord } from "@/lib/full-catalog";
 import { isPipelineReady } from "@/lib/data/pipeline-ready";
 import { CompleteBadge, MISSING_LABEL, ReadyBadge, WarningBadge } from "./badges";
+import { ReportLink } from "./ReportLink";
 import { CodeBlock } from "./CodeBlock";
 import { Card, Container, FormatChip } from "./ui";
 
@@ -113,6 +114,7 @@ export function RecordPage({ r }: { r: CatalogRecord }) {
             <span className="font-semibold">Where this comes from</span>
             <Source r={r} />
           </Card>
+          <ReportLink id={r.id} />
         </aside>
       </Container>
     </>
