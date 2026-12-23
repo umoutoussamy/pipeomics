@@ -115,6 +115,30 @@ export const PIPELINE_READY: Record<string, { testedOn: string; version: string 
   shorah: { testedOn: "2026-12-23", version: "1.99.2" },
   // E. coli Nanopore reads: 4 contigs, 99.93 % of the genome, N50 4.64 Mb.
   shasta: { testedOn: "2026-12-23", version: "0.14.0" },
+  // An assembly with a planted 300 kb second copy: only that copy removed.
+  purge_dups: { testedOn: "2026-12-23", version: "1.2.6" },
+  // Same assembly: the second copy removed, the four real contigs kept.
+  redundans: { testedOn: "2026-12-23", version: "2.01" },
+  // Mixture of E. coli and a yeast chromosome: 99 % of both assembled.
+  metaplatanus: { testedOn: "2026-12-23", version: "1.3.1" },
+  // Four species: 2 827 groups shared by the two bacteria, 36 by all four.
+  proteinortho: { testedOn: "2026-12-23", version: "6.3.9" },
+  // Four genomes: the two E. coli together, yeast and HIV far apart.
+  mashtree: { testedOn: "2026-12-23", version: "1.4.6" },
+  // Planted deletion, inversion, substitution and triplication all present.
+  visor: { testedOn: "2026-12-23", version: "1.1.2.1" },
+  // Yeast RNA-seq: same counts as featureCounts for 5 567 of 6 027 genes.
+  rsubread: { testedOn: "2026-12-23", version: "2.24.0" },
+  // Simulated protein family: all 48 000 aligned residue pairs of the truth.
+  msa: { testedOn: "2026-12-23", version: "1.44.1" },
+  // A pile of reads planted in one region: that region flagged, 6 in all.
+  greylistchip: { testedOn: "2026-12-23", version: "1.42.0" },
+  // Mixture of a bacterium and a yeast: the yeast chromosome pulled out whole.
+  remag: { testedOn: "2026-12-23", version: "0.6.2" },
+  // E. coli alignment: mean coverage 49.0, as samtools depth gives.
+  breseq_bam2cov: { testedOn: "2026-12-23", version: "0.40.4" },
+  // E. coli reads: 89.6 % aligned, without gaps.
+  rbowtie: { testedOn: "2026-12-23", version: "1.46.0" },
 };
 
 export function isPipelineReady(id: string): boolean {

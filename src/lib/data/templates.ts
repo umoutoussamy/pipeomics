@@ -137,4 +137,20 @@ export const templates: PipelineTemplate[] = [
     input: "fastq",
     steps: ["fastp", "bwa", "samtools", "shorah"],
   },
+  {
+    id: "shared-genes",
+    name: "Genes shared between species",
+    dataType: "Proteins",
+    summary: "Proteinortho groups the proteins of several species that descend from the same ancestral gene, which shows what they share and what is their own.",
+    input: "fasta",
+    steps: ["proteinortho"],
+  },
+  {
+    id: "genome-tree",
+    name: "Tree of whole genomes",
+    dataType: "DNA",
+    summary: "Mashtree measures the distance between genomes without aligning them, and joins them into a tree.",
+    input: "fasta",
+    steps: ["mashtree"],
+  },
 ];
