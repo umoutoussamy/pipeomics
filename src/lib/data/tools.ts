@@ -1108,7 +1108,7 @@ export const tools: Tool[] = [
     category: "Variant calling",
     summary: "Sensitive caller for small variants, including rare ones.",
     description:
-      "VarDict finds SNPs, insertions and deletions, down to variants carried by a small share of the reads, which suits tumour or mixed samples. The command here reads the whole genome in windows and keeps variants present in at least 5 % of the reads.",
+      "VarDict finds SNPs, insertions and deletions, down to variants carried by a small share of the reads, which suits tumour or mixed samples. The command here reads the whole genome in windows and keeps variants present in at least 5 % of the reads and in four reads. Plan 8 GB of memory.",
     inputs: ["bam"],
     outputs: ["vcf"],
     extraInputs: [REF],
@@ -1120,7 +1120,7 @@ export const tools: Tool[] = [
     // Windows of 50 000 bases that overlap by 150, so that no variant is lost at an edge.
     prepare: "samtools faidx {ref} && awk -v OFS='\\t' '{ for (s = 0; s < $2; s += 50000) print $1, s, (s + 50150 < $2 ? s + 50150 : $2) }' {ref}.fai > vardict_windows.bed",
     command:
-      "vardict-java -th {threads} -G {ref} -f 0.05 -N {sample} -b {in} -c 1 -S 2 -E 3 {shared}vardict_windows.bed | teststrandbias.R | var2vcf_valid.pl -N {sample} -E -f 0.05 | awk '/^#/ || !seen[$1, $2, $4, $5]++' > {out}",
+      "vardict-java -th {threads} -G {ref} -f 0.05 -r 4 -N {sample} -b {in} -c 1 -S 2 -E 3 {shared}vardict_windows.bed | teststrandbias.R | var2vcf_valid.pl -N {sample} -E -f 0.05 | awk '/^#/ || !seen[$1, $2, $4, $5]++' > {out}",
     license: "MIT",
     language: "Java",
     homepage: "https://github.com/AstraZeneca-NGS/VarDictJava",
@@ -1213,8 +1213,9 @@ export const tools: Tool[] = [
       docker: "docker pull quay.io/biocontainers/plass:<tag>",
       source: "https://github.com/soedinglab/plass",
     },
-    command: "plass assemble {in} {out} plass_tmp --threads {threads}",
-    pairedCommand: "plass assemble {in1} {in2} {out} plass_tmp --threads {threads}",
+    // Plass marks the ends of complete proteins with *, and CD-HIT rejects a protein that starts with one.
+    command: "plass assemble {in} plass_out.fasta plass_tmp --threads {threads} && sed '/^>/!s/[*]//g' plass_out.fasta > {out}",
+    pairedCommand: "plass assemble {in1} {in2} plass_out.fasta plass_tmp --threads {threads} && sed '/^>/!s/[*]//g' plass_out.fasta > {out}",
     license: "GPL-3.0",
     language: "C++",
     homepage: "https://github.com/soedinglab/plass",
