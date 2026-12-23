@@ -9,6 +9,7 @@ import { ArticleList, RecordPage } from "@/components/RecordPage";
 import { ReportLink } from "@/components/ReportLink";
 import { correctRecord, correctTool, getCorrection } from "@/lib/server/corrections";
 import { Card, Container, FormatChip } from "@/components/ui";
+import { fillSettings } from "@/lib/settings";
 import { CodeBlock } from "@/components/CodeBlock";
 
 /** Hand-checked tools are built ahead; the other pages are built on their first visit. */
@@ -124,8 +125,7 @@ export default async function ToolPage({ params }: PageProps<"/tools/[id]">) {
           <Card className="flex flex-col gap-3">
             <h2 className="font-display text-xl font-semibold m-0">Example command</h2>
             <CodeBlock
-              code={[...(tool.prepare?.split(" && ") ?? []), tool.command]
-                .join("\n")
+              code={fillSettings(tool, [...(tool.prepare?.split(" && ") ?? []), tool.command].join("\n"), undefined)
                 .replaceAll("{format}", tool.formatOptions?.[tool.outputs[0]] ?? "")
                 .replaceAll(" && ", "\n")
                 .replaceAll("{in}", `input${tool.inputs[0] ? "." + tool.inputs[0] : ""}`)
@@ -140,6 +140,12 @@ export default async function ToolPage({ params }: PageProps<"/tools/[id]">) {
                 .replaceAll("{outdir}", "results/")}
             />
             {tool.script && <CodeBlock label={tool.script.name} code={tool.script.code} />}
+            {tool.settings && (
+              <p className="m-0 text-sm">
+                <span className="font-medium">You can set in the builder: </span>
+                {tool.settings.map((s) => s.setting.label.toLowerCase()).join(", ")}.
+              </p>
+            )}
             <p className="m-0 text-xs text-mu">A minimal example. Check the official documentation for the options that fit your data.</p>
           </Card>
 

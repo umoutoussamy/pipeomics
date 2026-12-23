@@ -11,8 +11,12 @@ import {
   newUid,
   passableOutputs,
   sampleSheetExample,
+  settingProblems,
+  sharedSettings,
   stepName,
   stepOutput,
+  stepSettings,
+  usesControl,
   toShellScript,
   toolNumbers,
   toolStep,
@@ -22,10 +26,11 @@ import {
 } from "@/lib/pipeline";
 import { savePipelineAction } from "@/lib/actions";
 import { loadSaved, savePipeline, type SavedPipeline } from "@/lib/storage";
-import type { Converter } from "@/lib/types";
+import type { Converter, Setting } from "@/lib/types";
 import { ConversionLabel, ConverterIcon, ConverterMark, LossTag, ToolIcon } from "../converter";
 import { Arrow, FormatChip } from "../ui";
 import { LossDialog, type LossRequest } from "./LossDialog";
+import { SettingField, StepSettings } from "./SettingField";
 
 type DragPayload = { kind: "tool"; id: string } | { kind: "converter"; id: string } | { kind: "move"; uid: string };
 
@@ -84,6 +89,8 @@ function BuilderView({ query, accounts, saved }: BuilderProps & { query: string 
   const [saveProblem, setSaveProblem] = useState<{ text: string; signIn?: boolean } | null>(null);
 
   const analysis = useMemo(() => analyse(pipeline), [pipeline]);
+  const shared = useMemo(() => sharedSettings(pipeline), [pipeline]);
+  const problems = useMemo(() => settingProblems(pipeline), [pipeline]);
   const numbers = toolNumbers(pipeline.steps);
   const toolCount = pipeline.steps.filter((s) => s.kind === "tool").length;
   const converterCount = pipeline.steps.length - toolCount;
@@ -134,6 +141,13 @@ function BuilderView({ query, accounts, saved }: BuilderProps & { query: string 
 
   function setOutput(uid: string, output: string) {
     setPipeline((p) => ({ ...p, steps: p.steps.map((s) => (s.uid === uid && s.kind === "tool" ? { ...s, output } : s)) }));
+  }
+
+  function setStepSetting(uid: string, id: string, value: string) {
+    setPipeline((p) => ({
+      ...p,
+      steps: p.steps.map((s) => (s.uid === uid && s.kind === "tool" ? { ...s, settings: { ...s.settings, [id]: value } } : s)),
+    }));
   }
 
   function onDrop(index: number, e: React.DragEvent) {
@@ -260,6 +274,20 @@ function BuilderView({ query, accounts, saved }: BuilderProps & { query: string 
             </label>
           </div>
           <span className="text-xs text-mu">Your file stays on your computer: only its name is read, to detect the format.</span>
+          {shared.map((s) => (
+            <SettingField
+              key={s.id}
+              setting={s}
+              values={pipeline.settings}
+              onChange={(value) => setPipeline((p) => ({ ...p, settings: { ...p.settings, [s.id]: value } }))}
+            />
+          ))}
+          {usesControl(pipeline) && (
+            <p className="m-0 rounded-xl bg-acs p-3 text-sm">
+              <span className="font-semibold">This pipeline uses a control sample.</span> Its script takes the files of your sample, then those of the
+              control, in the same format. Both go through the same steps.
+            </p>
+          )}
           {comparesSamples(pipeline) && (
             <div className="rounded-xl bg-acs p-3 text-sm flex flex-col items-start gap-2">
               <span>
@@ -304,6 +332,8 @@ function BuilderView({ query, accounts, saved }: BuilderProps & { query: string 
                 onRemove={() => removeStep(step.uid)}
                 onMove={(to) => moveStep(step.uid, to)}
                 onOutput={(o) => setOutput(step.uid, o)}
+                settings={stepSettings(pipeline, step).map((s) => s.setting)}
+                onSetting={(id, value) => setStepSetting(step.uid, id, value)}
               />
             )}
             <DropZone index={i + 1} onDrop={onDrop} />
@@ -338,9 +368,18 @@ function BuilderView({ query, accounts, saved }: BuilderProps & { query: string 
           ) : analysis.ready ? (
             <p className="m-0 text-sm text-ac font-medium">Every link is compatible.</p>
           ) : (
-            <p className="m-0 text-sm text-rd font-medium">
-              {issues} {issues === 1 ? "link needs" : "links need"} attention.
-            </p>
+            <>
+              {issues > 0 && (
+                <p className="m-0 text-sm text-rd font-medium">
+                  {issues} {issues === 1 ? "link needs" : "links need"} attention.
+                </p>
+              )}
+              {problems.map((x) => (
+                <p key={`${x.step} ${x.label}`} className="m-0 text-sm text-rd">
+                  <span className="font-medium">{x.step}, {x.label.toLowerCase()}:</span> {x.problem}
+                </p>
+              ))}
+            </>
           )}
           {analysis.lossySteps.length > 0 && (
             <div className="text-sm bg-ors text-or rounded-lg p-3 flex flex-col gap-1">
@@ -360,7 +399,7 @@ function BuilderView({ query, accounts, saved }: BuilderProps & { query: string 
           </button>
           <button
             type="button"
-            disabled={pipeline.steps.length === 0}
+            disabled={pipeline.steps.length === 0 || problems.length > 0}
             onClick={downloadScript}
             className="min-h-11 rounded-xl border border-bd font-medium cursor-pointer hover:bg-sf2 disabled:opacity-40 disabled:cursor-not-allowed"
           >
@@ -592,9 +631,20 @@ function ToolCard({
   number,
   passedOn,
   onOutput,
+  settings,
+  onSetting,
   ...controls
-}: { step: Extract<Step, { kind: "tool" }>; number: number; passedOn: string; onOutput: (o: string) => void } & StepControls) {
+}: {
+  step: Extract<Step, { kind: "tool" }>;
+  number: number;
+  passedOn: string;
+  onOutput: (o: string) => void;
+  settings: Setting[];
+  onSetting: (id: string, value: string) => void;
+} & StepControls) {
   const tool = getTool(step.toolId);
+  const own = settings.filter((s) => !s.shared);
+  const fromInput = settings.filter((s) => s.shared);
   return (
     <div
       draggable
@@ -637,6 +687,10 @@ function ToolCard({
       {tool?.reportOnly && (
         <span className="text-xs text-mu">Only reads your data: the {formatName(passedOn)} continues unchanged to the next step.</span>
       )}
+      {fromInput.length > 0 && (
+        <span className="text-xs text-mu">Follows your choice in Input data: {fromInput.map((s) => s.label).join(", ")}</span>
+      )}
+      {own.length > 0 && <StepSettings settings={own} values={step.settings} toolName={stepName(step)} onChange={onSetting} />}
     </div>
   );
 }

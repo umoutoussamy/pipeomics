@@ -1,7 +1,8 @@
 /** R scripts that an exported pipeline writes next to itself, then runs. */
 
-export const RSUBREAD_SCRIPT = String.raw`# Usage: Rscript run_rsubread.R <alignments.bam> <annotation.gtf> <counts.tsv>
+export const RSUBREAD_SCRIPT = String.raw`# Usage: Rscript run_rsubread.R <alignments.bam> <annotation.gtf> <counts.tsv> [strand]
 # Counts the reads of one sample per gene, with the Rsubread package.
+# strand: 0 = not stranded, 1 = read 1 follows the gene, 2 = read 1 is opposite to the gene.
 suppressPackageStartupMessages(library(Rsubread))
 args <- commandArgs(trailingOnly = TRUE)
 threads <- as.integer(Sys.getenv("THREADS", "1"))
@@ -10,6 +11,7 @@ first <- suppressWarnings(system2("samtools", c("view", "-c", "-f", "1", args[1]
 paired <- length(first) == 1 && !is.na(suppressWarnings(as.numeric(first))) && as.numeric(first) > 0
 counts <- featureCounts(files = args[1], annot.ext = args[2], isGTFAnnotationFile = TRUE,
                         GTF.featureType = "exon", GTF.attrType = "gene_id",
+                        strandSpecific = if (length(args) > 3) as.integer(args[4]) else 0L,
                         nthreads = threads, isPairedEnd = paired, countReadPairs = paired)
 table <- data.frame(Geneid = rownames(counts$counts), count = as.integer(counts$counts[, 1]))
 write.table(table, args[3], sep = "\t", quote = FALSE, row.names = FALSE)

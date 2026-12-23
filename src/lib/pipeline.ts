@@ -1,8 +1,9 @@
 import { converters, getConverter, getFormat, getTool, impossibleReason, formatName } from "./catalog";
-import type { Converter, Tool } from "./types";
+import { settingLabel, settingProblem, settingText, type SettingValues } from "./settings";
+import type { Converter, Setting, Tool, ToolSetting } from "./types";
 
 export type Step =
-  | { uid: string; kind: "tool"; toolId: string; output: string }
+  | { uid: string; kind: "tool"; toolId: string; output: string; settings?: SettingValues }
   | { uid: string; kind: "converter"; converterId: string; acceptedLoss?: boolean };
 
 export interface Pipeline {
@@ -10,6 +11,8 @@ export interface Pipeline {
   steps: Step[];
   /** The FASTQ input is paired-end reads, in two files. */
   paired?: boolean;
+  /** Settings that describe the data, for all the steps that use them. */
+  settings?: SettingValues;
 }
 
 export function isPaired(p: Pipeline): boolean {
@@ -29,6 +32,53 @@ function isComparison(step: Step): boolean {
 function pairedCommand(step: Step, twoFiles: boolean): string | undefined {
   const command = step.kind === "tool" ? getTool(step.toolId)?.pairedCommand : undefined;
   return command?.includes("{in1}") === twoFiles ? command : undefined;
+}
+
+/** The settings that matter for this step, in this pipeline. */
+export function stepSettings(p: Pipeline, step: Step): ToolSetting[] {
+  const tool = step.kind === "tool" ? getTool(step.toolId) : undefined;
+  if (!tool?.settings) return [];
+  const command = [(isPaired(p) && tool.pairedCommand) || tool.command, tool.prepare].join(" ");
+  return tool.settings.filter(
+    (s) =>
+      command.includes(`{set.${s.setting.id}}`) &&
+      (!s.outputs || s.outputs.includes(stepOutput(step))) &&
+      // A pipeline that compares samples runs once per sample: it has no place for a control.
+      !(s.setting.kind === "control" && comparesSamples(p)),
+  );
+}
+
+/** The settings of the whole pipeline: those that describe the data, once each. */
+export function sharedSettings(p: Pipeline): Setting[] {
+  const all = p.steps.flatMap((step) => stepSettings(p, step)).map((s) => s.setting);
+  return all.filter((s, i) => s.shared && all.findIndex((o) => o.id === s.id) === i);
+}
+
+/** Where the value of a setting is kept: in the pipeline when it describes the data, otherwise in the step. */
+export function settingValues(p: Pipeline, step: Step, setting: Setting): SettingValues | undefined {
+  return setting.shared ? p.settings : step.kind === "tool" ? step.settings : undefined;
+}
+
+/** The settings that must be corrected before the pipeline can run. */
+export function settingProblems(p: Pipeline): { step: string; label: string; problem: string }[] {
+  return p.steps.flatMap((step) =>
+    stepSettings(p, step).flatMap(({ setting }) => {
+      const problem = settingProblem(setting, settingValues(p, step, setting)?.[setting.id]);
+      return problem ? [{ step: stepName(step), label: setting.label, problem }] : [];
+    }),
+  );
+}
+
+/** The step that compares the sample with a control, or -1. */
+function controlIndex(p: Pipeline): number {
+  return p.steps.findIndex((step) =>
+    stepSettings(p, step).some(({ setting }) => setting.kind === "control" && settingValues(p, step, setting)?.[setting.id] === "yes"),
+  );
+}
+
+/** The script takes a control sample next to the sample. */
+export function usesControl(p: Pipeline): boolean {
+  return controlIndex(p) >= 0;
 }
 
 /** How the data coming out of the previous step reaches a given step. */
@@ -191,7 +241,7 @@ export function analyse(p: Pipeline): Analysis {
     links,
     passedOn,
     results: [...new Set(produced ? [fmt, ...reports] : reports)],
-    ready: p.steps.length > 0 && links.every((l) => l.status === "ok"),
+    ready: p.steps.length > 0 && links.every((l) => l.status === "ok") && settingProblems(p).length === 0,
     lossySteps: p.steps.filter(isLossy),
   };
 }
@@ -221,13 +271,32 @@ export function sampleSheetExample(p: Pipeline): string {
   return [["sample", "condition", ...(paired ? ["reads_1", "reads_2"] : ["file"])].join("\t"), ...rows].join("\n") + "\n";
 }
 
+const ABSPATH = 'abspath() { case "$1" in /*) echo "$1" ;; *) echo "$PWD/$1" ;; esac; }';
+
+/** The files of a sample and of its control, each of which goes through the steps before the comparison. */
+function controlLines(p: Pipeline): string[] {
+  const inputs = isPaired(p) ? ["INPUT1", "INPUT2"] : ["INPUT"];
+  const e = ext(p.input);
+  const names = isPaired(p) ? [`reads_1${e}`, `reads_2${e}`, `control_1${e}`, `control_2${e}`] : [`sample${e}`, `control${e}`];
+  const n = names.length;
+  return [
+    `USAGE="usage: $0 ${names.map((x) => `<${x}>`).join(" ")} [reference.fasta] [annotation.gtf]"`,
+    ABSPATH,
+    ...[...inputs, ...inputs.map((v) => v.replace("INPUT", "CONTROL"))].map((v, i) => `${v}=$(abspath "\${${i + 1}:?$USAGE}")`),
+    `REF=$(abspath "\${${n + 1}:-reference.fasta}")`,
+    `ANNOT=$(abspath "\${${n + 2}:-annotation.gtf}")`,
+    "SAMPLE=${SAMPLE:-sample}",
+    "RUN=$PWD",
+  ];
+}
+
 /** Reads the sample sheet, and stops now rather than after hours of work if the samples cannot be compared. */
 function sampleSheetLines(p: Pipeline): string[] {
   return [
     "# This pipeline compares samples. Describe them in a tab-separated file, for example:",
     ...sampleSheetExample(p).trimEnd().split("\n").map((l) => `#   ${l}`),
     "# The condition of the first sample is the reference. Each sample gets its own folder of results.",
-    'abspath() { case "$1" in /*) echo "$1" ;; *) echo "$PWD/$1" ;; esac; }',
+    ABSPATH,
     'SAMPLES=$(abspath "${1:?usage: $0 <samples.tsv> [reference.fasta] [annotation.gtf]}")',
     'REF=$(abspath "${2:-reference.fasta}")',
     'ANNOT=$(abspath "${3:-annotation.gtf}")',
@@ -248,8 +317,11 @@ export function toShellScript(p: Pipeline, name = "pipeline"): string {
   const paired = isPaired(p);
   const comparison = p.steps.findIndex(isComparison);
   const lines = ["#!/usr/bin/env bash", `# ${name}, generated by PipeOmics`, "# Check each command and adjust parameters before running it on real data.", "set -euo pipefail", ""];
+  const control = controlIndex(p);
   if (comparison >= 0) {
     lines.push(...sampleSheetLines(p));
+  } else if (control >= 0) {
+    lines.push(...controlLines(p));
   } else if (paired) {
     lines.push(
       'USAGE="usage: $0 <reads_1.fastq> <reads_2.fastq> [reference.fasta] [annotation.gtf]"',
@@ -312,12 +384,40 @@ export function toShellScript(p: Pipeline, name = "pipeline"): string {
       "",
     );
   }
+  let controlFile = '"$CONTROL"';
+  if (control > 0) {
+    const inputs = paired ? ["INPUT1", "INPUT2"] : ["INPUT"];
+    for (const step of p.steps.slice(0, control)) {
+      const prepare = step.kind === "tool" && getTool(step.toolId)?.prepare;
+      if (prepare) lines.push(`# Once for the sample and its control: ${stepName(step)}`, ...commands(prepare), "");
+    }
+    lines.push(
+      "# The sample and its control go through the same steps, each in its own folder.",
+      "NAME=$SAMPLE",
+      ...inputs.map((v) => `SAMPLE_${v}=$${v}`),
+      "for ROLE in sample control; do",
+      'if [ "$ROLE" = control ]; then',
+      '  SAMPLE="${NAME}_control"',
+      ...inputs.map((v) => `  ${v}=$${v.replace("INPUT", "CONTROL")}`),
+      "fi",
+      'echo "== $SAMPLE" >&2',
+      'mkdir -p "$RUN/$ROLE"',
+      'cd "$RUN/$ROLE"',
+      "",
+    );
+  }
   p.steps.forEach((step, i) => {
-    const perSample = i < comparison;
+    const perSample = i < comparison || i < control;
     if (i === comparison) {
       const file = current[0].startsWith('"$') ? current[0] : `"$PWD/${current[0]}"`;
       lines.push(`printf '%s\\t%s\\t%s\\n' "$SAMPLE" "$CONDITION" ${file} >> "$RUN/${table}"`, 'cd "$RUN"', `done 3< <(tail -n +2 "$SAMPLES" | tr -d '\\r')`, "");
       current = [table];
+    }
+    if (i === control && control > 0) {
+      lines.push('cd "$RUN"', "done", "SAMPLE=$NAME", "");
+      const untouched = current[0].startsWith('"$'); // only reports so far: the data is still the user's file
+      controlFile = untouched ? '"$CONTROL"' : `control/${current[0]}`;
+      current = [untouched ? '"$SAMPLE_INPUT"' : `sample/${current[0]}`];
     }
     conversions = step.kind === "tool" ? 0 : conversions + 1;
     const prefix = step.kind === "tool" ? `step${numbers[i]}` : `step${numbers[i]}_conv${conversions}`;
@@ -334,12 +434,20 @@ export function toShellScript(p: Pipeline, name = "pipeline"): string {
         : `# Format conversion: ${stepName(step)}`,
     );
     if (isLossy(step)) lines.push(`# WARNING: lossy conversion. ${getConverter((step as { converterId: string }).converterId)?.loss}`);
+    const settings = stepSettings(p, step);
+    if (settings.length) {
+      const shown = settings.map(({ setting }) => `${setting.label}: ${settingLabel(setting, settingValues(p, step, setting))}`);
+      lines.push(`# Settings: ${shown.join("; ")}`);
+    }
     if (tool?.prepare && !perSample) lines.push(...commands(tool.prepare));
     if (tool?.script) lines.push(`cat > ${tool.script.name} <<'END_OF_SCRIPT'`, tool.script.code.trimEnd(), "END_OF_SCRIPT");
     if (template.includes("{outdir}")) lines.push(`mkdir -p ${prefix}_out`);
     lines.push(
       ...commands(
-        template
+        settings
+          .reduce((c, t) => c.replaceAll(`{set.${t.setting.id}}`, () => settingText(t, settingValues(p, step, t.setting))), template)
+          .replaceAll(/\{set\.\w+\}/g, "") // settings that do not matter here
+          .replaceAll("{control}", () => controlFile)
           .replaceAll("{format}", tool?.formatOptions?.[stepOutput(step)] ?? "")
           .replaceAll("{in1}", current[0])
           .replaceAll("{in2}", current[1] ?? "")
@@ -367,22 +475,29 @@ export function toShellScript(p: Pipeline, name = "pipeline"): string {
 
 const shortText = (v: unknown): v is string => typeof v === "string" && v.length <= 100;
 
+/** Keeps short texts only. Whether a value fits its setting is checked each time it is used. */
+function cleanSettings(value: unknown): { settings?: SettingValues } {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return {};
+  const kept = Object.entries(value).filter((e): e is [string, string] => shortText(e[0]) && shortText(e[1])).slice(0, 20);
+  return kept.length ? { settings: Object.fromEntries(kept) } : {};
+}
+
 /**
  * Checks a pipeline that comes from outside (a request, the database). Returns null when it is malformed.
  * A tool that has left the catalog is kept: the builder shows it as incompatible.
  */
 export function parsePipeline(value: unknown): Pipeline | null {
   if (!value || typeof value !== "object") return null;
-  const { input, steps, paired } = value as Record<string, unknown>;
+  const { input, steps, paired, settings } = value as Record<string, unknown>;
   if (!shortText(input) || !Array.isArray(steps) || steps.length > 200) return null;
   const clean: Step[] = [];
   for (const s of steps as Record<string, unknown>[]) {
     if (!s || !shortText(s.uid)) return null;
     if (s.kind === "tool" && shortText(s.toolId) && shortText(s.output)) {
-      clean.push({ uid: s.uid, kind: "tool", toolId: s.toolId, output: s.output });
+      clean.push({ uid: s.uid, kind: "tool", toolId: s.toolId, output: s.output, ...cleanSettings(s.settings) });
     } else if (s.kind === "converter" && shortText(s.converterId)) {
       clean.push({ uid: s.uid, kind: "converter", converterId: s.converterId, acceptedLoss: s.acceptedLoss === true });
     } else return null;
   }
-  return { input, steps: clean, ...(paired === true && { paired }) };
+  return { input, steps: clean, ...(paired === true && { paired }), ...cleanSettings(settings) };
 }
