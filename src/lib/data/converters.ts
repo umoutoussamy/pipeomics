@@ -74,7 +74,7 @@ export const converters: Converter[] = [
     from: "bedgraph",
     to: "bigwig",
     tool: "UCSC bedGraphToBigWig",
-    command: "sort -k1,1 -k2,2n {in} > sorted.bg && bedGraphToBigWig sorted.bg chrom.sizes {out}",
+    command: "sort -k1,1 -k2,2n {in} > sorted.bg && bedGraphToBigWig sorted.bg {shared}chrom.sizes {out}",
     note: "Needs a chrom.sizes file for the reference genome.",
   },
   { id: "bigwig-bedgraph", from: "bigwig", to: "bedgraph", tool: "UCSC bigWigToBedGraph", command: "bigWigToBedGraph {in} {out}" },
