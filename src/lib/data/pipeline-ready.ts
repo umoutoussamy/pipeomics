@@ -73,6 +73,48 @@ export const PIPELINE_READY: Record<string, { testedOn: string; version: string 
   metaeuk: { testedOn: "2026-12-23", version: "7.bba0d80" },
   // Plasmid R388, whose integron is described.
   integron_finder: { testedOn: "2026-12-23", version: "2.0.6" },
+  // Yeast RNA-seq: the gene counts match HISAT2 (r = 0.9998 over 6027 genes).
+  gsnap: { testedOn: "2026-12-23", version: "2025.07.31" },
+  // Simulated bisulfite reads: 198 726 of 200 000 placed within 2 bp.
+  "bwa-meth": { testedOn: "2026-12-23", version: "0.2.10" },
+  // E. coli with 400 planted variants: all 400 found, 15 extra.
+  vardictrust: { testedOn: "2026-12-23", version: "1.3.0" },
+  // HG002 chromosome 22: 124 of 124 repeats the same size as the GIAB truth.
+  hipstr: { testedOn: "2026-12-23", version: "0.7" },
+  // HG002 chromosome 22 HiFi reads: 185 of 195 repeats matching the truth.
+  longtr: { testedOn: "2026-12-23", version: "1.2" },
+  // E. coli with 60 planted rearrangements: a breakend for 57 of them.
+  gridss: { testedOn: "2026-12-23", version: "2.13.2" },
+  // E. coli reads: wrong bases down from 0.634 % to 0.001 %, pairs kept.
+  khmer: { testedOn: "2026-12-23", version: "3.0.0a3" },
+  // Yeast transcripts: every read that minimap2 maps to the genes was kept.
+  shark: { testedOn: "2026-12-23", version: "1.2.0" },
+  // Mixture of three bacteria: 90.6 % of the reads given to the right species.
+  kaiju: { testedOn: "2026-12-23", version: "1.10.1" },
+  // E. coli reads: 92.5 % of the profile given to E. coli strains.
+  focus: { testedOn: "2026-12-23", version: "2.0.0" },
+  // Two broken E. coli assemblies merged into one contig of the exact length.
+  quickmerge: { testedOn: "2026-12-23", version: "0.3" },
+  // 12 tRNAs aligned with their structure.
+  locarna: { testedOn: "2026-12-23", version: "1.9.2" },
+  // E. coli sRNAs: the known micC-ompC pair comes out strongest.
+  intarna: { testedOn: "2026-12-23", version: "2.3.1" },
+  clustalw_biolib: { testedOn: "2026-12-23", version: "2.1" },
+  // Simulated protein family: the ancestors are reconstructed.
+  ancseq: { testedOn: "2026-12-23", version: "1.5.0" },
+  // E. coli K-12 reads: 149 of 150 true markers, none of 150 decoys.
+  pathotypr: { testedOn: "2026-12-23", version: "1.0.3" },
+  // Salmonella LT2 proteins: 15 systems found, T3SS and flagellum included.
+  macsyfinder: { testedOn: "2026-12-23", version: "2.1.6" },
+  bioprofilekit: { testedOn: "2026-12-23", version: "1.0.3" },
+  // E. coli Nanopore reads: 4 contigs, 99.7 % of the genome, N50 3.88 Mb.
+  wtdbg2: { testedOn: "2026-12-23", version: "2.5" },
+  // Same assembly polished: wrong bases down from 5.94 to 0.52 per 100 kb.
+  racon: { testedOn: "2026-12-23", version: "1.5.0" },
+  // HIV mixture: all 30 mutations present at 10 % found, 1 extra.
+  shorah: { testedOn: "2026-12-23", version: "1.99.2" },
+  // E. coli Nanopore reads: 4 contigs, 99.93 % of the genome, N50 4.64 Mb.
+  shasta: { testedOn: "2026-12-23", version: "0.14.0" },
 };
 
 export function isPipelineReady(id: string): boolean {
