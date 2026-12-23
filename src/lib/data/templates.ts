@@ -239,6 +239,6 @@ export const templates: PipelineTemplate[] = [
     dataType: "DNA",
     summary: "Aligns the reads, calls the peaks, and names the gene that each peak is near.",
     input: "fastq",
-    steps: ["fastp", "bowtie2", "samtools", "macs2", "chipseeker"],
+    steps: ["fastp", "bowtie2", "samtools", "macs", "chipseeker"],
   },
 ];
