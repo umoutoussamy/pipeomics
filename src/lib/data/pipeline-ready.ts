@@ -143,6 +143,8 @@ export const PIPELINE_READY: Record<string, { testedOn: string; version: string 
   centrifuger: { testedOn: "2026-12-23", version: "1.2.1" },
   // Four genomes: 0.986 between the two E. coli, 0 between the others.
   sourmash: { testedOn: "2026-12-23", version: "4.9.4" },
+  // Tree of four genomes: a PDF holding the four names and the scale.
+  ggtree: { testedOn: "2026-12-23", version: "4.0.5" },
 };
 
 export function isPipelineReady(id: string): boolean {

@@ -53,3 +53,16 @@ bowtie_build(args[2], outdir = "rbowtie_index", prefix = "index", force = TRUE)
 bowtie(sequences = args[1], index = "rbowtie_index/index", outfile = args[3],
        sam = TRUE, force = TRUE, threads = threads, type = "single")
 `;
+
+export const GGTREE_SCRIPT = String.raw`# Usage: Rscript run_ggtree.R <tree.newick> <figure.pdf|png|svg>
+# Draws a phylogenetic tree; the extension of the second argument chooses the kind of file.
+suppressPackageStartupMessages({ library(ggtree); library(ggplot2); library(ape) })
+args <- commandArgs(trailingOnly = TRUE)
+tree <- read.tree(args[1])
+leaves <- length(tree$tip.label)
+depth <- max(node.depth.edgelength(tree))
+figure <- ggtree(tree) + geom_tiplab(size = 3) + theme_tree2() +
+  ggtitle(paste(leaves, "sequences")) + xlim(0, depth * 1.6)
+ggsave(args[2], figure, width = 8, height = max(3, 0.25 * leaves), limitsize = FALSE)
+message("Tree of ", leaves, " sequences written to ", args[2], ".")
+`;

@@ -1,6 +1,6 @@
 import type { Tool } from "../types";
 import { DESEQ2_SCRIPT } from "./deseq2-script";
-import { GREYLIST_SCRIPT, MSA_SCRIPT, RBOWTIE_SCRIPT, RSUBREAD_SCRIPT } from "./r-scripts";
+import { GGTREE_SCRIPT, GREYLIST_SCRIPT, MSA_SCRIPT, RBOWTIE_SCRIPT, RSUBREAD_SCRIPT } from "./r-scripts";
 
 const REF = { label: "Reference genome", formats: ["fasta"] };
 const ANNOT = { label: "Gene annotation", formats: ["gtf", "gff3"] };
@@ -2189,5 +2189,27 @@ export const tools: Tool[] = [
     homepage: "https://sourmash.readthedocs.io/",
     citation: "Brown C.T. and Irber L. (2016) sourmash: a library for MinHash sketching of DNA. Journal of Open Source Software 1(5):27.",
     popularity: 78,
+  },
+  {
+    id: "ggtree",
+    name: "ggtree",
+    dataTypes: ["DNA", "Proteins"],
+    category: "Visualisation",
+    summary: "Draws a phylogenetic tree as a figure.",
+    description:
+      "ggtree draws the tree that a phylogeny program wrote, with the name of each sequence at the end of its branch and a scale under it. It is the usual last step after IQ-TREE, FastTree or Mashtree, and the figure can be written as a PDF or an SVG for an article, or as a PNG for a report. Nothing reads the figure back, so the pipeline ends there.",
+    inputs: ["newick"],
+    outputs: ["pdf", "png", "svg"],
+    install: {
+      conda: "conda install -c conda-forge -c bioconda bioconductor-ggtree r-ape",
+      source: "https://bioconductor.org/packages/ggtree/",
+    },
+    command: "Rscript run_ggtree.R {in} {out}",
+    script: { name: "run_ggtree.R", code: GGTREE_SCRIPT },
+    license: "Artistic-2.0",
+    language: "R",
+    homepage: "https://bioconductor.org/packages/ggtree/",
+    citation: "Yu G. et al. (2017) ggtree: an R package for visualization and annotation of phylogenetic trees with their covariates and other associated data. Methods in Ecology and Evolution 8(1):28-36.",
+    popularity: 82,
   },
 ];

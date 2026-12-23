@@ -286,4 +286,40 @@ export const formats: Format[] = [
     example: "(binary: a zip archive holding xl/worksheets/sheet1.xml)",
     specUrl: "https://ecma-international.org/publications-and-standards/standards/ecma-376/",
   },
+  {
+    id: "pdf",
+    name: "PDF",
+    fullName: "Portable Document Format",
+    extensions: [".pdf"],
+    binary: true,
+    summary: "A figure or a report, laid out for printing.",
+    description:
+      "A PDF holds pages whose text and drawings keep their place and their size, whatever opens them. Tools that draw a figure write it here when it is meant to be printed or put in an article: the drawing stays sharp at any zoom, because it is kept as lines and text rather than as pixels. Nothing reads a PDF back as data, so a step that writes one ends its branch of the pipeline.",
+    example: "(binary: a page of drawing commands, opened by any reader)",
+    specUrl: "https://www.iso.org/standard/75839.html",
+  },
+  {
+    id: "png",
+    name: "PNG",
+    fullName: "Portable Network Graphics",
+    extensions: [".png"],
+    binary: true,
+    summary: "A figure as an image, pixel by pixel.",
+    description:
+      "PNG holds an image as a grid of pixels, compressed without losing anything. It is what a tool writes when its figure is meant to be looked at on a screen or put in a report, and what a report embeds. Enlarging it shows the pixels, where a PDF or an SVG of the same figure stays sharp. A step that writes one ends its branch of the pipeline.",
+    example: "(binary: a grid of pixels, width and height in the first bytes)",
+    specUrl: "https://www.w3.org/TR/png/",
+  },
+  {
+    id: "svg",
+    name: "SVG",
+    fullName: "Scalable Vector Graphics",
+    extensions: [".svg"],
+    binary: false,
+    summary: "A figure as text, drawn from shapes.",
+    description:
+      "SVG describes a figure as XML: lines, curves, shapes and text, with their colours. It stays sharp at any size, and it can be opened in a drawing program to change a label or a colour before publishing, which neither PNG nor PDF allows as easily. A step that writes one ends its branch of the pipeline.",
+    example: '<svg xmlns="http://www.w3.org/2000/svg" width="200" height="60">\n  <line x1="10" y1="30" x2="90" y2="30" stroke="black"/>\n  <text x="95" y="34">Escherichia coli</text>\n</svg>',
+    specUrl: "https://www.w3.org/TR/SVG2/",
+  },
 ];

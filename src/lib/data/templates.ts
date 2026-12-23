@@ -153,4 +153,12 @@ export const templates: PipelineTemplate[] = [
     input: "fasta",
     steps: ["mashtree"],
   },
+  {
+    id: "genome-tree-figure",
+    name: "Tree of whole genomes, as a figure",
+    dataType: "DNA",
+    summary: "Mashtree measures the distance between genomes without aligning them, and ggtree draws the tree it writes.",
+    input: "fasta",
+    steps: ["mashtree", "ggtree"],
+  },
 ];
