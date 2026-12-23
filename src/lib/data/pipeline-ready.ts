@@ -115,6 +115,8 @@ export const PIPELINE_READY: Record<string, { testedOn: string; version: string 
   shorah: { testedOn: "2026-12-23", version: "1.99.2" },
   // E. coli Nanopore reads: 4 contigs, 99.93 % of the genome, N50 4.64 Mb.
   shasta: { testedOn: "2026-12-23", version: "0.14.0" },
+  // E. coli, R10 reads: the chromosome in one piece, 3 wrong bases and 32 indels against Illumina reads.
+  nextdenovo: { testedOn: "2026-12-23", version: "2.5.2" },
   // An assembly with a planted 300 kb second copy: only that copy removed.
   purge_dups: { testedOn: "2026-12-23", version: "1.2.6" },
   // Same assembly: the second copy removed, the four real contigs kept.

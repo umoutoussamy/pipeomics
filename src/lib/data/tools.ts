@@ -1585,7 +1585,7 @@ export const tools: Tool[] = [
     },
     command: "rm -rf shasta_out && shasta --threads {threads} --config {set.longReads} --input {in} --assemblyDirectory shasta_out",
     outputFiles: { fasta: "shasta_out/Assembly.fasta" },
-    settings: [{ setting: LONG_READS, text: { "nanopore-r9": "Nanopore-Oct2021", "nanopore-r10": "Nanopore-May2022", hifi: "HiFi-Oct2021" } }],
+    settings: [{ setting: LONG_READS, text: { "nanopore-r9": "Nanopore-Oct2021", "nanopore-r10": "Nanopore-R10-Fast-Nov2022", hifi: "HiFi-Oct2021" } }],
     license: "MIT",
     language: "C++",
     homepage: "https://github.com/paoloshasta/shasta",
