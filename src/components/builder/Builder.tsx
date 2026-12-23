@@ -234,6 +234,19 @@ function BuilderView({ query, accounts, saved }: BuilderProps & { query: string 
                   ))}
               </select>
             </label>
+            {pipeline.input === "fastq" && (
+              <label className="flex items-center gap-2 text-sm">
+                Reads
+                <select
+                  value={pipeline.paired ? "paired" : "single"}
+                  onChange={(e) => setPipeline((p) => ({ ...p, paired: e.target.value === "paired" }))}
+                  className="h-10 px-2 rounded-lg border border-bd bg-sf text-tx"
+                >
+                  <option value="single">One file (single-end)</option>
+                  <option value="paired">Two files (paired-end)</option>
+                </select>
+              </label>
+            )}
             <label className="inline-flex items-center min-h-10 px-3 rounded-lg border border-dashed border-bd text-sm cursor-pointer hover:bg-sf2">
               <input type="file" className="sr-only" onChange={(e) => onFile(e.target.files?.[0])} />
               {fileName ? `File: ${fileName}` : "Choose a file to detect its format"}
@@ -347,7 +360,7 @@ function BuilderView({ query, accounts, saved }: BuilderProps & { query: string 
           <button
             type="button"
             onClick={() => {
-              setPipeline({ input: pipeline.input, steps: [] });
+              setPipeline((p) => ({ ...p, steps: [] }));
               setSavedId(null);
               setName("Untitled pipeline");
             }}

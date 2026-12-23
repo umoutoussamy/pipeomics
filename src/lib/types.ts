@@ -46,6 +46,13 @@ export interface Tool {
   };
   /** Shell template. {in} = main input, {out} = main output, {ref}/{annot} = extra inputs. */
   command: string;
+  /**
+   * Command for paired-end reads. {in1}/{in2} = the two read files, {out1}/{out2} = the two files it writes.
+   * With {in} instead of {in1}/{in2}, it applies to a single file made from paired reads (a BAM).
+   */
+  pairedCommand?: string;
+  /** Format id → file the command writes under a name of its own. The script copies it to {out}. */
+  outputFiles?: Record<string, string>;
   license: string;
   language: string;
   homepage: string;
