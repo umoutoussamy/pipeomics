@@ -27,6 +27,15 @@ export function stepOutput(step: Step): string {
   return getConverter(step.converterId)?.to ?? "";
 }
 
+function stepOutputs(step: Step): string[] {
+  return step.kind === "tool" ? getTool(step.toolId)?.outputs ?? [] : [stepOutput(step)];
+}
+
+/** The step only writes reports: the data it reads continues unchanged. */
+export function isReportOnly(step: Step): boolean {
+  return step.kind === "tool" && !!getTool(step.toolId)?.reportOnly;
+}
+
 export function stepAccepts(step: Step): string[] {
   if (step.kind === "tool") return getTool(step.toolId)?.inputs ?? [];
   const c = getConverter(step.converterId);
@@ -111,7 +120,10 @@ export function analyseLink(format: string, step: Step): Link {
 
 export interface Analysis {
   links: Link[];
-  finalFormat: string;
+  /** Format of the data that continues after each step. */
+  passedOn: string[];
+  /** What the pipeline produces: its data, and the reports written along the way. */
+  results: string[];
   ready: boolean;
   lossySteps: Step[];
 }
@@ -119,13 +131,27 @@ export interface Analysis {
 export function analyse(p: Pipeline): Analysis {
   let fmt = p.input;
   const links: Link[] = [];
+  const passedOn: string[] = [];
+  const reports = new Set<string>();
+  let logs = false; // an earlier tool wrote logs that MultiQC can collect
+  let produced = false; // the data is no longer just the user's input
   for (const step of p.steps) {
-    links.push(analyseLink(fmt, step));
-    fmt = stepOutput(step);
+    const direct = analyseLink(fmt, step);
+    // MultiQC collects the logs of all earlier tools, whatever data is being passed on.
+    links.push(direct.status !== "ok" && logs && stepAccepts(step).includes("qc-logs") ? { status: "ok", format: "qc-logs" } : direct);
+    if (isReportOnly(step)) {
+      reports.add(stepOutputs(step)[0]);
+    } else {
+      fmt = stepOutput(step);
+      produced = true;
+    }
+    if (stepOutputs(step).includes("qc-logs")) logs = true;
+    passedOn.push(fmt);
   }
   return {
     links,
-    finalFormat: fmt,
+    passedOn,
+    results: [...new Set(produced ? [fmt, ...reports] : reports)],
     ready: p.steps.length > 0 && links.every((l) => l.status === "ok"),
     lossySteps: p.steps.filter(isLossy),
   };
@@ -175,13 +201,13 @@ export function toShellScript(p: Pipeline, name = "pipeline"): string {
       .replaceAll("{outdir}", `${prefix}_out`);
     lines.push(
       step.kind === "tool"
-        ? `# Step ${numbers[i]}: ${stepName(step)} (${formatName(stepOutput(step))} out)`
+        ? `# Step ${numbers[i]}: ${stepName(step)} (${isReportOnly(step) ? "report only, the data continues unchanged" : `${formatName(stepOutput(step))} out`})`
         : `# Format conversion: ${stepName(step)}`,
     );
     if (isLossy(step)) lines.push(`# WARNING: lossy conversion. ${getConverter((step as { converterId: string }).converterId)?.loss}`);
     if (template.includes("{outdir}")) lines.push(`mkdir -p ${prefix}_out`);
     lines.push(cmd, "");
-    current = out;
+    if (!isReportOnly(step)) current = out;
   });
   return lines.join("\n");
 }

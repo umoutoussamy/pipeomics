@@ -14,6 +14,7 @@ export const tools: Tool[] = [
       "FastQC runs a set of checks on sequencing reads (per-base quality, GC content, adapter content, duplication, overrepresented sequences) and writes an HTML report with a pass, warn or fail flag for each module.",
     inputs: ["fastq", "bam", "sam"],
     outputs: ["html", "qc-logs"],
+    reportOnly: true,
     install: {
       conda: "conda install -c conda-forge -c bioconda fastqc",
       docker: "docker pull quay.io/biocontainers/fastqc:<tag>",
@@ -383,6 +384,7 @@ export const tools: Tool[] = [
     description: "MultiQC scans a folder for the output of more than a hundred supported tools (FastQC, fastp, STAR, featureCounts, Picard, QUAST…) and builds a single interactive HTML report across all samples.",
     inputs: ["qc-logs"],
     outputs: ["html"],
+    reportOnly: true,
     install: {
       conda: "conda install -c conda-forge -c bioconda multiqc",
       docker: "docker pull multiqc/multiqc",
@@ -488,6 +490,7 @@ export const tools: Tool[] = [
     description: "QUAST computes assembly metrics (N50, number of contigs, total length, misassemblies when a reference is given) and writes HTML, TSV and text reports.",
     inputs: ["fasta"],
     outputs: ["html", "tsv", "qc-logs"],
+    reportOnly: true,
     install: {
       conda: "conda install -c conda-forge -c bioconda quast",
       docker: "docker pull quay.io/biocontainers/quast:<tag>",

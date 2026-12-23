@@ -32,6 +32,11 @@ export interface Tool {
   inputs: string[];
   /** Formats the tool writes. The first one is the default main output. */
   outputs: string[];
+  /**
+   * The tool only reads its input and writes reports about it (FastQC, QUAST, MultiQC).
+   * In a pipeline, the data it read continues unchanged to the next step.
+   */
+  reportOnly?: boolean;
   /** Side inputs that the user provides (reference genome, annotation…). */
   extraInputs?: ToolInput[];
   install: {
