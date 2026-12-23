@@ -1,6 +1,45 @@
 import type { Converter, Impossible } from "../types";
 
 export const converters: Converter[] = [
+  {
+    id: "csv-tsv",
+    from: "csv",
+    to: "tsv",
+    tool: "csvtk",
+    command: "csvtk csv2tab {in} -o {out}",
+    note: "A field that holds a tab character cannot be told apart from a column separator afterwards; csvtk escapes it, other readers may not.",
+  },
+  {
+    id: "tsv-csv",
+    from: "tsv",
+    to: "csv",
+    tool: "csvtk",
+    command: "csvtk tab2csv {in} -o {out}",
+  },
+  {
+    id: "xlsx-tsv",
+    from: "xlsx",
+    to: "tsv",
+    tool: "csvtk",
+    command: "csvtk xlsx2csv {in} | csvtk csv2tab -o {out}",
+    loss: "Only the first sheet is read. Formulas are replaced by the value they held when the file was saved, and the formatting, the colours, the comments and the type of each cell are dropped.",
+  },
+  {
+    id: "expression-matrix-tsv",
+    from: "expression-matrix",
+    to: "tsv",
+    tool: "cp",
+    command: "cp {in} {out}",
+    note: "A matrix of expression is already a table of text; this only says that the next step may read it as any table.",
+  },
+  {
+    id: "tsv-expression-matrix",
+    from: "tsv",
+    to: "expression-matrix",
+    tool: "cp",
+    command: "cp {in} {out}",
+    note: "Only correct if the table really has one row per gene and one column per sample, with the gene in the first column.",
+  },
   { id: "sam-bam", from: "sam", to: "bam", tool: "SAMtools", command: "samtools view -b -o {out} {in}" },
   { id: "bam-sam", from: "bam", to: "sam", tool: "SAMtools", command: "samtools view -h -o {out} {in}" },
   {

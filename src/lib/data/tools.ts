@@ -380,7 +380,7 @@ export const tools: Tool[] = [
     summary: "Counts reads per gene from aligned RNA-seq data.",
     description: "featureCounts (Subread package) assigns aligned reads to genomic features such as genes or exons and writes a count matrix, the standard input of differential expression tools.",
     inputs: ["bam", "sam"],
-    outputs: ["tsv", "qc-logs"],
+    outputs: ["expression-matrix", "qc-logs"],
     extraInputs: [{ label: "Gene annotation", formats: ["gtf"] }],
     install: {
       conda: "conda install -c conda-forge -c bioconda subread",
@@ -402,7 +402,7 @@ export const tools: Tool[] = [
     category: "Differential expression",
     summary: "Differential gene expression from count tables (R/Bioconductor).",
     description: "DESeq2 tests for differential expression between conditions using negative binomial models with shrinkage of fold changes. It takes a raw count matrix and a sample table.",
-    inputs: ["tsv"],
+    inputs: ["expression-matrix", "tsv"],
     outputs: ["tsv"],
     extraInputs: [{ label: "Sample sheet (two conditions, at least two samples each)", formats: ["tsv"] }],
     install: {
@@ -2013,7 +2013,7 @@ export const tools: Tool[] = [
     description:
       "Rsubread holds the aligner and the counter of the Subread suite as an R package. The step here counts, for one sample, how many reads fall on each gene of the annotation, as featureCounts does on the command line. It is the usual way to stay inside R for the whole analysis, up to DESeq2.",
     inputs: ["bam"],
-    outputs: ["tsv"],
+    outputs: ["expression-matrix"],
     extraInputs: [{ label: "Annotation of the genes", formats: ["gtf"] }],
     install: {
       conda: "conda install -c conda-forge -c bioconda bioconductor-rsubread samtools",
@@ -2140,5 +2140,54 @@ export const tools: Tool[] = [
     homepage: "https://bioconductor.org/packages/Rbowtie/",
     citation: "Langmead B. et al. (2009) Ultrafast and memory-efficient alignment of short DNA sequences to the human genome. Genome Biology 10:R25.",
     popularity: 57,
+  },
+  {
+    id: "centrifuger",
+    name: "Centrifuger",
+    dataTypes: ["Metagenomics", "DNA"],
+    category: "Taxonomic profiling",
+    summary: "Names the species of every read, from a compressed index of genomes.",
+    description:
+      "Centrifuger gives each read the species whose genome it matches, as Centrifuge did, with an index that holds whole genomes in little memory. It needs that index beside the data, in a folder named centrifuger_index: either one built from a set of genomes and a taxonomy with centrifuger-build, or one of the ready-made indexes of the project. The step writes the summary table of the report, with one line per taxon.",
+    inputs: ["fastq", "fasta"],
+    outputs: ["tsv"],
+    install: {
+      conda: "conda install -c conda-forge -c bioconda centrifuger",
+      docker: "docker pull quay.io/biocontainers/centrifuger:<tag>",
+      source: "https://github.com/mourisl/centrifuger",
+    },
+    command:
+      "centrifuger -x {shared}centrifuger_index -t {threads} -u {in} > centrifuger.tsv && centrifuger-kreport -x {shared}centrifuger_index centrifuger.tsv > {out}",
+    pairedCommand:
+      "centrifuger -x {shared}centrifuger_index -t {threads} -1 {in1} -2 {in2} > centrifuger.tsv && centrifuger-kreport -x {shared}centrifuger_index centrifuger.tsv > {out}",
+    license: "MIT",
+    language: "C++",
+    homepage: "https://github.com/mourisl/centrifuger",
+    citation: "Song L. and Langmead B. (2024) Centrifuger: lossless compression of microbial genomes for efficient and accurate metagenomic sequence classification. Genome Biology 25:106.",
+    popularity: 64,
+  },
+  {
+    id: "sourmash",
+    name: "sourmash",
+    dataTypes: ["DNA", "Metagenomics"],
+    category: "Comparative genomics",
+    summary: "Compares genomes or read sets by a sketch of their k-mers.",
+    description:
+      "sourmash keeps a small sample of the k-mers of a sequence set, its sketch, and compares sketches instead of sequences. Two genomes that share most of their k-mers come out close, whatever their size, and the comparison takes seconds. The step sketches every sample of the pipeline and writes the table of similarities between them, which can then be read as a distance matrix.",
+    inputs: ["fasta", "fastq"],
+    outputs: ["csv"],
+    comparesSamples: true,
+    install: {
+      conda: "conda install -c conda-forge -c bioconda sourmash",
+      docker: "docker pull quay.io/biocontainers/sourmash:<tag>",
+      source: "https://github.com/sourmash-bio/sourmash",
+    },
+    command:
+      "rm -rf sourmash_sigs && mkdir sourmash_sigs && while IFS=$'\\t' read -r name condition file; do sourmash sketch dna -p k=31,scaled=1000 --name \"$name\" -o \"sourmash_sigs/$name.sig\" \"$file\"; done < <(tail -n +2 {in}) && sourmash compare sourmash_sigs/*.sig --csv {out}",
+    license: "BSD-3-Clause",
+    language: "Python",
+    homepage: "https://sourmash.readthedocs.io/",
+    citation: "Brown C.T. and Irber L. (2016) sourmash: a library for MinHash sketching of DNA. Journal of Open Source Software 1(5):27.",
+    popularity: 78,
   },
 ];

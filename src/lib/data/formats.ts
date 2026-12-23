@@ -251,4 +251,39 @@ export const formats: Format[] = [
     summary: "Lightweight tab-separated alignments from minimap2.",
     description: "PAF records the coordinates of pairwise alignments between query and target sequences, without base-level detail unless the cg tag is added. It is minimap2's default output.",
   },
+  {
+    id: "csv",
+    name: "CSV",
+    fullName: "Comma-separated values",
+    extensions: [".csv"],
+    binary: false,
+    summary: "A table whose columns are separated by commas.",
+    description:
+      "CSV holds a table as plain text, one line per row, with commas between the columns and usually a first line of column names. A field that itself contains a comma, a quote or a line break is written between double quotes, so a CSV file cannot be split on commas safely; a reader that knows the format is needed. Many R and Python tools read and write it, where command-line tools of genomics usually prefer tab-separated columns.",
+    example: "gene,control_1,control_2,treated_1\nTP53,1204,1180,2310\nMYC,884,902,431",
+    specUrl: "https://www.rfc-editor.org/rfc/rfc4180",
+  },
+  {
+    id: "expression-matrix",
+    name: "Expression matrix",
+    fullName: "Gene expression matrix",
+    extensions: [".tsv", ".csv", ".txt", ".mtx"],
+    binary: false,
+    summary: "One row per gene, one column per sample, one number in each cell.",
+    description:
+      "An expression matrix is the table that most analyses of gene expression start from: the first column names the gene, every other column is a sample, and each cell holds how much of that gene was seen in that sample. The numbers are raw counts of reads when they come from featureCounts or Rsubread, and normalised values after a tool such as DESeq2. A matrix says nothing about what the samples are, so it travels with a sample sheet that gives the condition of each one.",
+    example: "gene\tcontrol_1\tcontrol_2\ttreated_1\ttreated_2\nTP53\t1204\t1180\t2310\t2402\nMYC\t884\t902\t431\t455",
+  },
+  {
+    id: "xlsx",
+    name: "Excel workbook",
+    fullName: "Office Open XML spreadsheet",
+    extensions: [".xlsx", ".xlsm"],
+    binary: true,
+    summary: "A spreadsheet, as several sheets of cells.",
+    description:
+      "An .xlsx file is a zip archive of XML documents describing one or more sheets, their cells, their formulas and their formatting. Biologists often receive sample sheets and result tables in this form. An analysis reads the values, not the formatting, so the usual first step is to write the sheet out as a table of text; everything else, including formulas, colours, several sheets and the type of each cell, is lost in that step.",
+    example: "(binary: a zip archive holding xl/worksheets/sheet1.xml)",
+    specUrl: "https://ecma-international.org/publications-and-standards/standards/ecma-376/",
+  },
 ];

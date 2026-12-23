@@ -139,6 +139,10 @@ export const PIPELINE_READY: Record<string, { testedOn: string; version: string 
   breseq_bam2cov: { testedOn: "2026-12-23", version: "0.40.4" },
   // E. coli reads: 89.6 % aligned, without gaps.
   rbowtie: { testedOn: "2026-12-23", version: "1.46.0" },
+  // Mixture of a bacterium and a yeast: 76.92 % and 23.08 %, the exact shares.
+  centrifuger: { testedOn: "2026-12-23", version: "1.2.1" },
+  // Four genomes: 0.986 between the two E. coli, 0 between the others.
+  sourmash: { testedOn: "2026-12-23", version: "4.9.4" },
 };
 
 export function isPipelineReady(id: string): boolean {
