@@ -47,7 +47,7 @@ export function LossDialog({ request, onClose }: { request: LossRequest; onClose
           </div>
         ))}
         <p className="m-0 text-sm text-mu">
-          You can continue if this information is not needed for the rest of your analysis. The step will stay marked in the pipeline.
+          You can continue if this information is not needed for the rest of your analysis. The converter will stay marked in the pipeline.
         </p>
       </div>
       <div className="flex flex-wrap gap-2 justify-end">

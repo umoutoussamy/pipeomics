@@ -1,0 +1,75 @@
+import Link from "next/link";
+import { formatName, getConverter, getTool } from "@/lib/catalog";
+import type { Step } from "@/lib/pipeline";
+import type { Converter } from "@/lib/types";
+
+/**
+ * Everything that says "this is a converter, not a tool": violet, two opposite arrows, and a
+ * rounded pill. A tool is a card with a teal number. The icon and the shape carry the meaning
+ * without the colour.
+ */
+export function ConverterIcon({ size = 14 }: { size?: number }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="shrink-0">
+      <path d="M4 8h15M15 4l4 4-4 4M20 16H5M9 12l-4 4 4 4" />
+    </svg>
+  );
+}
+
+/** A block with a plug on each side: something the data goes through. */
+export function ToolIcon({ size = 14 }: { size?: number }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="shrink-0">
+      <rect x="6" y="5" width="12" height="14" rx="2.5" />
+      <path d="M2 12h4M18 12h4" />
+    </svg>
+  );
+}
+
+/** The round violet marker placed in front of a conversion. */
+export function ConverterMark() {
+  return (
+    <span className="w-7 h-7 rounded-full grid place-items-center bg-cv text-sf shrink-0">
+      <ConverterIcon />
+    </span>
+  );
+}
+
+export function ConversionLabel({ c, linked = false }: { c: Converter; linked?: boolean }) {
+  const name = (id: string) =>
+    linked ? <Link href={`/formats/${id}`} className="hover:underline">{formatName(id)}</Link> : formatName(id);
+  return (
+    <span className="font-mono text-[13px] font-semibold text-cv whitespace-nowrap">
+      {name(c.from)} <span aria-hidden="true">→</span>
+      <span className="sr-only">to</span> {name(c.to)}
+    </span>
+  );
+}
+
+export function LossTag() {
+  return <span className="text-xs font-semibold px-2 py-0.5 rounded-md bg-ors text-or whitespace-nowrap">Loses information</span>;
+}
+
+/** The steps of a pipeline on one line, with converters set apart from tools. */
+export function StepTrail({ steps }: { steps: Step[] }) {
+  return (
+    <span className="flex flex-wrap items-center gap-1.5">
+      {steps.map((s, i) => {
+        const c = s.kind === "converter" ? getConverter(s.converterId) : undefined;
+        return (
+          <span key={s.uid} className="inline-flex items-center gap-1.5">
+            {i > 0 && <span aria-hidden="true" className="text-mu text-xs">→</span>}
+            {c ? (
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-cvs text-cv px-2 py-0.5" title={`Converter, with ${c.tool}`}>
+                <ConverterIcon size={12} />
+                <ConversionLabel c={c} />
+              </span>
+            ) : (
+              <span className="text-sm font-medium">{s.kind === "tool" ? getTool(s.toolId)?.name ?? s.toolId : s.converterId}</span>
+            )}
+          </span>
+        );
+      })}
+    </span>
+  );
+}

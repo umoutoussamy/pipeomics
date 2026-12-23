@@ -39,6 +39,15 @@ export function stepName(step: Step): string {
   return c ? `${formatName(c.from)} → ${formatName(c.to)}` : step.converterId;
 }
 
+/**
+ * Position of each step as the user counts them: tools are numbered 1, 2, 3…, and a converter
+ * has no number of its own. It carries the number of the tool before it (0 at the start).
+ */
+export function toolNumbers(steps: Step[]): number[] {
+  let n = 0;
+  return steps.map((s) => (s.kind === "tool" ? ++n : n));
+}
+
 export function isLossy(step: Step): boolean {
   return step.kind === "converter" && !!getConverter(step.converterId)?.loss;
 }
@@ -151,18 +160,26 @@ export function toShellScript(p: Pipeline, name = "pipeline"): string {
     "",
   ];
   let current = "\"$INPUT\"";
+  const numbers = toolNumbers(p.steps);
+  let conversions = 0; // since the last tool, to keep file names unique
   p.steps.forEach((step, i) => {
-    const out = `step${i + 1}_${step.kind === "tool" ? step.toolId : step.converterId}${ext(stepOutput(step))}`;
+    conversions = step.kind === "tool" ? 0 : conversions + 1;
+    const prefix = step.kind === "tool" ? `step${numbers[i]}` : `step${numbers[i]}_conv${conversions}`;
+    const out = `${prefix}_${step.kind === "tool" ? step.toolId : step.converterId}${ext(stepOutput(step))}`;
     const template = step.kind === "tool" ? getTool(step.toolId)?.command ?? "" : getConverter(step.converterId)?.command ?? "";
     const cmd = template
       .replaceAll("{in}", current)
       .replaceAll("{out}", out)
       .replaceAll("{ref}", "$REF")
       .replaceAll("{annot}", "$ANNOT")
-      .replaceAll("{outdir}", `step${i + 1}_out`);
-    lines.push(`# Step ${i + 1}: ${stepName(step)} (${formatName(stepOutput(step))} out)`);
+      .replaceAll("{outdir}", `${prefix}_out`);
+    lines.push(
+      step.kind === "tool"
+        ? `# Step ${numbers[i]}: ${stepName(step)} (${formatName(stepOutput(step))} out)`
+        : `# Format conversion: ${stepName(step)}`,
+    );
     if (isLossy(step)) lines.push(`# WARNING: lossy conversion. ${getConverter((step as { converterId: string }).converterId)?.loss}`);
-    if (template.includes("{outdir}")) lines.push(`mkdir -p step${i + 1}_out`);
+    if (template.includes("{outdir}")) lines.push(`mkdir -p ${prefix}_out`);
     lines.push(cmd, "");
     current = out;
   });

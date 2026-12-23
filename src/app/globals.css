@@ -14,6 +14,9 @@
   --bd: #dde2e8;
   --ac: #0f766e;
   --acs: #e3f1ee;
+  /* Converters */
+  --cv: #5b3fc4;
+  --cvs: #efecfb;
   --or: #9a4a06;
   --ors: #fcefdf;
   --rd: #b42318;
@@ -29,6 +32,8 @@
   --bd: #2a3447;
   --ac: #2dd4bf;
   --acs: #0f2e2c;
+  --cv: #b4a2ff;
+  --cvs: #1f1b3a;
   --or: #f5a524;
   --ors: #2d2210;
   --rd: #f97066;
@@ -44,6 +49,8 @@
   --color-bd: var(--bd);
   --color-ac: var(--ac);
   --color-acs: var(--acs);
+  --color-cv: var(--cv);
+  --color-cvs: var(--cvs);
   --color-or: var(--or);
   --color-ors: var(--ors);
   --color-rd: var(--rd);

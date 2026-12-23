@@ -4,7 +4,8 @@ import { notFound } from "next/navigation";
 import { converters, formats, getFormat, toolsReading, toolsWriting } from "@/lib/catalog";
 import { countByFormat } from "@/lib/full-catalog";
 import { impossible } from "@/lib/data/converters";
-import { Arrow, Card, Container, FormatChip } from "@/components/ui";
+import { ConversionLabel, ConverterMark } from "@/components/converter";
+import { Card, Container } from "@/components/ui";
 import type { Tool } from "@/lib/types";
 
 export function generateStaticParams() {
@@ -72,21 +73,21 @@ export default async function FormatPage({ params }: PageProps<"/formats/[id]">)
 
         <aside className="flex flex-col gap-4">
           <Card className="flex flex-col gap-3">
-            <h2 className="font-display text-lg font-semibold m-0">Conversions</h2>
+            <h2 className="font-display text-lg font-semibold m-0">Converters</h2>
+            <p className="m-0 text-sm text-mu">They only change the file format. They run no analysis.</p>
             {convs.length === 0 && <p className="m-0 text-sm text-mu">No converter in the catalog yet.</p>}
             <ul className="list-none m-0 p-0 flex flex-col gap-3">
               {convs.map((c) => (
-                <li key={c.id} className="flex flex-col gap-1">
-                  <span className="flex items-center gap-2">
-                    <FormatChip id={c.from} on={c.from === id} />
-                    <Arrow />
-                    <FormatChip id={c.to} on={c.to === id} />
-                    <span className="text-xs text-mu">{c.tool}</span>
+                <li key={c.id} className="flex flex-col gap-1.5">
+                  <span className="flex flex-wrap items-center gap-2 rounded-2xl bg-cvs py-1 pl-1 pr-3">
+                    <ConverterMark />
+                    <ConversionLabel c={c} linked />
+                    <span className="text-xs text-mu">with {c.tool}</span>
                   </span>
                   {c.loss ? (
                     <span className="text-xs text-or bg-ors rounded-md px-2 py-1">Loses information: {c.loss}</span>
                   ) : (
-                    <span className="text-xs text-ac">Lossless{c.note ? `. ${c.note}` : ""}</span>
+                    <span className="text-xs text-mu pl-2">Lossless{c.note ? `. ${c.note}` : ""}</span>
                   )}
                 </li>
               ))}
