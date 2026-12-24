@@ -27,9 +27,9 @@ export default function Home() {
   return (
     <>
       <section className="border-b border-bd bg-sf">
-        <div className="mx-auto max-w-7xl px-4 sm:px-8 pt-20 pb-20 flex flex-col items-center text-center gap-5">
+        <div className="mx-auto max-w-7xl px-4 sm:px-8 pt-8 pb-10 lg:pt-20 lg:pb-20 flex flex-col items-center text-center gap-5">
           <span className="font-mono text-[13px] text-ac px-3 py-1 rounded-full bg-acs">{total.toLocaleString("en")} bioinformatics tools and counting</span>
-          <h1 className="font-display m-0 text-5xl sm:text-6xl leading-[1.05] font-bold max-w-3xl">Every bioinformatics tool, decoded.</h1>
+          <h1 className="font-display m-0 text-[40px] max-[359px]:text-4xl lg:text-6xl leading-[1.05] font-bold max-w-3xl">Every bioinformatics tool, decoded.</h1>
           <p className="m-0 text-lg sm:text-[19px] text-mu max-w-2xl">
             How to install it, what it reads, what it writes, and how to chain it with others into a pipeline that actually runs.
           </p>
@@ -39,7 +39,7 @@ export default function Home() {
               id="q"
               name="q"
               type="search"
-              placeholder="Find a tool or a format… e.g. FastQC, BAM, variant calling"
+              placeholder="Find a tool or a format"
               className="flex-1 min-w-0 h-14 px-4 rounded-xl border border-bd bg-bg text-tx text-base"
             />
             <button type="submit" className="min-h-14 px-5 rounded-xl bg-ac text-sf font-semibold cursor-pointer hover:opacity-90">
