@@ -153,3 +153,14 @@ a.chip:hover {
     position-try-fallbacks: flip-block, flip-inline, flip-block flip-inline;
   }
 }
+
+/* iPhones zoom into the page when a field smaller than 16px takes the focus. */
+@layer base {
+  @media (width < 64rem) {
+    input,
+    select,
+    textarea {
+      font-size: 16px;
+    }
+  }
+}

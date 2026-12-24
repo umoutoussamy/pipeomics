@@ -27,9 +27,9 @@ export function Card({ children, className = "" }: { children: ReactNode; classN
 export function PageHeader({ eyebrow, title, children }: { eyebrow?: string; title: string; children?: ReactNode }) {
   return (
     <section className="border-b border-bd bg-sf">
-      <div className="mx-auto max-w-7xl px-4 sm:px-8 py-10 flex flex-col gap-3">
+      <div className="mx-auto max-w-7xl px-4 sm:px-8 py-6 lg:py-10 flex flex-col gap-3">
         {eyebrow && <span className="font-mono text-[13px] text-ac">{eyebrow}</span>}
-        <h1 className="font-display text-4xl sm:text-[44px] leading-tight font-bold m-0">{title}</h1>
+        <h1 className="font-display text-3xl lg:text-[44px] leading-tight font-bold m-0">{title}</h1>
         {children}
       </div>
     </section>
