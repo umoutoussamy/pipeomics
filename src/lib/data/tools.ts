@@ -3702,7 +3702,7 @@ export const tools: Tool[] = [
     category: "Quantification",
     summary: "Measures the identified peptides in every sample, with the ProteomicsLFQ program of OpenMS.",
     description:
-      "OpenMS is a large collection of programs for mass spectrometry. The builder uses ProteomicsLFQ: it draws the signal of each identified peptide over time, aligns the samples with one another, decides which proteins are there with at most 1% of errors, and writes the quantities in the layout of MSstats. Peptides that several proteins share are left out.",
+      "OpenMS is a large collection of programs for mass spectrometry. The builder uses ProteomicsLFQ: it draws the signal of each identified peptide over time, aligns the samples with one another, decides which proteins are there with at most 1% of errors, and writes the quantities in the layout of MSstats. A peptide is measured only in the samples where it was identified, which leaves more holes in the table than FlashLFQ does. Peptides that several proteins share are left out.",
     inputs: ["identified-spectra"],
     outputs: ["peptide-table"],
     extraInputs: [{ label: "Proteins of the species, the same as for the search", formats: ["fasta"] }],

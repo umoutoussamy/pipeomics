@@ -253,6 +253,10 @@ export const PIPELINE_READY: Record<string, { testedOn: string; version: string 
   comet: { testedOn: "2026-12-24", version: "2026.01.1" },
   percolator: { testedOn: "2026-12-24", version: "4.0.3" },
   flashlfq: { testedOn: "2026-12-24", version: "2.1.4" },
+  // 28% more spectra than Comet alone, 14% more than Percolator.
+  ms2rescore: { testedOn: "2026-12-24", version: "4.0.2" },
+  // It works, but finds fewer of the planted changes than FlashLFQ: it does not look for a peptide where it was not identified.
+  openms: { testedOn: "2026-12-24", version: "3.6.0" },
 };
 
 export function isPipelineReady(id: string): boolean {

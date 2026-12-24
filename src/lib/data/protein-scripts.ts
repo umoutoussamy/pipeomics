@@ -681,6 +681,7 @@ with open("openms_in/log.txt", "w") as log:
 if done.returncode:
     with open("openms_in/log.txt") as log:
         sys.exit("OpenMS stopped. The end of its log:\n" + "".join(log.readlines()[-15:]))
+os.remove("openms_in/log.txt")
 
 columns = ["ProteinName", "PeptideSequence", "PrecursorCharge", "FragmentIon", "ProductCharge", "IsotopeLabelType", "Condition", "BioReplicate", "Run", "Intensity", "Gene"]
 kept, measured = {}, set()

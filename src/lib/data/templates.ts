@@ -332,11 +332,11 @@ export const templates: PipelineTemplate[] = [
     steps: ["comet", "percolator", "flashlfq", "msstats"],
   },
   {
-    id: "proteomics-openms",
-    name: "Proteomics: predicted spectra and OpenMS",
+    id: "proteomics-rescored",
+    name: "Proteomics: more proteins, with predicted spectra",
     dataType: "Proteins",
-    summary: "Compares the spectra with predicted ones to identify more of them, measures the peptides with OpenMS, then tests the proteins.",
+    summary: "Compares each spectrum with a predicted one to identify more of them. Slower than the other proteomics pipelines, and it measures more proteins.",
     input: "mzml",
-    steps: ["comet", "ms2rescore", "openms", "deqms"],
+    steps: ["comet", "ms2rescore", "flashlfq", "deqms"],
   },
 ];
