@@ -420,4 +420,54 @@ export const formats: Format[] = [
       "ProteinName\tPeptideSequence\tPrecursorCharge\tFragmentIon\tProductCharge\tIsotopeLabelType\tCondition\tBioReplicate\tRun\tIntensity\tGene\nP04406\tLVINGNPITIFQERDPSK\t0\tNA\tNA\tL\tcontrol\tcontrol_1\tcontrol_1\t48210332.5\tGAPDH",
     specUrl: "https://bioconductor.org/packages/MSstats/",
   },
+  {
+    id: "tmt-table",
+    name: "TMT table",
+    fullName: "Peptide quantities per TMT channel, in the layout of MSstatsTMT",
+    extensions: [".tsv"],
+    binary: false,
+    summary: "How much of each peptide was measured in each channel of a TMT mixture.",
+    description:
+      "With TMT labels, several samples are mixed and measured in the same run: each sample is a channel, read from a small fragment of its own mass. This table has one line per peptide and per channel: the protein, the peptide and its charge, the mixture, the channel (126, 127N...), its condition, and the intensity. The columns are those that MSstatsTMT asks for, with a Gene column added. A channel that holds a pool of all the samples is called Norm.",
+    example:
+      "ProteinName\tPeptideSequence\tCharge\tPSM\tMixture\tTechRepMixture\tRun\tChannel\tCondition\tBioReplicate\tIntensity\tGene\nP04406\tLVINGNPITIFQERDPSK\t3\tLVINGNPITIFQERDPSK_3\tmix1\t1\tmix1\t127N\tcontrol\tmix1_127N\t48210.5\tGAPDH",
+    specUrl: "https://bioconductor.org/packages/MSstatsTMT/",
+  },
+  {
+    id: "quant-report",
+    name: "Proteomics report",
+    fullName: "Report of MaxQuant, DIA-NN or FragPipe",
+    extensions: [".txt", ".tsv", ".csv", ".parquet"],
+    binary: false,
+    summary: "The main table that MaxQuant, DIA-NN or FragPipe writes at the end of a run.",
+    description:
+      "These three programs identify and measure peptides, each with its own table: evidence.txt for MaxQuant (keep proteinGroups.txt in the same folder), report.tsv or report.parquet for DIA-NN, and MSstats.csv for FragPipe. One table usually holds all the samples of the experiment. It can come from a graphical interface on another computer: the statistics continue from there.",
+    example:
+      "Sequence\tModified sequence\tProteins\tRaw file\tCharge\tIntensity\nLVINGNPITIFQER\t_LVINGNPITIFQER_\tP04406\tcontrol_1\t2\t48210332",
+    specUrl: "https://bioconductor.org/packages/MSstatsConvert/",
+  },
+  {
+    id: "spectral-library",
+    name: "Spectral library",
+    fullName: "Library of peptides for data-independent acquisition",
+    extensions: [".tsv"],
+    binary: false,
+    summary: "What to look for in a DIA run: each peptide, its fragments and its time.",
+    description:
+      "In data-independent acquisition (DIA), the instrument breaks every peptide of a window of masses at once, so the spectra are mixtures. A library says what to look for in them: one line per fragment, with the mass of the peptide, the mass and the strength of the fragment, and the time at which the peptide comes out. It is made from peptides already identified on the same kind of sample, or predicted from their sequence. This is the tab-separated layout of OpenSWATH, which several programs can export.",
+    example:
+      "PrecursorMz\tProductMz\tPrecursorCharge\tProductCharge\tLibraryIntensity\tNormalizedRetentionTime\tPeptideSequence\tModifiedPeptideSequence\tProteinId\tGeneName\tFragmentType\tFragmentSeriesNumber\tTransitionGroupId\tDecoy\n402.70526\t662.32904\t2\t1\t10000\t2503.95\tAACDLVR\tAAC(UniMod:4)DLVR\tP55060\tCSE1L\ty\t5\tAACDLVR_2\t0",
+    specUrl: "https://abibuilder.cs.uni-tuebingen.de/archive/openms/Documentation/nightly/html/TOPP_OpenSwathAssayGenerator.html",
+  },
+  {
+    id: "osw",
+    name: "OSW",
+    fullName: "OpenSWATH scores",
+    extensions: [".osw"],
+    binary: true,
+    summary: "The signals that OpenSWATH drew and scored for each peptide of a library.",
+    description:
+      "OSW is an SQLite database, so any SQLite program can open it. It holds the library that was searched, its false peptides, and, for each peptide, the places where its fragments rise together, with their quantity and some thirty measures of how convincing they are. It does not say yet which are real: PyProphet learns that from the false peptides, and writes its verdict in the same database.",
+    specUrl: "https://abibuilder.cs.uni-tuebingen.de/archive/openms/Documentation/release/latest/html/TOPP_OpenSwathWorkflow.html",
+  },
 ];

@@ -316,7 +316,7 @@ function Row({ p, showTopic = false, hidden = false }: { p: PipelineRow; showTop
   return (
     <li className={hidden ? "max-lg:hidden" : undefined}>
       <details className="group">
-        <summary className="relative list-none [&::-webkit-details-marker]:hidden cursor-pointer hover:bg-sf2 group-open:bg-sf2 -outline-offset-2 pl-4 pr-11 py-3 flex flex-wrap items-center gap-x-5 gap-y-1.5 md:grid md:grid-cols-[minmax(0,1fr)_260px_125px]">
+        <summary className="relative list-none [&::-webkit-details-marker]:hidden cursor-pointer hover:bg-sf2 group-open:bg-sf2 -outline-offset-2 pl-4 pr-11 py-3 flex flex-wrap items-center gap-x-5 gap-y-1.5 md:grid md:grid-cols-[minmax(0,1fr)_240px_145px]">
           <span className="max-md:w-full">
             <span className="block font-semibold leading-snug">{p.name}</span>
             {line && <span className="block text-sm text-mu">{line}</span>}
@@ -327,7 +327,7 @@ function Row({ p, showTopic = false, hidden = false }: { p: PipelineRow; showTop
             <span className="sr-only">to</span>
             <span className="chip chip-on">{p.outputName}</span>
           </span>
-          <span className="flex items-center gap-2 text-[13px] text-mu">
+          <span className="whitespace-nowrap flex items-center gap-2 text-[13px] text-mu">
             <StepDots n={p.steps.length} />
             {p.steps.length} {p.steps.length === 1 ? "step" : "steps"}
           </span>

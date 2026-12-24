@@ -285,12 +285,14 @@ export const FRAGMENT_TOLERANCE: Setting = {
 export const MISSED_CLEAVAGES: Setting = {
   id: "missedCleavages",
   kind: "number",
-  label: "Missed cuts of trypsin, at most",
-  help: "Trypsin sometimes skips a place where it should cut. Each one allowed makes the search longer.",
+  label: "Missed cuts of the enzyme, at most",
+  help: "The enzyme, such as trypsin, sometimes skips a place where it should cut. Each one allowed makes the search longer.",
   min: 0,
   max: 4,
   default: "2",
 };
+/** Every peptide is predicted one by one: a second missed cleavage would make the search much longer. */
+export const MISSED_CLEAVAGES_PREDICTED: Setting = { ...MISSED_CLEAVAGES, default: "1" };
 export const FRAGMENTATION: Setting = {
   id: "fragmentation",
   kind: "choice",
@@ -313,4 +315,84 @@ export const QUANT_TOLERANCE: Setting = {
   max: 100,
   decimals: true,
   default: "10",
+};
+export const MASS_SPECTROMETER: Setting = {
+  id: "massSpectrometer",
+  kind: "choice",
+  label: "Mass spectrometer",
+  help: "The spectra are predicted for one family of instruments. Each breaks the peptides in its own way.",
+  options: [
+    { value: "QE", label: "Orbitrap" },
+    { value: "timsTOF", label: "Bruker timsTOF" },
+    { value: "SciexTOF", label: "SCIEX TripleTOF or ZenoTOF" },
+  ],
+  default: "QE",
+};
+export const METHIONINE: Setting = {
+  id: "methionine",
+  kind: "choice",
+  label: "Peptides with methionine",
+  help: "Methionine oxidises while samples wait. If one condition waited longer, leave these peptides out: otherwise their proteins seem to change.",
+  options: [
+    { value: "keep", label: "Keep them" },
+    { value: "leave", label: "Leave them out" },
+  ],
+  default: "keep",
+};
+export const ENZYME: Setting = {
+  id: "enzyme",
+  kind: "choice",
+  label: "Enzyme that cut the proteins",
+  help: "The wrong choice finds almost no peptide. Most laboratories use trypsin, alone or with Lys-C: choose trypsin for both.",
+  options: [
+    { value: "trypsin", label: "Trypsin (cuts after K and R)" },
+    { value: "lysc", label: "Lys-C alone (cuts after K)" },
+  ],
+  default: "trypsin",
+};
+export const PHOSPHORYLATION: Setting = {
+  id: "phosphorylation",
+  kind: "choice",
+  label: "Phosphorylation",
+  help: "Look for phosphates only when the samples were enriched for them: the search takes longer, and finds fewer of the other peptides.",
+  options: [
+    { value: "none", label: "Do not look for it" },
+    { value: "phospho", label: "Look for it, up to two per peptide" },
+  ],
+  default: "none",
+};
+export const TMT_KIT: Setting = {
+  id: "tmtKit",
+  kind: "choice",
+  label: "TMT kit",
+  help: "The number of samples that can be mixed in one run. Count all the channels of the kit, even those left empty.",
+  options: [
+    { value: "Tmt6", label: "TMT 6-plex" },
+    { value: "Tmt10", label: "TMT 10-plex" },
+    { value: "Tmt11", label: "TMT 11-plex" },
+    { value: "Tmt16", label: "TMTpro 16-plex" },
+    { value: "Tmt18", label: "TMTpro 18-plex" },
+  ],
+  default: "Tmt10",
+};
+export const ASCORE: Setting = {
+  id: "ascore",
+  kind: "number",
+  label: "Lowest score of the position (AScore)",
+  help: "How sure the place of each phosphate must be. The method gives 13 for 5 chances in 100 to be wrong, and 19 for 1 in 100.",
+  min: 0,
+  max: 200,
+  default: "19",
+};
+/** The two species whose kinases PhosR knows well. */
+export const KINASE_ORGANISM: Setting = {
+  id: "kinaseOrganism",
+  kind: "choice",
+  label: "Organism",
+  help: "The species whose kinases and sites are known. For rat samples, choose mouse: most sites sit at the same place.",
+  options: [
+    { value: "human", label: "Human" },
+    { value: "mouse", label: "Mouse, or rat" },
+  ],
+  default: "human",
 };

@@ -43,6 +43,7 @@ export const startingData: Record<string, string> = {
   fasta: "Sequences (FASTA)",
   "thermo-raw": "Mass spectrometry (Thermo RAW)",
   mzml: "Mass spectrometry (mzML)",
+  "quant-report": "Proteomics report (MaxQuant, DIA-NN, FragPipe)",
 };
 
 export interface PipelineInfo {
@@ -92,6 +93,12 @@ export const pipelineInfo: Record<string, PipelineInfo> = {
   "proteomics-comet": { topic: "proteomics", result: "table", youGet: "proteins that change", twoConditions: true },
   "proteomics-rescored": { topic: "proteomics", result: "table", youGet: "proteins that change", twoConditions: true },
   "proteomics-volcano": { topic: "proteomics", result: "figure", youGet: "volcano plot", twoConditions: true },
+  "proteomics-dia": { topic: "proteomics", result: "table", youGet: "proteins that change", twoConditions: true },
+  "proteomics-dia-library": { topic: "proteomics", result: "table", youGet: "proteins that change", twoConditions: true },
+  "proteomics-make-library": { topic: "proteomics", result: "table", youGet: "spectral library for DIA", twoConditions: true },
+  "proteomics-tmt": { topic: "proteomics", result: "table", youGet: "proteins that change", twoConditions: true },
+  "proteomics-phospho": { topic: "proteomics", result: "table", youGet: "kinases more or less active", twoConditions: true },
+  "proteomics-report": { topic: "proteomics", result: "table", youGet: "proteins that change", twoConditions: true },
   // Genome assembly
   "bacterial-assembly": { topic: "assembly", result: "genome", youGet: "assembled and annotated genome" },
   "long-read-assembly": { topic: "assembly", result: "genome", youGet: "complete, annotated genome" },
