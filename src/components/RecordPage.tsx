@@ -20,7 +20,7 @@ export function RecordPage({ r }: { r: CatalogRecord }) {
           </nav>
           <div className="flex flex-wrap items-center gap-3">
             <h1 className="font-display text-4xl sm:text-[44px] leading-tight font-bold m-0 break-words min-w-0">{r.name}</h1>
-            {isPipelineReady(r.id) && <ReadyBadge />}
+            {isPipelineReady(r.id) && <ReadyBadge id={r.id} />}
             {isComplete(r) && <CompleteBadge />}
             {!!r.warnings?.length && <WarningBadge />}
             {r.dataTypes?.map((d) => (
