@@ -1,5 +1,9 @@
 import {
   ADAPTER,
+  CELL_CHEMISTRY,
+  MAX_MITO,
+  MIN_GENES,
+  RESOLUTION,
   READ_LENGTH,
   CONTROL,
   GENOME_SIZE,
@@ -41,6 +45,7 @@ import {
   SGSEQ_SCRIPT,
 } from "./signal-scripts";
 import { DOSE_SCRIPT, GOSEMSIM_SCRIPT, GOSEQ_SCRIPT, METAGENOMESEQ_SCRIPT, REACTOMEPA_SCRIPT, TOPGO_SCRIPT } from "./function-scripts";
+import { SCANPY_SCRIPT, SCRUBLET_SCRIPT } from "./cell-scripts";
 import { DESEQ2_SCRIPT } from "./deseq2-script";
 import {
   ALDEX2_SCRIPT,
@@ -3363,5 +3368,90 @@ export const tools: Tool[] = [
     homepage: "https://clades.nextstrain.org/",
     citation: "Aksamentov I. et al. (2021) Nextclade: clade assignment, mutation calling and quality control for viral genomes. Journal of Open Source Software 6(67):3773.",
     popularity: 85,
+  },
+  {
+    id: "simpleaf",
+    name: "simpleaf",
+    dataTypes: ["RNA"],
+    category: "Quantification",
+    summary: "Counts the genes of each single cell, from 10x Genomics reads.",
+    description:
+      "simpleaf runs piscem and alevin-fry: it finds the gene of each read, corrects the errors in the barcodes of the cells, counts each molecule of RNA once, then tells the droplets that held a cell from the empty ones. The result is the table of cells and genes that every single-cell analysis starts from. It needs far less memory than an aligner such as STAR: about 9 GB for the human genome. Preparing that genome also takes about 25 GB of free disk space, given back afterwards.",
+    inputs: ["cell-reads"],
+    outputs: ["h5ad"],
+    extraInputs: [REF, ANNOT],
+    install: {
+      conda: "conda install -c conda-forge -c bioconda simpleaf",
+      docker: "docker pull quay.io/biocontainers/simpleaf:<tag>",
+      source: "https://github.com/COMBINE-lab/simpleaf",
+    },
+    settings: [{ setting: CELL_CHEMISTRY, text: "{value}" }],
+    prepare:
+      'export ALEVIN_FRY_HOME="${ALEVIN_FRY_HOME:-$HOME/.alevin_fry}" && mkdir -p "$ALEVIN_FRY_HOME" && simpleaf set-paths && simpleaf index -t {threads} -f {ref} -g {annot} -r 91 -o simpleaf_index',
+    command: "simpleaf quant -t {threads} -c {set.cellChemistry} -i {shared}simpleaf_index/index -1 {in1} -2 {in2} -r cr-like --unfiltered-pl --call-cells --anndata-out -o simpleaf_out",
+    pairedCommand:
+      "simpleaf quant -t {threads} -c {set.cellChemistry} -i {shared}simpleaf_index/index -1 {in1} -2 {in2} -r cr-like --unfiltered-pl --call-cells --anndata-out -o simpleaf_out",
+    outputFiles: { h5ad: "simpleaf_out/af_call_cells/alevin/quants.h5ad" },
+    license: "BSD-3-Clause",
+    language: "Rust",
+    homepage: "https://simpleaf.readthedocs.io/",
+    citation: "He D., Patro R. (2023) simpleaf: a simple, flexible, and scalable framework for single-cell data processing using alevin-fry. Bioinformatics 39(10):btad614.",
+    popularity: 60,
+  },
+  {
+    id: "scrublet",
+    name: "Scrublet",
+    dataTypes: ["RNA"],
+    category: "Quality control",
+    summary: "Removes the droplets that held two cells instead of one.",
+    description:
+      "When two cells fall in the same droplet, they look like one cell that mixes two types, and can pass for a type of its own. Scrublet adds pairs of cells of the sample to imitate such doublets, then finds the cells that resemble them. It sees the doublets of two different types; those of two alike cells cannot be told apart. Run it on one sample at a time, before the samples are joined.",
+    inputs: ["h5ad"],
+    outputs: ["h5ad"],
+    install: {
+      conda: "conda install -c conda-forge -c bioconda scrublet anndata",
+      source: "https://github.com/swolock/scrublet",
+    },
+    command: "python run_scrublet.py {in} {out}",
+    script: { name: "run_scrublet.py", code: SCRUBLET_SCRIPT },
+    license: "MIT",
+    language: "Python",
+    homepage: "https://github.com/swolock/scrublet",
+    citation: "Wolock S.L. et al. (2019) Scrublet: computational identification of cell doublets in single-cell transcriptomic data. Cell Systems 8(4):281-291.",
+    popularity: 74,
+  },
+  {
+    id: "scanpy",
+    name: "SCANPY",
+    dataTypes: ["RNA"],
+    category: "Clustering",
+    summary: "Groups the cells by the genes they use, and finds the genes that mark each group.",
+    description:
+      "Scanpy leaves out the poor cells, brings all of them to the same scale, then puts together those that use the same genes. For each group it lists the genes that stand out, which is how a biologist recognises a type of cell. Every run also writes a map of the cells, one dot per cell, and a table with all the cells for further work: they stay in the folder scanpy_out, whichever output you choose. The groups are numbered, not named: compare their genes with the known markers of your tissue.",
+    inputs: ["h5ad"],
+    outputs: ["tsv", "h5ad", "pdf", "png", "svg"],
+    install: {
+      conda: "conda install -c conda-forge -c bioconda scanpy leidenalg python-igraph",
+      source: "https://github.com/scverse/scanpy",
+    },
+    settings: [
+      { setting: MIN_GENES, text: "{value}" },
+      { setting: MAX_MITO, text: "{value}" },
+      { setting: RESOLUTION, text: "{value}" },
+    ],
+    command: "python run_scanpy.py {in} {set.minGenes} {set.maxMito} {set.resolution}",
+    outputFiles: {
+      tsv: "scanpy_out/markers.tsv",
+      h5ad: "scanpy_out/cells.h5ad",
+      pdf: "scanpy_out/groups.pdf",
+      png: "scanpy_out/groups.png",
+      svg: "scanpy_out/groups.svg",
+    },
+    script: { name: "run_scanpy.py", code: SCANPY_SCRIPT },
+    license: "BSD-3-Clause",
+    language: "Python",
+    homepage: "https://scanpy.readthedocs.io/",
+    citation: "Wolf F.A. et al. (2018) SCANPY: large-scale single-cell gene expression data analysis. Genome Biology 19:15.",
+    popularity: 90,
   },
 ];

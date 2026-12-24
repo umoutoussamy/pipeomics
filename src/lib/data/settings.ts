@@ -206,3 +206,47 @@ export const READ_LENGTH: Setting = {
   max: 1000,
   default: "150",
 };
+
+export const CELL_CHEMISTRY: Setting = {
+  id: "cellChemistry",
+  kind: "choice",
+  label: "10x Genomics kit",
+  help: "The kit decides where the barcode and the UMI are in read 1: 28 bases for v3, 26 for v2. The wrong choice finds almost no cell.",
+  shared: true,
+  options: [
+    { value: "10xv3", label: "Single Cell 3' v3 or v3.1 (2018 to 2023)" },
+    { value: "10xv2", label: "Single Cell 3' v2 (2016 to 2018)" },
+  ],
+  default: "10xv3",
+};
+
+export const MIN_GENES: Setting = {
+  id: "minGenes",
+  kind: "number",
+  label: "Genes per cell, at least",
+  help: "A droplet with very few genes held no whole cell. 200 suits most tissues; raise it when the cells are large.",
+  min: 0,
+  max: 10000,
+  default: "200",
+};
+
+export const MAX_MITO: Setting = {
+  id: "maxMito",
+  kind: "number",
+  label: "Mitochondrial share, at most (%)",
+  help: "A dying cell loses its RNA but keeps that of its mitochondria. Heart, muscle and liver cells naturally hold more: raise the limit for them.",
+  min: 0,
+  max: 100,
+  default: "20",
+};
+
+export const RESOLUTION: Setting = {
+  id: "resolution",
+  kind: "number",
+  label: "Fineness of the groups",
+  help: "Higher gives more, smaller groups. Start at 0.5, and raise it if two known types of cells share a group.",
+  min: 0.05,
+  max: 5,
+  decimals: true,
+  default: "0.5",
+};

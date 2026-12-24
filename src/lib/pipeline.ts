@@ -9,14 +9,14 @@ export type Step =
 export interface Pipeline {
   input: string;
   steps: Step[];
-  /** The FASTQ input is paired-end reads, in two files. */
+  /** The FASTQ input is paired-end reads, in two files. Single-cell reads always are. */
   paired?: boolean;
   /** Settings that describe the data, for all the steps that use them. */
   settings?: SettingValues;
 }
 
 export function isPaired(p: Pipeline): boolean {
-  return p.input === "fastq" && !!p.paired;
+  return p.input === "cell-reads" || (p.input === "fastq" && !!p.paired);
 }
 
 /** The pipeline compares samples: its input is a sample sheet, and the steps before the comparison run once per sample. */

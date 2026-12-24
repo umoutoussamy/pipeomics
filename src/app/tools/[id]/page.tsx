@@ -130,6 +130,8 @@ export default async function ToolPage({ params }: PageProps<"/tools/[id]">) {
                 .replaceAll("{format}", tool.formatOptions?.[tool.outputs[0]] ?? "")
                 .replaceAll(" && ", "\n")
                 .replaceAll("{in}", `input${tool.inputs[0] ? "." + tool.inputs[0] : ""}`)
+                .replaceAll("{in1}", "reads_R1.fastq")
+                .replaceAll("{in2}", "reads_R2.fastq")
                 .replaceAll("{out}", `output.${tool.outputs[0]}`)
                 .replaceAll("{ref}", "reference.fasta")
                 .replaceAll("{annot}", "annotation.gtf")

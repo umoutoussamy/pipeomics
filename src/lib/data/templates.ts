@@ -282,4 +282,12 @@ export const templates: PipelineTemplate[] = [
     steps: ["fastp", "kraken2", "bracken", "metagenomeseq"],
     outputs: { bracken: "kraken-report" },
   },
+  {
+    id: "single-cell-groups",
+    name: "Single-cell RNA-seq: groups of cells and their marker genes",
+    dataType: "RNA",
+    summary: "From 10x Genomics reads to the groups of cells of a sample, with the genes that mark each group and a map of the cells.",
+    input: "cell-reads",
+    steps: ["simpleaf", "scrublet", "scanpy"],
+  },
 ];

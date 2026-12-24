@@ -268,6 +268,7 @@ function BuilderView({ query, accounts, saved }: BuilderProps & { query: string 
                 </select>
               </label>
             )}
+            {pipeline.input === "cell-reads" && <span className="text-sm text-mu">Two files: R1 (barcodes), then R2 (RNA)</span>}
             <label className="inline-flex items-center min-h-10 px-3 rounded-lg border border-dashed border-bd text-sm cursor-pointer hover:bg-sf2">
               <input type="file" className="sr-only" onChange={(e) => onFile(e.target.files?.[0])} />
               {fileName ? `File: ${fileName}` : "Choose a file to detect its format"}

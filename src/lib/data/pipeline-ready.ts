@@ -233,6 +233,12 @@ export const PIPELINE_READY: Record<string, { testedOn: string; version: string 
   staramr: { testedOn: "2026-12-24", version: "0.12.3" },
   // Wuhan-Hu-1 given clade 19A, lineage B, with no mutation; an Omicron BA.1 genome given clade 21K, BA.1.19.
   nextclade: { testedOn: "2026-12-24", version: "3.30.0" },
+  // Human blood, 10x v3 and v2: 1,216 of the 1,222 cells of Cell Ranger found on v3, and all 996 on v2.
+  simpleaf: { testedOn: "2026-12-24", version: "0.34.0" },
+  // Doublets planted in real blood cells: 199 of 242 removed, with 33 of 7,728 real cells.
+  scrublet: { testedOn: "2026-12-24", version: "0.2.3" },
+  // The same blood samples: monocytes, B, T, NK cells and platelets in separate groups, with their known markers.
+  scanpy: { testedOn: "2026-12-24", version: "1.13.1" },
 };
 
 export function isPipelineReady(id: string): boolean {
