@@ -221,6 +221,18 @@ export const PIPELINE_READY: Record<string, { testedOn: string; version: string 
   diamond: { testedOn: "2026-12-24", version: "2.2.9" },
   // 40,000 pairs of reads, a quarter of them ribosomal: every rRNA read set aside, 0.6 % of the others wrongly taken.
   sortmerna: { testedOn: "2026-12-24", version: "4.3.7" },
+  // Klebsiella pneumoniae HS11286 and Staphylococcus aureus N315: the resistance genes of their published descriptions, KPC-2 and mecA included.
+  abricate: { testedOn: "2026-12-24", version: "1.4.0" },
+  // Five genomes with a published sequence type, E. coli K-12, Sakai, Salmonella LT2, K. pneumoniae HS11286 and S. aureus N315: the five right types.
+  mlst: { testedOn: "2026-12-24", version: "2.35.0" },
+  // E. coli Sakai: O157:H7, EHEC-STEC. E. coli K-12: O16:H48, no pathotype. Both as published.
+  ectyper: { testedOn: "2026-12-24", version: "2.0.0" },
+  // K. pneumoniae HS11286: ST11, KPC-2, CTX-M-14, capsule KL103, as published.
+  kleborate: { testedOn: "2026-12-24", version: "3.2.0" },
+  // Salmonella LT2, which carries no acquired resistance: reported susceptible, no gene found.
+  staramr: { testedOn: "2026-12-24", version: "0.12.3" },
+  // Wuhan-Hu-1 given clade 19A, lineage B, with no mutation; an Omicron BA.1 genome given clade 21K, BA.1.19.
+  nextclade: { testedOn: "2026-12-24", version: "3.30.0" },
 };
 
 export function isPipelineReady(id: string): boolean {

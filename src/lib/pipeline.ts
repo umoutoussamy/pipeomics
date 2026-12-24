@@ -353,6 +353,10 @@ blast_database() {
   update_blastdb.pl --source aws --decompress "$1"
   echo "$1" > name.txt
 }
+# nextclade_dataset <name>: the reference and the known clades of one virus.
+nextclade_dataset() {
+  nextclade dataset get --name "$1" --output-dir .
+}
 own_database() {
   [ -e "$1" ] || { echo "Put your database in $PWD/$1 first." >&2; exit 1; }
 }

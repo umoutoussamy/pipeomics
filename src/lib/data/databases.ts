@@ -122,3 +122,66 @@ export const RRNA_DATABASE: ToolSetting = {
     sensitive: "rrna_db/smr_v4.3_sensitive_db.fasta",
   },
 };
+
+/** Nextclade keeps one dataset per virus: the reference, its genes and a tree of known clades. */
+export const NEXTCLADE_DATASET = database(
+  {
+    id: "nextcladeDataset",
+    label: "Virus",
+    help: "Nextclade compares your sequences with the known clades of one virus. Pick the virus you sequenced.",
+    default: "sars-cov-2",
+  },
+  "nextclade_db",
+  [
+    { value: "sars-cov-2", label: "SARS-CoV-2", name: "nextclade_sars-cov-2", get: "nextclade_dataset sars-cov-2" },
+    { value: "flu-h3n2", label: "Influenza A H3N2, HA segment", name: "nextclade_flu_h3n2_ha", get: "nextclade_dataset flu_h3n2_ha" },
+    { value: "flu-h1n1pdm", label: "Influenza A H1N1pdm, HA segment", name: "nextclade_flu_h1n1pdm_ha", get: "nextclade_dataset flu_h1n1pdm_ha" },
+    { value: "rsv-a", label: "Respiratory syncytial virus A", name: "nextclade_rsv_a", get: "nextclade_dataset rsv_a" },
+    { value: "mpox", label: "Mpox, every clade", name: "nextclade_mpox", get: "nextclade_dataset nextstrain/mpox/all-clades" },
+    { value: "measles", label: "Measles, whole genome", name: "nextclade_measles", get: "nextclade_dataset measles" },
+  ],
+  "My own dataset, in the folder nextclade_db",
+);
+
+/** The gene sets that ABRicate ships with: no download, and each one answers a different question. */
+export const ABRICATE_DATABASE: ToolSetting = {
+  setting: {
+    id: "abricateDatabase",
+    kind: "choice",
+    label: "Genes to look for",
+    help: "ABRicate comes with these sets. NCBI and CARD are the usual choices for resistance, VFDB for virulence.",
+    options: [
+      { value: "ncbi", label: "Resistance genes, NCBI AMRFinder" },
+      { value: "card", label: "Resistance genes, CARD" },
+      { value: "resfinder", label: "Resistance genes, ResFinder" },
+      { value: "argannot", label: "Resistance genes, ARG-ANNOT" },
+      { value: "megares", label: "Resistance genes, MEGARes" },
+      { value: "vfdb", label: "Virulence factors, VFDB" },
+      { value: "ecoli_vf", label: "Virulence factors of E. coli" },
+      { value: "plasmidfinder", label: "Plasmid replicons, PlasmidFinder" },
+    ],
+    default: "ncbi",
+  },
+  text: "--db {value}",
+};
+
+/** staramr also reads the mutations of the chromosome, but only for the species it knows. */
+export const POINTFINDER_ORGANISM: ToolSetting = {
+  setting: {
+    id: "pointfinderOrganism",
+    kind: "choice",
+    label: "Species, for the mutations of the chromosome",
+    help: "A resistance can come from a mutation of the bacterium's own genes, not from a gene it picked up. staramr reads those for these species only.",
+    options: [
+      { value: "", label: "Do not look at them" },
+      { value: "salmonella", label: "Salmonella" },
+      { value: "escherichia_coli", label: "Escherichia coli" },
+      { value: "campylobacter", label: "Campylobacter" },
+      { value: "helicobacter_pylori", label: "Helicobacter pylori" },
+      { value: "enterococcus_faecalis", label: "Enterococcus faecalis" },
+      { value: "enterococcus_faecium", label: "Enterococcus faecium" },
+    ],
+    default: "",
+  },
+  text: "--pointfinder-organism {value}",
+};
