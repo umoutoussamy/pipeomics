@@ -85,6 +85,7 @@ function BuilderView({ query, accounts, saved }: BuilderProps & { query: string 
   const [lossRequest, setLossRequest] = useState<LossRequest | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [runOpen, setRunOpen] = useState(false);
+  const [adding, setAdding] = useState(false);
   const [saving, setSaving] = useState(false);
   const [saveProblem, setSaveProblem] = useState<{ text: string; signIn?: boolean } | null>(null);
 
@@ -224,225 +225,270 @@ function BuilderView({ query, accounts, saved }: BuilderProps & { query: string 
   const issues = analysis.links.filter((l) => l.status !== "ok").length;
 
   return (
-    <div className="mx-auto max-w-[1400px] px-4 sm:px-8 py-6 grid gap-6 lg:grid-cols-[280px_1fr_300px]">
-      <Palette onAddTool={(id) => addTool(id)} onAddConverter={(id) => addConverter(id)} />
+    <>
+      <div className="mx-auto max-w-[1400px] px-4 sm:px-8 pt-4 lg:py-6 grid gap-6 sm:grid-cols-[minmax(0,1fr)_260px] lg:grid-cols-[280px_1fr_300px]">
+        <Palette
+          open={adding}
+          onClose={() => setAdding(false)}
+          onAddTool={(id) => {
+            addTool(id);
+            setAdding(false);
+          }}
+          onAddConverter={(id) => {
+            addConverter(id);
+            setAdding(false);
+          }}
+        />
 
-      <section aria-label="Pipeline" className="flex flex-col gap-0 min-w-0">
-        <div className="flex flex-wrap items-center gap-3 mb-4">
-          <label htmlFor="pipe-name" className="sr-only">Pipeline name</label>
-          <input
-            id="pipe-name"
-            value={name}
-            onChange={(e) => setName(e.target.value)}
-            className="font-display text-2xl font-semibold bg-transparent border border-transparent hover:border-bd focus:border-bd rounded-lg px-2 py-1 flex-1 min-w-0"
-          />
-        </div>
+        <section aria-label="Pipeline" className="flex flex-col gap-0 min-w-0">
+          <div className="flex flex-wrap items-center gap-3 mb-4">
+            <label htmlFor="pipe-name" className="sr-only">Pipeline name</label>
+            <input
+              id="pipe-name"
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              className="font-display text-lg lg:text-2xl font-semibold bg-transparent border border-transparent hover:border-bd focus:border-bd rounded-lg px-2 py-1 flex-1 min-w-0"
+            />
+          </div>
 
-        <div className="bg-sf border border-bd rounded-2xl p-4 flex flex-col gap-3">
-          <span className="text-xs font-semibold text-mu uppercase tracking-wider">Input data</span>
-          <div className="flex flex-wrap items-center gap-3">
-            <label className="flex items-center gap-2 text-sm">
-              Format
-              <select
-                value={pipeline.input}
-                onChange={(e) => setPipeline((p) => ({ ...p, input: e.target.value }))}
-                className="h-10 px-2 rounded-lg border border-bd bg-sf text-tx"
-              >
-                {formats
-                  .filter((f) => f.id !== "html")
-                  .map((f) => (
-                    <option key={f.id} value={f.id}>{f.name}</option>
-                  ))}
-              </select>
-            </label>
-            {pipeline.input === "fastq" && (
+          <div className="bg-sf border border-bd rounded-2xl p-4 flex flex-col gap-3">
+            <span className="text-xs font-semibold text-mu uppercase tracking-wider">Input data</span>
+            <div className="flex flex-wrap items-center gap-3">
               <label className="flex items-center gap-2 text-sm">
-                Reads
+                Format
                 <select
-                  value={pipeline.paired ? "paired" : "single"}
-                  onChange={(e) => setPipeline((p) => ({ ...p, paired: e.target.value === "paired" }))}
+                  value={pipeline.input}
+                  onChange={(e) => setPipeline((p) => ({ ...p, input: e.target.value }))}
                   className="h-10 px-2 rounded-lg border border-bd bg-sf text-tx"
                 >
-                  <option value="single">One file (single-end)</option>
-                  <option value="paired">Two files (paired-end)</option>
+                  {formats
+                    .filter((f) => f.id !== "html")
+                    .map((f) => (
+                      <option key={f.id} value={f.id}>{f.name}</option>
+                    ))}
                 </select>
               </label>
-            )}
-            {pipeline.input === "cell-reads" && <span className="text-sm text-mu">Two files: R1 (barcodes), then R2 (RNA)</span>}
-            <label className="inline-flex items-center min-h-10 px-3 rounded-lg border border-dashed border-bd text-sm cursor-pointer hover:bg-sf2">
-              <input type="file" className="sr-only" onChange={(e) => onFile(e.target.files?.[0])} />
-              {fileName ? `File: ${fileName}` : "Choose a file to detect its format"}
-            </label>
-          </div>
-          <span className="text-xs text-mu">Your file stays on your computer: only its name is read, to detect the format.</span>
-          {shared.map((s) => (
-            <SettingField
-              key={s.id}
-              setting={s}
-              values={pipeline.settings}
-              onChange={(value) => setPipeline((p) => ({ ...p, settings: { ...p.settings, [s.id]: value } }))}
-            />
-          ))}
-          {usesControl(pipeline) && (
-            <p className="m-0 rounded-xl bg-acs p-3 text-sm">
-              <span className="font-semibold">This pipeline uses a control sample.</span> Its script takes the files of your sample, then those of the
-              control, in the same format. Both go through the same steps.
-            </p>
-          )}
-          {comparesSamples(pipeline) && (
-            <div className="rounded-xl bg-acs p-3 text-sm flex flex-col items-start gap-2">
-              <span>
-                <span className="font-semibold">This pipeline compares samples.</span> Its script reads a sample sheet, with one line per sample, instead of
-                a single input. It needs two conditions, with at least two samples each.
-              </span>
-              <button
-                type="button"
-                onClick={() => download(sampleSheetExample(pipeline), "text/tab-separated-values", "samples.tsv")}
-                className="min-h-9 px-3 rounded-lg bg-sf border border-bd font-medium cursor-pointer hover:bg-sf2"
-              >
-                Download an example sheet
-              </button>
-            </div>
-          )}
-        </div>
-
-        <DropZone index={0} onDrop={onDrop} empty={pipeline.steps.length === 0} />
-
-        {pipeline.steps.map((step, i) => (
-          <div key={step.uid} className="flex flex-col">
-            <LinkView
-              link={analysis.links[i]}
-              besideConverter={step.kind === "converter" || pipeline.steps[i - 1]?.kind === "converter"}
-              onFix={(path) => requestConverters(i, path)}
-            />
-            {step.kind === "converter" ? (
-              <ConverterConnector
-                step={step}
-                index={i}
-                count={pipeline.steps.length}
-                onRemove={() => removeStep(step.uid)}
-                onMove={(to) => moveStep(step.uid, to)}
-              />
-            ) : (
-              <ToolCard
-                step={step}
-                number={numbers[i]}
-                passedOn={analysis.passedOn[i]}
-                index={i}
-                count={pipeline.steps.length}
-                onRemove={() => removeStep(step.uid)}
-                onMove={(to) => moveStep(step.uid, to)}
-                onOutput={(o) => setOutput(step.uid, o)}
-                settings={stepSettings(pipeline, step).map((s) => s.setting)}
-                onSetting={(id, value) => setStepSetting(step.uid, id, value)}
-              />
-            )}
-            <DropZone index={i + 1} onDrop={onDrop} />
-          </div>
-        ))}
-
-        {pipeline.steps.length > 0 && (
-          <div className="flex flex-wrap items-center gap-2 text-sm text-mu pl-2">
-            Final result:
-            {analysis.results.map((f) => (
-              <FormatChip key={f} id={f} on />
-            ))}
-          </div>
-        )}
-      </section>
-
-      <aside aria-label="Pipeline status" className="flex flex-col gap-4">
-        <div className="bg-sf border border-bd rounded-2xl p-4 flex flex-col gap-3 lg:sticky lg:top-4">
-          <span className="font-display text-lg font-semibold">Status</span>
-          {pipeline.steps.length > 0 && (
-            <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
-              <span className="inline-flex items-center gap-1.5 text-ac">
-                <ToolIcon /> {toolCount} {toolCount === 1 ? "tool" : "tools"}
-              </span>
-              <span className="inline-flex items-center gap-1.5 text-cv">
-                <ConverterIcon /> {converterCount} {converterCount === 1 ? "converter" : "converters"}
-              </span>
-            </div>
-          )}
-          {pipeline.steps.length === 0 ? (
-            <p className="m-0 text-sm text-mu">Add tools from the list, or drag them into the pipeline.</p>
-          ) : analysis.ready ? (
-            <p className="m-0 text-sm text-ac font-medium">Every link is compatible.</p>
-          ) : (
-            <>
-              {issues > 0 && (
-                <p className="m-0 text-sm text-rd font-medium">
-                  {issues} {issues === 1 ? "link needs" : "links need"} attention.
-                </p>
+              {pipeline.input === "fastq" && (
+                <label className="flex items-center gap-2 text-sm">
+                  Reads
+                  <select
+                    value={pipeline.paired ? "paired" : "single"}
+                    onChange={(e) => setPipeline((p) => ({ ...p, paired: e.target.value === "paired" }))}
+                    className="h-10 px-2 rounded-lg border border-bd bg-sf text-tx"
+                  >
+                    <option value="single">One file (single-end)</option>
+                    <option value="paired">Two files (paired-end)</option>
+                  </select>
+                </label>
               )}
-              {problems.map((x) => (
-                <p key={`${x.step} ${x.label}`} className="m-0 text-sm text-rd">
-                  <span className="font-medium">{x.step}, {x.label.toLowerCase()}:</span> {x.problem}
-                </p>
-              ))}
-            </>
-          )}
-          {analysis.lossySteps.length > 0 && (
-            <div className="text-sm bg-ors text-or rounded-lg p-3 flex flex-col gap-1">
-              <span className="font-semibold">Information is lost in this pipeline</span>
-              {analysis.lossySteps.map((s) => (
-                <span key={s.uid}>{stepName(s)}</span>
+              {pipeline.input === "cell-reads" && <span className="text-sm text-mu">Two files: R1 (barcodes), then R2 (RNA)</span>}
+              <label className="inline-flex items-center min-h-10 px-3 rounded-lg border border-dashed border-bd text-sm cursor-pointer hover:bg-sf2">
+                <input type="file" className="sr-only" onChange={(e) => onFile(e.target.files?.[0])} />
+                {fileName ? `File: ${fileName}` : "Choose a file to detect its format"}
+              </label>
+            </div>
+            <span className="text-xs text-mu">Your file stays on your computer: only its name is read, to detect the format.</span>
+            {shared.map((s) => (
+              <SettingField
+                key={s.id}
+                setting={s}
+                values={pipeline.settings}
+                onChange={(value) => setPipeline((p) => ({ ...p, settings: { ...p.settings, [s.id]: value } }))}
+              />
+            ))}
+            {usesControl(pipeline) && (
+              <p className="m-0 rounded-xl bg-acs p-3 text-sm">
+                <span className="font-semibold">This pipeline uses a control sample.</span> Its script takes the files of your sample, then those of the
+                control, in the same format. Both go through the same steps.
+              </p>
+            )}
+            {comparesSamples(pipeline) && (
+              <div className="rounded-xl bg-acs p-3 text-sm flex flex-col items-start gap-2">
+                <span>
+                  <span className="font-semibold">This pipeline compares samples.</span> Its script reads a sample sheet, with one line per sample, instead of
+                  a single input. It needs two conditions, with at least two samples each.
+                </span>
+                <button
+                  type="button"
+                  onClick={() => download(sampleSheetExample(pipeline), "text/tab-separated-values", "samples.tsv")}
+                  className="min-h-9 px-3 rounded-lg bg-sf border border-bd font-medium cursor-pointer hover:bg-sf2"
+                >
+                  Download an example sheet
+                </button>
+              </div>
+            )}
+          </div>
+
+          <DropZone index={0} onDrop={onDrop} empty={pipeline.steps.length === 0} />
+
+          {pipeline.steps.map((step, i) => (
+            <div key={step.uid} className="flex flex-col">
+              <LinkView
+                link={analysis.links[i]}
+                besideConverter={step.kind === "converter" || pipeline.steps[i - 1]?.kind === "converter"}
+                onFix={(path) => requestConverters(i, path)}
+              />
+              {step.kind === "converter" ? (
+                <ConverterConnector
+                  step={step}
+                  index={i}
+                  count={pipeline.steps.length}
+                  onRemove={() => removeStep(step.uid)}
+                  onMove={(to) => moveStep(step.uid, to)}
+                />
+              ) : (
+                <ToolCard
+                  step={step}
+                  number={numbers[i]}
+                  passedOn={analysis.passedOn[i]}
+                  index={i}
+                  count={pipeline.steps.length}
+                  onRemove={() => removeStep(step.uid)}
+                  onMove={(to) => moveStep(step.uid, to)}
+                  onOutput={(o) => setOutput(step.uid, o)}
+                  settings={stepSettings(pipeline, step).map((s) => s.setting)}
+                  onSetting={(id, value) => setStepSetting(step.uid, id, value)}
+                />
+              )}
+              <DropZone index={i + 1} onDrop={onDrop} />
+            </div>
+          ))}
+
+          {pipeline.steps.length > 0 && (
+            <div className="flex flex-wrap items-center gap-2 text-sm text-mu pl-2">
+              Final result:
+              {analysis.results.map((f) => (
+                <FormatChip key={f} id={f} on />
               ))}
             </div>
           )}
-          <button
-            type="button"
-            disabled={!analysis.ready}
-            onClick={() => setRunOpen(true)}
-            className="min-h-11 rounded-xl bg-ac text-sf font-semibold cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
-          >
-            Run analysis
-          </button>
-          <button
-            type="button"
-            disabled={pipeline.steps.length === 0 || problems.length > 0}
-            onClick={downloadScript}
-            className="min-h-11 rounded-xl border border-bd font-medium cursor-pointer hover:bg-sf2 disabled:opacity-40 disabled:cursor-not-allowed"
-          >
-            Download as shell script
-          </button>
-          <button
-            type="button"
-            disabled={pipeline.steps.length === 0 || saving}
-            onClick={save}
-            className="min-h-11 rounded-xl border border-bd font-medium cursor-pointer hover:bg-sf2 disabled:opacity-40 disabled:cursor-not-allowed"
-          >
-            {saving ? "Saving…" : accounts ? "Save to my account" : "Save to workspace"}
-          </button>
-          {saveProblem && (
-            <p role="alert" className="m-0 text-sm text-rd">
-              {saveProblem.text} {saveProblem.signIn && <a className="link" href="/sign-in?next=%2Fworkspace">Sign in</a>}
-            </p>
-          )}
-          <button
-            type="button"
-            onClick={() => {
-              setPipeline((p) => ({ ...p, steps: [] }));
-              setSavedId(null);
-              setName("Untitled pipeline");
-            }}
-            className="text-sm text-mu underline cursor-pointer self-start"
-          >
-            Start over
-          </button>
-          <p role="status" aria-live="polite" className="m-0 text-sm text-ac min-h-5">{notice}</p>
-        </div>
-      </aside>
+        </section>
 
-      {lossRequest && <LossDialog request={lossRequest} onClose={() => setLossRequest(null)} />}
-      {runOpen && <RunDialog onClose={() => setRunOpen(false)} onDownload={downloadScript} />}
-    </div>
+        <aside id="pipeline-status" aria-label="Pipeline status" className="scroll-mt-4 flex flex-col gap-4">
+          <div className="bg-sf border border-bd rounded-2xl p-4 flex flex-col gap-3 sm:sticky sm:top-4 sm:max-lg:max-h-[calc(100dvh-6rem)] sm:max-lg:overflow-y-auto">
+            <span className="font-display text-lg font-semibold">Status</span>
+            {pipeline.steps.length > 0 && (
+              <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
+                <span className="inline-flex items-center gap-1.5 text-ac">
+                  <ToolIcon /> {toolCount} {toolCount === 1 ? "tool" : "tools"}
+                </span>
+                <span className="inline-flex items-center gap-1.5 text-cv">
+                  <ConverterIcon /> {converterCount} {converterCount === 1 ? "converter" : "converters"}
+                </span>
+              </div>
+            )}
+            {pipeline.steps.length === 0 ? (
+              <p className="m-0 text-sm text-mu">Add tools from the list, or drag them into the pipeline.</p>
+            ) : analysis.ready ? (
+              <p className="m-0 text-sm text-ac font-medium">Every link is compatible.</p>
+            ) : (
+              <>
+                {issues > 0 && (
+                  <p className="m-0 text-sm text-rd font-medium">
+                    {issues} {issues === 1 ? "link needs" : "links need"} attention.
+                  </p>
+                )}
+                {problems.map((x) => (
+                  <p key={`${x.step} ${x.label}`} className="m-0 text-sm text-rd">
+                    <span className="font-medium">{x.step}, {x.label.toLowerCase()}:</span> {x.problem}
+                  </p>
+                ))}
+              </>
+            )}
+            {analysis.lossySteps.length > 0 && (
+              <div className="text-sm bg-ors text-or rounded-lg p-3 flex flex-col gap-1">
+                <span className="font-semibold">Information is lost in this pipeline</span>
+                {analysis.lossySteps.map((s) => (
+                  <span key={s.uid}>{stepName(s)}</span>
+                ))}
+              </div>
+            )}
+            <button
+              type="button"
+              disabled={!analysis.ready}
+              onClick={() => setRunOpen(true)}
+              className="min-h-11 rounded-xl bg-ac text-sf font-semibold cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+            >
+              Run analysis
+            </button>
+            <button
+              type="button"
+              disabled={pipeline.steps.length === 0 || problems.length > 0}
+              onClick={downloadScript}
+              className="min-h-11 rounded-xl border border-bd font-medium cursor-pointer hover:bg-sf2 disabled:opacity-40 disabled:cursor-not-allowed"
+            >
+              Download as shell script
+            </button>
+            <button
+              type="button"
+              disabled={pipeline.steps.length === 0 || saving}
+              onClick={save}
+              className="min-h-11 rounded-xl border border-bd font-medium cursor-pointer hover:bg-sf2 disabled:opacity-40 disabled:cursor-not-allowed"
+            >
+              {saving ? "Saving…" : accounts ? "Save to my account" : "Save to workspace"}
+            </button>
+            {saveProblem && (
+              <p role="alert" className="m-0 text-sm text-rd">
+                {saveProblem.text} {saveProblem.signIn && <a className="link" href="/sign-in?next=%2Fworkspace">Sign in</a>}
+              </p>
+            )}
+            <button
+              type="button"
+              onClick={() => {
+                setPipeline((p) => ({ ...p, steps: [] }));
+                setSavedId(null);
+                setName("Untitled pipeline");
+              }}
+              className="text-sm text-mu underline cursor-pointer self-start"
+            >
+              Start over
+            </button>
+            <p role="status" aria-live="polite" className="m-0 text-sm text-ac min-h-5">{notice}</p>
+          </div>
+        </aside>
+
+        {lossRequest && <LossDialog request={lossRequest} onClose={() => setLossRequest(null)} />}
+        {runOpen && <RunDialog onClose={() => setRunOpen(false)} onDownload={downloadScript} />}
+      </div>
+
+      {/* Small screens: the tools open from here, over the pipeline. */}
+      <div className="mt-6 lg:hidden sticky bottom-0 z-30 bg-sf border-t border-bd px-4 pt-2 pb-[max(8px,env(safe-area-inset-bottom))] flex items-center gap-2">
+        <a href="#pipeline-status" className="flex-1 min-w-0 min-h-11 flex flex-col justify-center text-sm leading-tight">
+          <span className="font-semibold">{toolCount} {toolCount === 1 ? "tool" : "tools"}</span>
+          <span className={!notice && (issues > 0 || problems.length > 0) ? "text-rd" : "text-mu"}>
+            {notice ? notice : toolCount === 0 ? "Empty pipeline" : analysis.ready ? "Every link is compatible" : issues > 0 ? `${issues} to fix` : "A setting is missing"}
+          </span>
+        </a>
+        <button type="button" onClick={() => setAdding(true)} className="min-h-11 px-4 rounded-xl bg-ac text-sf font-semibold cursor-pointer">
+          Add a tool
+        </button>
+      </div>
+    </>
   );
 }
 
-function Palette({ onAddTool, onAddConverter }: { onAddTool: (id: string) => void; onAddConverter: (id: string) => void }) {
+function Palette({ open, onClose, onAddTool, onAddConverter }: { open: boolean; onClose: () => void; onAddTool: (id: string) => void; onAddConverter: (id: string) => void }) {
   const [tab, setTab] = useState<"tools" | "converters">("tools");
   const [q, setQ] = useState("");
+  const closeButton = useRef<HTMLButtonElement>(null);
+
+  // Open on a small screen, the list covers the page: the page behind stays still, and Escape closes it.
+  useEffect(() => {
+    if (!open) return;
+    const opener = document.activeElement as HTMLElement | null;
+    const escape = (e: KeyboardEvent) => e.key === "Escape" && onClose();
+    document.addEventListener("keydown", escape);
+    document.body.style.overflow = "hidden";
+    closeButton.current?.focus();
+    return () => {
+      document.removeEventListener("keydown", escape);
+      document.body.style.overflow = "";
+      opener?.focus({ preventScroll: true });
+    };
+    // Only opening and closing matter: onClose is a new function on every render.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open]);
+
   const needle = q.trim().toLowerCase();
   const toolList = tools
     .filter((t) => !needle || `${t.name} ${t.category} ${t.inputs.join(" ")} ${t.outputs.join(" ")}`.toLowerCase().includes(needle))
@@ -450,7 +496,15 @@ function Palette({ onAddTool, onAddConverter }: { onAddTool: (id: string) => voi
   const convList = converters.filter((c) => !needle || `${c.from} ${c.to} ${c.tool}`.toLowerCase().includes(needle));
 
   return (
-    <aside aria-label="Tools and converters to add" className="flex flex-col gap-3 lg:max-h-[calc(100vh-120px)] lg:sticky lg:top-4">
+    <aside
+      aria-label="Tools and converters to add"
+      role={open ? "dialog" : undefined}
+      aria-modal={open || undefined}
+      className={`${open ? "max-lg:fixed max-lg:inset-0 max-lg:z-50 max-lg:bg-bg max-lg:p-4" : "max-lg:hidden"} flex flex-col gap-3 lg:max-h-[calc(100vh-120px)] lg:sticky lg:top-4`}>
+      <div className="lg:hidden flex items-center justify-between">
+        <span className="font-display text-xl font-semibold">Add to the pipeline</span>
+        <button ref={closeButton} type="button" onClick={onClose} className="min-h-11 px-3 text-ac font-medium cursor-pointer">Close</button>
+      </div>
       <div role="tablist" className="shrink-0 flex gap-1 bg-sf2 rounded-xl p-1">
         {(["tools", "converters"] as const).map((t) => (
           <button
@@ -473,7 +527,7 @@ function Palette({ onAddTool, onAddConverter }: { onAddTool: (id: string) => voi
       <p className="m-0 text-xs text-mu shrink-0">
         {tab === "tools" ? "Tools analyse your data. Each one is a step of the pipeline." : "Converters only change the file format, between two tools."}
       </p>
-      <ul className="list-none m-0 p-0 flex flex-col gap-2 overflow-y-auto pr-1 max-h-72 lg:max-h-none">
+      <ul className="list-none m-0 p-0 flex flex-col gap-2 overflow-y-auto lg:pr-1 max-lg:flex-1 max-lg:grid max-lg:content-start sm:max-lg:grid-cols-2">
         {tab === "tools"
           ? toolList.map((t) => (
               <li
@@ -487,7 +541,7 @@ function Palette({ onAddTool, onAddConverter }: { onAddTool: (id: string) => voi
                     <span className="text-ac"><ToolIcon /></span>
                     {t.name}
                   </span>
-                  <button type="button" onClick={() => onAddTool(t.id)} aria-label={`Add ${t.name}`} className="min-h-8 px-2.5 rounded-lg border border-bd text-xs font-medium cursor-pointer hover:bg-sf2">
+                  <button type="button" onClick={() => onAddTool(t.id)} aria-label={`Add ${t.name}`} className="min-h-11 lg:min-h-8 px-3.5 lg:px-2.5 rounded-lg border border-bd text-xs font-medium cursor-pointer hover:bg-sf2">
                     Add
                   </button>
                 </div>
@@ -511,7 +565,7 @@ function Palette({ onAddTool, onAddConverter }: { onAddTool: (id: string) => voi
                     {c.loss && <span className="block text-or font-medium">Loses information</span>}
                   </span>
                 </span>
-                <button type="button" onClick={() => onAddConverter(c.id)} aria-label={`Add ${formatName(c.from)} to ${formatName(c.to)} converter`} className="min-h-8 px-2.5 rounded-full border border-cv text-cv text-xs font-medium cursor-pointer hover:bg-sf">
+                <button type="button" onClick={() => onAddConverter(c.id)} aria-label={`Add ${formatName(c.from)} to ${formatName(c.to)} converter`} className="min-h-11 lg:min-h-8 px-3.5 lg:px-2.5 rounded-full border border-cv text-cv text-xs font-medium cursor-pointer hover:bg-sf">
                   Add
                 </button>
               </li>
@@ -588,7 +642,7 @@ interface StepControls {
 }
 
 function MoveButtons({ index, count, onRemove, onMove, what }: StepControls & { what: string }) {
-  const button = "w-9 h-9 rounded-lg border border-bd bg-sf grid place-items-center cursor-pointer disabled:opacity-30";
+  const button = "w-11 h-11 lg:w-9 lg:h-9 rounded-lg border border-bd bg-sf grid place-items-center cursor-pointer disabled:opacity-30";
   return (
     <span className="flex items-center gap-2 ml-auto">
       <button type="button" disabled={index === 0} onClick={() => onMove(index - 1)} aria-label={`Move ${what} up`} className={`${button} hover:bg-sf2`}>

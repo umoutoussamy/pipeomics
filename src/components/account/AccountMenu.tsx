@@ -52,11 +52,12 @@ export function AccountMenu({ name, links }: { name: string; links: AccountLink[
         className="inline-flex items-center gap-2 min-h-11 px-3 rounded-xl border border-bd font-medium cursor-pointer hover:bg-sf2"
       >
         <span className="sr-only">Your account: </span>
-        <span className="max-w-32 truncate">{name}</span>
+        <span aria-hidden="true" className="sm:hidden w-6 h-6 rounded-full bg-acs text-ac text-sm grid place-items-center">{[...name][0]?.toUpperCase()}</span>
+        <span className="max-w-32 truncate max-sm:sr-only">{name}</span>
         <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" aria-hidden="true"><path d="M6 9l6 6 6-6" /></svg>
       </button>
       {open && (
-        <div id="account-menu" className="absolute left-0 sm:left-auto sm:right-0 top-[calc(100%+6px)] z-40 w-52 p-1.5 rounded-xl border border-bd bg-sf shadow-lg flex flex-col">
+        <div id="account-menu" className="absolute right-0 top-[calc(100%+6px)] z-40 w-52 p-1.5 rounded-xl border border-bd bg-sf shadow-lg flex flex-col">
           {links.map((l) => (
             <Link key={l.href} href={l.href} onClick={() => setOpen(false)} className={item}>
               {l.label}
