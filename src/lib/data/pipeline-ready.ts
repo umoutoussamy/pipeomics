@@ -257,6 +257,12 @@ export const PIPELINE_READY: Record<string, { testedOn: string; version: string 
   ms2rescore: { testedOn: "2026-12-24", version: "4.0.2" },
   // It works, but finds fewer of the planted changes than FlashLFQ: it does not look for a peptide where it was not identified.
   openms: { testedOn: "2026-12-24", version: "3.6.0" },
+  // DIA: a library from DDA peptides, then OpenSWATH, PyProphet and the statistics, on two known mixtures.
+  alphapeptdeep: { testedOn: "2026-12-24", version: "1.5.1" },
+  openswath: { testedOn: "2026-12-24", version: "3.6.0" },
+  pyprophet: { testedOn: "2026-12-24", version: "3.0.15" },
+  iq: { testedOn: "2026-12-24", version: "2.3.0" },
+  limpa: { testedOn: "2026-12-24", version: "1.2.5" },
 };
 
 export function isPipelineReady(id: string): boolean {

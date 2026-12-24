@@ -339,4 +339,28 @@ export const templates: PipelineTemplate[] = [
     input: "mzml",
     steps: ["comet", "ms2rescore", "flashlfq", "deqms"],
   },
+  {
+    id: "proteomics-dia",
+    name: "Proteomics: DIA, without a library",
+    dataType: "Proteins",
+    summary: "From DIA spectra to the proteins that change between two conditions, with only the protein sequences of the species.",
+    input: "mzml",
+    steps: ["alphadia", "limpa"],
+  },
+  {
+    id: "proteomics-dia-library",
+    name: "Proteomics: DIA, with a library",
+    dataType: "Proteins",
+    summary: "Looks in DIA spectra for the peptides of a library, then finds the proteins that change. Much faster than without a library.",
+    input: "mzml",
+    steps: ["openswath", "pyprophet", "iq"],
+  },
+  {
+    id: "proteomics-make-library",
+    name: "Proteomics: a library for DIA, from DDA runs",
+    dataType: "Proteins",
+    summary: "Identifies peptides in DDA spectra, then writes the library that the DIA pipeline with a library asks for.",
+    input: "mzml",
+    steps: ["comet", "percolator", "alphapeptdeep"],
+  },
 ];

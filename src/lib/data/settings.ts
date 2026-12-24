@@ -291,6 +291,8 @@ export const MISSED_CLEAVAGES: Setting = {
   max: 4,
   default: "2",
 };
+/** Every peptide is predicted one by one: a second missed cleavage would make the search much longer. */
+export const MISSED_CLEAVAGES_PREDICTED: Setting = { ...MISSED_CLEAVAGES, default: "1" };
 export const FRAGMENTATION: Setting = {
   id: "fragmentation",
   kind: "choice",
@@ -313,4 +315,27 @@ export const QUANT_TOLERANCE: Setting = {
   max: 100,
   decimals: true,
   default: "10",
+};
+export const MASS_SPECTROMETER: Setting = {
+  id: "massSpectrometer",
+  kind: "choice",
+  label: "Mass spectrometer",
+  help: "The spectra are predicted for one family of instruments. Each breaks the peptides in its own way.",
+  options: [
+    { value: "QE", label: "Orbitrap" },
+    { value: "timsTOF", label: "Bruker timsTOF" },
+    { value: "SciexTOF", label: "SCIEX TripleTOF or ZenoTOF" },
+  ],
+  default: "QE",
+};
+export const METHIONINE: Setting = {
+  id: "methionine",
+  kind: "choice",
+  label: "Peptides with methionine",
+  help: "Methionine oxidises while samples wait. If one condition waited longer, leave these peptides out: otherwise their proteins seem to change.",
+  options: [
+    { value: "keep", label: "Keep them" },
+    { value: "leave", label: "Leave them out" },
+  ],
+  default: "keep",
 };

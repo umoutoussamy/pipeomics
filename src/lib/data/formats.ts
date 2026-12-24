@@ -420,4 +420,28 @@ export const formats: Format[] = [
       "ProteinName\tPeptideSequence\tPrecursorCharge\tFragmentIon\tProductCharge\tIsotopeLabelType\tCondition\tBioReplicate\tRun\tIntensity\tGene\nP04406\tLVINGNPITIFQERDPSK\t0\tNA\tNA\tL\tcontrol\tcontrol_1\tcontrol_1\t48210332.5\tGAPDH",
     specUrl: "https://bioconductor.org/packages/MSstats/",
   },
+  {
+    id: "spectral-library",
+    name: "Spectral library",
+    fullName: "Library of peptides for data-independent acquisition",
+    extensions: [".tsv"],
+    binary: false,
+    summary: "What to look for in a DIA run: each peptide, its fragments and its time.",
+    description:
+      "In data-independent acquisition (DIA), the instrument breaks every peptide of a window of masses at once, so the spectra are mixtures. A library says what to look for in them: one line per fragment, with the mass of the peptide, the mass and the strength of the fragment, and the time at which the peptide comes out. It is made from peptides already identified on the same kind of sample, or predicted from their sequence. This is the tab-separated layout of OpenSWATH, which several programs can export.",
+    example:
+      "PrecursorMz\tProductMz\tPrecursorCharge\tProductCharge\tLibraryIntensity\tNormalizedRetentionTime\tPeptideSequence\tModifiedPeptideSequence\tProteinId\tGeneName\tFragmentType\tFragmentSeriesNumber\tTransitionGroupId\tDecoy\n402.70526\t662.32904\t2\t1\t10000\t2503.95\tAACDLVR\tAAC(UniMod:4)DLVR\tP55060\tCSE1L\ty\t5\tAACDLVR_2\t0",
+    specUrl: "https://abibuilder.cs.uni-tuebingen.de/archive/openms/Documentation/nightly/html/TOPP_OpenSwathAssayGenerator.html",
+  },
+  {
+    id: "osw",
+    name: "OSW",
+    fullName: "OpenSWATH scores",
+    extensions: [".osw"],
+    binary: true,
+    summary: "The signals that OpenSWATH drew and scored for each peptide of a library.",
+    description:
+      "OSW is an SQLite database, so any SQLite program can open it. It holds the library that was searched, its false peptides, and, for each peptide, the places where its fragments rise together, with their quantity and some thirty measures of how convincing they are. It does not say yet which are real: PyProphet learns that from the false peptides, and writes its verdict in the same database.",
+    specUrl: "https://abibuilder.cs.uni-tuebingen.de/archive/openms/Documentation/release/latest/html/TOPP_OpenSwathWorkflow.html",
+  },
 ];

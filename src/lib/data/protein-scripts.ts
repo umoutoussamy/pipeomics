@@ -705,3 +705,430 @@ print(len(kept), "peptides of", len(measured), "proteins measured.", file=sys.st
 if not kept:
     sys.exit("Nothing was measured. Check that the proteins are those of the search.")
 `;
+
+export const ALPHAPEPTDEEP_SCRIPT = String.raw`# Usage: python run_peptdeep.py <identified_spectra.tsv> <library.tsv> <QE|timsTOF|SciexTOF>
+# Turns the peptides identified by data-dependent acquisition into a library for data-independent acquisition:
+# AlphaPeptDeep predicts the fragments of each peptide, and its time is the one that was observed.
+# Keeps the peptides found with at most 1% of errors, and leaves out those that several proteins share.
+import re
+import sys
+
+import numpy as np
+import pandas as pd
+from peptdeep.pretrained_models import ModelManager
+
+source, output, instrument = sys.argv[1:4]
+columns = ["peptide", "charge", "protein", "gene", "decoy", "q_value", "retention_time"]
+found = pd.read_csv(source, sep="\t", usecols=columns, dtype={"protein": str, "gene": str})
+found = found[(found["decoy"] == 0) & (found["q_value"] <= 0.01) & ~found["protein"].str.contains("[;,]", na=True)]
+ions = found.groupby(["peptide", "charge"], sort=True).agg(
+    protein=("protein", "first"), gene=("gene", "first"), rt=("retention_time", "median")).reset_index()
+
+# From the ProForma notation to the one of AlphaPeptDeep: the sequence alone, then the changes and their places.
+def split(peptide):
+    names, sites, sequence = [], [], ""
+    start = re.match(r"\[([^\]]+)\]-", peptide)
+    if start:
+        names.append(start.group(1) + ("@Protein_N-term" if start.group(1) == "Acetyl" else "@Any_N-term"))
+        sites.append("0")
+        peptide = peptide[start.end():]
+    for letter, change in re.findall(r"([A-Z])(?:\[([^\]]+)\])?", peptide):
+        sequence += letter
+        if change:
+            names.append(change + "@" + letter)
+            sites.append(str(len(sequence)))
+    return sequence, ";".join(names), ";".join(sites)
+
+ions[["sequence", "mods", "mod_sites"]] = [split(p) for p in ions["peptide"]]
+ions = ions[ions["sequence"].str.len().between(7, 35) & ions["charge"].between(2, 4)].copy()
+ions["nce"] = 27.0 if instrument == "QE" else 30.0
+ions["instrument"] = instrument
+
+models = ModelManager(device="cpu")
+models.load_installed_models()
+predicted = models.predict_all(ions, predict_items=["ms2"], frag_types=["b_z1", "b_z2", "y_z1", "y_z2"], multiprocessing=False)
+table = predicted["precursor_df"]
+masses = predicted["fragment_mz_df"].to_numpy()
+strengths = predicted["fragment_intensity_df"].to_numpy()
+kinds = [(c[0], int(c[-1])) for c in predicted["fragment_mz_df"].columns]
+
+# The six strongest fragments of each peptide, from the third amino acid on: shorter ones say little about the peptide.
+written = 0
+with open(output, "w") as out:
+    out.write("\t".join(["PrecursorMz", "ProductMz", "PrecursorCharge", "ProductCharge", "LibraryIntensity", "NormalizedRetentionTime",
+                         "PeptideSequence", "ModifiedPeptideSequence", "ProteinId", "GeneName", "FragmentType", "FragmentSeriesNumber",
+                         "TransitionGroupId", "Decoy"]) + "\n")
+    for row in table.itertuples():
+        mz = masses[row.frag_start_idx:row.frag_stop_idx]
+        strength = strengths[row.frag_start_idx:row.frag_stop_idx]
+        length = len(row.sequence)
+        choices = []
+        for place, column in zip(*np.nonzero(strength > 0.01)):
+            series, charge = kinds[column]
+            number = place + 1 if series == "b" else length - 1 - place
+            if number >= 3 and 200 <= mz[place, column] <= 1800:
+                choices.append((float(strength[place, column]), float(mz[place, column]), series, number, charge))
+        choices.sort(reverse=True)
+        if len(choices) < 4:
+            continue
+        written += 1
+        # OpenMS writes the changes between brackets, with their UniMod number.
+        name = row.peptide
+        for change, number in (("Carbamidomethyl", 4), ("Oxidation", 35), ("Acetyl", 1), ("Phospho", 21), ("Deamidated", 7)):
+            name = name.replace("[" + change + "]-", ".(UniMod:%d)" % number).replace("[" + change + "]", "(UniMod:%d)" % number)
+        for strength_, mz_, series, number, charge in choices[:6]:
+            out.write("\t".join([
+                "%.5f" % row.precursor_mz, "%.5f" % mz_, str(row.charge), str(charge), "%.4f" % (strength_ * 10000), "%.2f" % row.rt,
+                row.sequence, name, row.protein, str(row.gene), series, str(number), row.peptide + "_" + str(row.charge), "0"]) + "\n")
+print(written, "peptide ions of", table["protein"].nunique(), "proteins in the library.")
+`;
+
+export const OPENSWATH_SCRIPT = String.raw`# Usage: python run_openswath.py <spectra.mzML> <library.tsv> <scores.osw> <tolerance>
+# The library has one line per fragment, in the layout of OpenSWATH (tab-separated). The tolerance is in ppm.
+# OpenSWATH draws the signal of each fragment of the library over time, and scores the places where they rise together.
+import os
+import re
+import shutil
+import subprocess
+import sys
+
+spectra, library, output, tolerance = sys.argv[1:5]
+threads = str(os.cpu_count())
+work = "openswath_in"
+os.makedirs(work, exist_ok=True)
+name = os.path.splitext(os.path.basename(spectra))[0]
+
+
+def run(command):
+    log = os.path.join(work, "log.txt")
+    with open(log, "w") as f:
+        code = subprocess.run(command, stdout=f, stderr=subprocess.STDOUT).returncode
+    if code != 0:
+        with open(log, errors="replace") as f:
+            sys.exit("".join(f.readlines()[-20:]) + command[0] + " stopped: its last messages are above.")
+    os.remove(log)
+
+
+# False peptides, the real ones read backwards, are added once: they serve to count the errors in the next step.
+# Shuffling them would give other ones at each run, and the samples could not be put together.
+decoys = os.path.join(work, "library_with_decoys.pqp")
+if not os.path.exists(decoys):
+    run(["OpenSwathDecoyGenerator", "-in", library, "-out", "openswath_in/making.pqp", "-method", "pseudo-reverse", "-threads", threads])
+    os.rename("openswath_in/making.pqp", decoys)
+
+# The windows of masses that the instrument went through, from the first spectra.
+# Where two of them overlap, each peptide is measured in the one where it lies closest to the middle.
+windows = []
+with open(spectra, errors="replace") as f:
+    target = below = None
+    repeated = 0
+    for line in f:
+        found = re.search(r'accession="MS:100082([789])"[^>]*value="([^"]+)"', line)
+        if not found:
+            continue
+        kind, value = found.group(1), float(found.group(2))
+        if kind == "7":
+            target = value
+        elif kind == "8":
+            below = value
+        elif target is not None and below is not None:
+            if any(abs(w[0] - target + below) < 0.01 and abs(w[1] - target - value) < 0.01 for w in windows):
+                repeated += 1
+            else:
+                windows.append([target - below, target + value])
+            if repeated > len(windows) + 5:
+                break
+if len(windows) < 2:
+    sys.exit("No windows of masses in " + spectra + ": is it data-independent acquisition?")
+limits = [list(w) for w in windows]
+order = sorted(range(len(windows)), key=lambda i: windows[i][0] + windows[i][1])
+for a, b in zip(order, order[1:]):
+    if windows[a][1] > windows[b][0]:
+        limits[a][1] = limits[b][0] = (windows[a][1] + windows[b][0]) / 2
+with open(os.path.join(work, name + "_windows.tsv"), "w") as f:
+    f.write("start\tend\n" + "".join("%.4f\t%.4f\n" % tuple(w) for w in limits))
+print(len(windows), "windows of masses, from %.0f to %.0f m/z." % (min(w[0] for w in windows), max(w[1] for w in windows)), flush=True)
+
+# A fragment is looked for over the ten minutes around its expected time.
+cache = os.path.join(work, name + "_cache")
+os.makedirs(cache, exist_ok=True)
+if os.path.exists(output):
+    os.remove(output)
+run(["OpenSwathWorkflow", "-in", spectra, "-tr", decoys, "-swath_windows_file", os.path.join(work, name + "_windows.tsv"),
+     "-out_features", output, "-readOptions", "cacheWorkingInMemory", "-tempDirectory", cache, "-threads", threads,
+     "-mz_extraction_window", str(2 * float(tolerance)), "-mz_extraction_window_ms1", str(2 * float(tolerance)),
+     "-irt_mz_extraction_window", "40", "-rt_extraction_window", "600", "-enable_ipf", "false", "-no_progress"])
+shutil.rmtree(cache)
+print("The signals of the library were scored in " + output + ".")
+`;
+
+export const PYPROPHET_SCRIPT = String.raw`# Usage: python run_pyprophet.py <samples.tsv> <peptides.tsv>
+# samples.tsv has one line per sample and the columns: sample, condition, file (its scores, written by OpenSWATH in .osw).
+# PyProphet learns to tell the real peptides from the false ones, over all the samples together,
+# and keeps those that hold with at most 1% of errors on peptides and on proteins.
+# Writes pyprophet_out (the scored file) and the table of peptides, in the layout that MSstats reads.
+import csv
+import math
+import os
+import sqlite3
+import subprocess
+import sys
+
+sheet, output = sys.argv[1:3]
+with open(sheet, newline="") as f:
+    samples = list(csv.DictReader(f, delimiter="\t"))
+os.makedirs("pyprophet_out", exist_ok=True)
+merged = "pyprophet_out/all_samples.osw"
+if os.path.exists(merged):
+    os.remove(merged)
+
+
+def run(*arguments):
+    if subprocess.run(["pyprophet", *arguments]).returncode != 0:
+        sys.exit("pyprophet " + " ".join(arguments[:2]) + " stopped: its messages are above.")
+
+
+# Which run is which sample: the numbers of the runs stay the same once the files are together.
+runs = {}
+for s in samples:
+    with sqlite3.connect(s["file"]) as db:
+        for (number,) in db.execute("SELECT ID FROM RUN"):
+            if number in runs:
+                sys.exit("The files of " + s["sample"] + " and " + runs[number]["sample"] + " come from the same spectra.")
+            runs[number] = s
+
+run("merge", "osw", "--template", samples[0]["file"], "--out", merged, *[s["file"] for s in samples])
+# --test fixes the seed, so that the same files always give the same result.
+run("score", "--in", merged, "--level", "ms1ms2", "--threads", str(os.cpu_count()), "--test")
+for kind in ("peptide", "protein"):
+    run("infer", kind, "--in", merged, "--context", "global")
+
+# A peptide accepted over the whole experiment is measured in each sample where its signal has less than 5% of errors.
+db = sqlite3.connect(merged)
+for table, column in (("PRECURSOR_PEPTIDE_MAPPING", "PRECURSOR_ID"), ("PEPTIDE_PROTEIN_MAPPING", "PEPTIDE_ID"), ("PEPTIDE_GENE_MAPPING", "PEPTIDE_ID"),
+                      ("PEPTIDE", "ID"), ("PROTEIN", "ID"), ("GENE", "ID"), ("SCORE_PEPTIDE", "PEPTIDE_ID"), ("SCORE_PROTEIN", "PROTEIN_ID"),
+                      ("FEATURE", "ID"), ("FEATURE_MS2", "FEATURE_ID"), ("PRECURSOR", "ID")):
+    db.execute("CREATE INDEX IF NOT EXISTS look_%s ON %s (%s)" % (table, table, column))
+db.execute("ANALYZE")
+rows = db.execute("""
+    SELECT FEATURE.RUN_ID, PROTEIN.PROTEIN_ACCESSION, PEPTIDE.MODIFIED_SEQUENCE, PRECURSOR.CHARGE, FEATURE_MS2.AREA_INTENSITY,
+           (SELECT MIN(GENE.GENE_NAME) FROM PEPTIDE_GENE_MAPPING g JOIN GENE ON GENE.ID = g.GENE_ID WHERE g.PEPTIDE_ID = PEPTIDE.ID),
+           (SELECT COUNT(*) FROM PEPTIDE_PROTEIN_MAPPING p WHERE p.PEPTIDE_ID = PEPTIDE.ID)
+    FROM SCORE_MS2
+    JOIN FEATURE ON FEATURE.ID = SCORE_MS2.FEATURE_ID
+    JOIN FEATURE_MS2 ON FEATURE_MS2.FEATURE_ID = FEATURE.ID
+    JOIN PRECURSOR ON PRECURSOR.ID = FEATURE.PRECURSOR_ID
+    JOIN PRECURSOR_PEPTIDE_MAPPING m ON m.PRECURSOR_ID = PRECURSOR.ID
+    JOIN PEPTIDE ON PEPTIDE.ID = m.PEPTIDE_ID
+    JOIN PEPTIDE_PROTEIN_MAPPING pp ON pp.PEPTIDE_ID = PEPTIDE.ID
+    JOIN PROTEIN ON PROTEIN.ID = pp.PROTEIN_ID
+    JOIN SCORE_PEPTIDE ON SCORE_PEPTIDE.PEPTIDE_ID = PEPTIDE.ID AND SCORE_PEPTIDE.CONTEXT = 'global'
+    JOIN SCORE_PROTEIN ON SCORE_PROTEIN.PROTEIN_ID = PROTEIN.ID AND SCORE_PROTEIN.CONTEXT = 'global'
+    WHERE PRECURSOR.DECOY = 0 AND SCORE_MS2.RANK = 1 AND SCORE_MS2.QVALUE <= 0.05
+      AND SCORE_PEPTIDE.QVALUE <= 0.01 AND SCORE_PROTEIN.QVALUE <= 0.01""")
+quantities = {}
+for number, protein, peptide, charge, area, gene, proteins in rows:
+    # A peptide that several proteins share says nothing about either of them.
+    if proteins == 1 and area and area > 0 and math.isfinite(area):
+        quantities.setdefault((protein, peptide, charge, gene or protein), {})[runs[number]["sample"]] = area
+db.close()
+
+with open(output, "w", newline="") as f:
+    out = csv.writer(f, delimiter="\t", lineterminator="\n")
+    out.writerow(["ProteinName", "PeptideSequence", "PrecursorCharge", "FragmentIon", "ProductCharge", "IsotopeLabelType",
+                  "Condition", "BioReplicate", "Run", "Intensity", "Gene"])
+    for (protein, peptide, charge, gene), found in sorted(quantities.items()):
+        for s in samples:
+            out.writerow([protein, peptide, charge, "NA", "NA", "L", s["condition"], s["sample"], s["sample"], found.get(s["sample"], "NA"), gene])
+print(len(quantities), "peptide ions of", len({k[0] for k in quantities}), "proteins measured.")
+`;
+
+export const ALPHADIA_SCRIPT = String.raw`# Usage: python run_alphadia.py <samples.tsv> <proteins.fasta> <peptides.tsv> <QE|timsTOF|SciexTOF> <precursor tolerance> <fragment tolerance> <missed cleavages>
+# samples.tsv has one line per sample and the columns: sample, condition, file (its spectra, in mzML). The tolerances are in ppm.
+# AlphaDIA predicts the spectra of every peptide of the species, then looks for them in all the samples together.
+# Writes alphadia_out (everything AlphaDIA found) and the table of peptides, in the layout that MSstats reads.
+import csv
+import json
+import os
+import re
+import subprocess
+import sys
+
+import pandas as pd
+
+sheet, fasta, output = sys.argv[1:4]
+instrument = sys.argv[4]
+precursor, fragment, missed = float(sys.argv[5]), float(sys.argv[6]), int(sys.argv[7])
+with open(sheet, newline="") as f:
+    samples = list(csv.DictReader(f, delimiter="\t"))
+
+# The gene of each protein, as UniProt writes it (GN=...): the later steps know the genes by their name.
+genes = {}
+with open(fasta) as f:
+    for line in f:
+        if line.startswith(">"):
+            key, _, title = line[1:].strip().partition(" ")
+            accession = key.split("|")[1] if key.count("|") == 2 else key
+            gene = re.search(r"\bGN=(\S+)", title)
+            genes[accession] = gene.group(1) if gene else accession
+
+# AlphaDIA names its columns after the files: each sample gets a link with its own name.
+os.makedirs("alphadia_in", exist_ok=True)
+links = []
+for s in samples:
+    link = os.path.join("alphadia_in", s["sample"] + ".mzML")
+    if os.path.lexists(link):
+        os.remove(link)
+    os.symlink(os.path.abspath(s["file"]), link)
+    links.append(link)
+
+# Only the masses that the instrument looked at are worth predicting: they are read from the first spectra.
+low, high = [], []
+with open(samples[0]["file"], errors="replace") as f:
+    target = None
+    for line in f:
+        found = re.search(r'accession="(MS:1000827|MS:1000828|MS:1000829)"[^>]*value="([^"]+)"', line)
+        if not found:
+            continue
+        value = float(found.group(2))
+        if found.group(1) == "MS:1000827":
+            target = value
+        elif target is not None:
+            (low if found.group(1) == "MS:1000828" else high).append(target - value if found.group(1) == "MS:1000828" else target + value)
+        if len(high) == 500:
+            break
+if not high:
+    sys.exit("No isolation window in " + samples[0]["file"] + ": is it data-independent acquisition?")
+
+settings = {
+    "general": {"thread_count": os.cpu_count(), "use_gpu": False, "random_state": 1, "save_figures": False,
+                "save_library": False, "save_mbr_library": False, "fail_fast": True},
+    "library_prediction": {
+        "enabled": True, "missed_cleavages": missed, "max_var_mod_num": 1, "precursor_len": [7, 30],
+        "precursor_charge": [2, 3], "precursor_mz": [int(min(low)), int(max(high)) + 1], "nce": 27.0 if instrument == "QE" else 30.0, "instrument": instrument},
+    "search": {"target_ms1_tolerance": precursor, "target_ms2_tolerance": fragment},
+}
+with open("alphadia_in/settings.json", "w") as f:
+    json.dump(settings, f, indent=2)
+print("Peptides from", settings["library_prediction"]["precursor_mz"][0], "to", settings["library_prediction"]["precursor_mz"][1], "m/z.", flush=True)
+
+command = ["alphadia", "--output", "alphadia_out", "--fasta", fasta, "--config", "alphadia_in/settings.json"]
+for link in links:
+    command += ["--file", link]
+if subprocess.run(command).returncode != 0:
+    sys.exit("AlphaDIA stopped: its messages are above.")
+
+# One line per peptide and per sample. A peptide that several proteins share says nothing about either of them.
+found = pd.read_parquet("alphadia_out/precursors.parquet")
+found = found[(found["precursor.decoy"] == 0) & (found["precursor.intensity"] > 0)]
+about = {s["sample"]: s for s in samples}
+
+
+def written(sequence, names, sites):
+    """The peptide with its changes between brackets, as in the ProForma notation."""
+    start, letters = "", list(sequence)
+    for name, site in zip(filter(None, str(names or "").split(";")), filter(None, str(sites or "").split(";"))):
+        change = "[" + name.split("@")[0] + "]"
+        if int(site) == 0:
+            start = change + "-"
+        else:
+            letters[int(site) - 1] += change
+    return start + "".join(letters)
+
+
+quantities = {}
+columns = ["raw.name", "precursor.sequence", "precursor.mods", "precursor.mod_sites", "precursor.charge", "pg.proteins", "precursor.intensity"]
+for name, sequence, names, sites, charge, proteins, intensity in found[columns].itertuples(index=False):
+    if ";" not in proteins:
+        quantities.setdefault((proteins, written(sequence, names, sites), charge), {})[name] = intensity
+
+with open(output, "w", newline="") as f:
+    out = csv.writer(f, delimiter="\t", lineterminator="\n")
+    out.writerow(["ProteinName", "PeptideSequence", "PrecursorCharge", "FragmentIon", "ProductCharge", "IsotopeLabelType",
+                  "Condition", "BioReplicate", "Run", "Intensity", "Gene"])
+    for (protein, peptide, charge), measured in sorted(quantities.items()):
+        for name, s in about.items():
+            out.writerow([protein, peptide, charge, "NA", "NA", "L", s["condition"], name, name, measured.get(name, "NA"), genes.get(protein, protein)])
+print(len(quantities), "peptide ions of", len({k[0] for k in quantities}), "proteins measured.")
+`;
+
+export const IQ_SCRIPT = String.raw`# Usage: Rscript run_iq.R <peptides.tsv> <keep|leave>
+# peptides.tsv has one line per peptide (or fragment) and per sample, in the layout of MSstats.
+# The condition of the first sample is the reference: a positive log2FoldChange means "higher than in the reference".
+# Writes iq_out/protein_abundance.tsv (MaxLFQ quantities, one column per sample, on a log2 scale) and iq_out/proteins_compared.tsv.
+suppressPackageStartupMessages({ library(iq); library(limma) })
+args <- commandArgs(trailingOnly = TRUE)
+dir.create("iq_out", showWarnings = FALSE)
+long <- read.delim(args[1], colClasses = c(Condition = "character", Run = "character"))
+# Methionine oxidises while samples wait. When some waited longer, its peptides change without their protein changing.
+if (args[2] == "leave") long <- long[!grepl("M", gsub("\\[[^]]*\\]|\\([^)]*\\)", "", long$PeptideSequence)), ]
+samples <- unique(long[c("Run", "Condition")])
+conditions <- unique(samples$Condition)
+if (length(conditions) != 2) stop("This step compares two conditions, and the table holds ", length(conditions), ".")
+group <- factor(samples$Condition, levels = conditions)
+
+# Every sample gets the same median, then MaxLFQ works from the ratios between samples, peptide by peptide.
+long <- long[!is.na(long$Intensity) & long$Intensity > 0, ]
+quantities <- log2(long$Intensity)
+medians <- tapply(quantities, long$Run, median)
+quantities <- quantities - as.vector(medians[long$Run]) + mean(medians)
+result <- fast_MaxLFQ(list(
+  protein_list = long$ProteinName, sample_list = long$Run, quant = quantities,
+  id = paste(long$PeptideSequence, long$PrecursorCharge, long$FragmentIon, long$ProductCharge, sep = "_")))
+abundance <- result$estimate[, samples$Run]
+genes <- if (is.null(long$Gene)) rownames(abundance) else long$Gene[match(rownames(abundance), long$ProteinName)]
+write.table(data.frame(protein = rownames(abundance), gene = genes, abundance, check.names = FALSE), "iq_out/protein_abundance.tsv",
+  sep = "\t", quote = FALSE, row.names = FALSE)
+
+# A protein needs two values in each condition to be compared.
+enough <- apply(abundance, 1, function(x) all(tapply(!is.na(x), group, sum) >= 2))
+if (!any(enough)) stop("No protein was measured twice in each condition.")
+fit <- eBayes(lmFit(abundance[enough, ], model.matrix(~group)), trend = TRUE, robust = TRUE)
+test <- topTable(fit, coef = 2, number = Inf, sort.by = "none")
+compared <- data.frame(gene = genes[enough], protein = rownames(abundance)[enough], log2FoldChange = test$logFC, pvalue = test$P.Value, padj = test$adj.P.Val)
+write.table(compared[order(compared$padj, compared$pvalue), ], "iq_out/proteins_compared.tsv", sep = "\t", quote = FALSE, row.names = FALSE)
+message(nrow(abundance), " proteins measured; ", sum(compared$padj < 0.05), " of ", nrow(compared), " differ between ", conditions[2], " and ", conditions[1],
+  " (adjusted p < 0.05); ", sum(!enough), " measured too rarely to be compared.")
+`;
+
+export const LIMPA_SCRIPT = String.raw`# Usage: Rscript run_limpa.R <peptides.tsv> <keep|leave>
+# peptides.tsv has one line per peptide and per sample, in the layout of MSstats.
+# The condition of the first sample is the reference: a positive log2FoldChange means "higher than in the reference".
+# Writes limpa_out/proteins_compared.tsv, limpa_out/protein_abundance.tsv (one column per sample, on a log2 scale)
+# and limpa_out/detection_curve.pdf (the chance of seeing a peptide, given its quantity).
+suppressPackageStartupMessages({ library(limpa); library(limma) })
+args <- commandArgs(trailingOnly = TRUE)
+dir.create("limpa_out", showWarnings = FALSE)
+long <- read.delim(args[1], colClasses = c(Condition = "character", Run = "character"))
+# Methionine oxidises while samples wait. When some waited longer, its peptides change without their protein changing.
+if (args[2] == "leave") long <- long[!grepl("M", gsub("\\[[^]]*\\]|\\([^)]*\\)", "", long$PeptideSequence)), ]
+samples <- unique(long[c("Run", "Condition")])
+conditions <- unique(samples$Condition)
+if (length(conditions) != 2) stop("This step compares two conditions, and the table holds ", length(conditions), ".")
+group <- factor(samples$Condition, levels = conditions)
+
+# One line per peptide, one column per sample, on a log2 scale, with the same median in every sample.
+long$Intensity[which(long$Intensity <= 0)] <- NA
+long$feature <- paste(long$ProteinName, long$PeptideSequence, long$PrecursorCharge, sep = "\t")
+peptides <- log2(tapply(long$Intensity, list(long$feature, long$Run), function(x) if (all(is.na(x))) NA else sum(x, na.rm = TRUE)))[, samples$Run]
+peptides <- peptides[rowSums(!is.na(peptides)) > 0, ]
+medians <- apply(peptides, 2, median, na.rm = TRUE)
+peptides <- sweep(peptides, 2, medians - mean(medians))
+proteins <- sub("\t.*", "", rownames(peptides))
+
+# limpa learns how the chance of missing a peptide grows when its quantity falls,
+# then uses the holes of the table as information instead of filling them.
+curve <- dpc(peptides)
+pdf("limpa_out/detection_curve.pdf"); plotDPC(curve); invisible(dev.off())
+abundance <- dpcQuant(peptides, protein.id = proteins, dpc = curve, verbose = FALSE)
+measured <- abundance$E
+genes <- if (is.null(long$Gene)) rownames(measured) else long$Gene[match(rownames(measured), long$ProteinName)]
+write.table(data.frame(protein = rownames(measured), gene = genes, measured, check.names = FALSE), "limpa_out/protein_abundance.tsv",
+  sep = "\t", quote = FALSE, row.names = FALSE)
+
+fit <- eBayes(dpcDE(abundance, model.matrix(~group), plot = FALSE))
+test <- topTable(fit, coef = 2, number = Inf, sort.by = "none")
+compared <- data.frame(gene = genes, protein = rownames(measured), log2FoldChange = test$logFC, pvalue = test$P.Value, padj = test$adj.P.Val)
+write.table(compared[order(compared$padj, compared$pvalue), ], "limpa_out/proteins_compared.tsv", sep = "\t", quote = FALSE, row.names = FALSE)
+message(sum(compared$padj < 0.05), " of ", nrow(compared), " proteins differ between ", conditions[2], " and ", conditions[1], " (adjusted p < 0.05).")
+`;
