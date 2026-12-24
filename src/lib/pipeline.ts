@@ -319,6 +319,45 @@ function sampleSheetLines(p: Pipeline): string[] {
   ];
 }
 
+/** Shell functions for the tools that need a database. A database is downloaded once and serves all the later runs. */
+const DATABASE_FUNCTIONS = `# Databases are downloaded once and kept in this folder for the next runs, unless you set DATABASES.
+DATABASES=\${DATABASES:-$HOME/pipeomics_databases}
+# get_database <name> <folder of this run> <command that downloads it into the current folder>
+get_database() {
+  local kept="$DATABASES/$1" link="$2"
+  shift 2
+  if [ -e "$link" ] && [ ! -L "$link" ]; then
+    echo "The folder $link is already here. Rename it, or choose your own database in the step." >&2
+    exit 1
+  fi
+  if [ ! -e "$kept" ]; then
+    echo "Downloading a database to $kept" >&2
+    mkdir -p "$kept.part"
+    ( cd "$kept.part"; "$@" )
+    mv "$kept.part" "$kept"
+  fi
+  ln -sfn "$kept" "$link"
+}
+# download <address>: an interrupted download goes on where it stopped. An archive is opened.
+download() {
+  local file
+  file=$(basename "$1")
+  if [ ! -e "$file" ]; then
+    curl -fL --retry 5 -C - -o "$file.part" "$1"
+    mv "$file.part" "$file"
+  fi
+  case "$file" in *.tar.gz | *.tgz) tar -xzf "$file" && rm "$file" ;; esac
+}
+# blast_database <name>: an NCBI database (swissprot, nr…), from their mirror on Amazon S3. Needs BLAST+.
+blast_database() {
+  update_blastdb.pl --source aws --decompress "$1"
+  echo "$1" > name.txt
+}
+own_database() {
+  [ -e "$1" ] || { echo "Put your database in $PWD/$1 first." >&2; exit 1; }
+}
+`;
+
 /** A shell script that runs the pipeline. */
 export function toShellScript(p: Pipeline, name = "pipeline"): string {
   const paired = isPaired(p);
@@ -372,12 +411,22 @@ export function toShellScript(p: Pipeline, name = "pipeline"): string {
       .replaceAll("{threads}", '"$THREADS"')
       .split(" && ");
 
+  const withSettings = (template: string, step: Step) =>
+    stepSettings(p, step)
+      .reduce((c, t) => c.replaceAll(`{set.${t.setting.id}}`, () => settingText(t, settingValues(p, step, t.setting))), template)
+      .replaceAll(/\{set\.\w+\}/g, ""); // settings that do not matter here
+  const prepareLines = (step: Step) => {
+    const prepare = step.kind === "tool" && getTool(step.toolId)?.prepare;
+    return prepare ? commands(withSettings(prepare, step)) : [];
+  };
+  if (p.steps.some((step) => prepareLines(step).some((line) => /^(get|own)_database /.test(line)))) lines.push(DATABASE_FUNCTIONS);
+
   if (comparison >= 0) {
     const inputs = paired ? ["INPUT1", "INPUT2"] : ["INPUT"];
     table = `step${numbers[comparison]}_samples.tsv`;
     for (const step of p.steps.slice(0, comparison)) {
-      const prepare = step.kind === "tool" && getTool(step.toolId)?.prepare;
-      if (prepare) lines.push(`# Once for all samples: ${stepName(step)}`, ...commands(prepare), "");
+      const prepare = prepareLines(step);
+      if (prepare.length) lines.push(`# Once for all samples: ${stepName(step)}`, ...prepare, "");
     }
     lines.push(
       `printf 'sample\\tcondition\\tfile\\n' > ${table}`,
@@ -395,8 +444,8 @@ export function toShellScript(p: Pipeline, name = "pipeline"): string {
   if (control > 0) {
     const inputs = paired ? ["INPUT1", "INPUT2"] : ["INPUT"];
     for (const step of p.steps.slice(0, control)) {
-      const prepare = step.kind === "tool" && getTool(step.toolId)?.prepare;
-      if (prepare) lines.push(`# Once for the sample and its control: ${stepName(step)}`, ...commands(prepare), "");
+      const prepare = prepareLines(step);
+      if (prepare.length) lines.push(`# Once for the sample and its control: ${stepName(step)}`, ...prepare, "");
     }
     lines.push(
       "# The sample and its control go through the same steps, each in its own folder.",
@@ -446,14 +495,12 @@ export function toShellScript(p: Pipeline, name = "pipeline"): string {
       const shown = settings.map(({ setting }) => `${setting.label}: ${settingLabel(setting, settingValues(p, step, setting))}`);
       lines.push(`# Settings: ${shown.join("; ")}`);
     }
-    if (tool?.prepare && !perSample) lines.push(...commands(tool.prepare));
+    if (!perSample) lines.push(...prepareLines(step));
     if (tool?.script) lines.push(`cat > ${tool.script.name} <<'END_OF_SCRIPT'`, tool.script.code.trimEnd(), "END_OF_SCRIPT");
     if (template.includes("{outdir}")) lines.push(`mkdir -p ${prefix}_out`);
     lines.push(
       ...commands(
-        settings
-          .reduce((c, t) => c.replaceAll(`{set.${t.setting.id}}`, () => settingText(t, settingValues(p, step, t.setting))), template)
-          .replaceAll(/\{set\.\w+\}/g, "") // settings that do not matter here
+        withSettings(template, step)
           .replaceAll("{control}", () => controlFile)
           .replaceAll("{format}", tool?.formatOptions?.[stepOutput(step)] ?? "")
           .replaceAll("{in1}", current[0])

@@ -211,6 +211,16 @@ export const PIPELINE_READY: Record<string, { testedOn: string; version: string 
   goseq: { testedOn: "2026-12-24", version: "1.62.0" },
   // 3 planted diseases of 906: ranked first, second and third; none in a random list.
   dose: { testedOn: "2026-12-24", version: "3.28.1" },
+  // Simulated mixture of 6 viruses: every species found, with shares close to the planted ones.
+  bracken: { testedOn: "2026-12-24", version: "3.0.1" },
+  // Chart drawn from the same report: every organism of the mixture is in it.
+  krona: { testedOn: "2026-12-24", version: "2.8.1" },
+  // Simulated mixture of 6 bacteria and archaea: all 6 found, in the right order of abundance.
+  sylph: { testedOn: "2026-12-24", version: "1.1.0" },
+  // 200 yeast proteins searched in Swiss-Prot: each one found, its own protein first.
+  diamond: { testedOn: "2026-12-24", version: "2.2.9" },
+  // 40,000 pairs of reads, a quarter of them ribosomal: every rRNA read set aside, 0.6 % of the others wrongly taken.
+  sortmerna: { testedOn: "2026-12-24", version: "4.3.7" },
 };
 
 export function isPipelineReady(id: string): boolean {

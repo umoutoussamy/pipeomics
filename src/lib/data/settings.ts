@@ -196,3 +196,13 @@ export const WINDOW: Setting = {
   required: true,
   default: "10k",
 };
+
+export const READ_LENGTH: Setting = {
+  id: "readLength",
+  kind: "number",
+  label: "Read length",
+  help: "The length of your reads, in bases. Bracken uses it to share the reads that stop at a genus between its species.",
+  min: 30,
+  max: 1000,
+  default: "150",
+};
