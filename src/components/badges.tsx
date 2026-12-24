@@ -1,13 +1,13 @@
-import Link from "next/link";
 import { useId, type ReactNode } from "react";
 import { PIPELINE_READY } from "@/lib/data/pipeline-ready";
 import { testDate } from "@/lib/format-date";
 import type { MissingField } from "@/lib/full-catalog";
+import { PopoverLink } from "./PopoverLink";
 
 const base = "inline-flex items-center gap-1 text-xs font-semibold px-2 py-0.5 rounded-md whitespace-nowrap";
 
 /**
- * A badge that opens a short explanation. It uses the browser's own popover, so it needs no script.
+ * A badge that opens a short explanation. It uses the browser's own popover, so it opens without any script.
  * Never put it inside a link: in a clickable card, use the "card-link" class on the title instead.
  */
 function BadgeButton({ color, label, title, children }: { color: string; label: ReactNode; title: string; children: ReactNode }) {
@@ -43,7 +43,7 @@ export function CompleteBadge() {
     >
       <span>The page documents the install, the license, the input and output formats, and a published article.</span>
       <span className="text-mu">It says nothing about whether we ran the tool: that is what Pipeline-ready means.</span>
-      <Link className="link" href="/how-we-test#complete">The two badges compared</Link>
+      <PopoverLink className="link" href="/how-we-test#complete">The two badges compared</PopoverLink>
     </BadgeButton>
   );
 }
@@ -57,10 +57,10 @@ export function ReadyBadge({ id }: { id?: string }) {
       <span className="text-mu">It does not promise a perfect result on your own data.</span>
       {test && (
         <span>
-          Tested: version {test.version}, {testDate(test.testedOn)}. <Link className="link" href={`/tools/${id}#test`}>See the test</Link>
+          Tested: version {test.version}, {testDate(test.testedOn)}. <PopoverLink className="link" href={`/tools/${id}#test`}>See the test</PopoverLink>
         </span>
       )}
-      <Link className="link" href="/how-we-test">How we test tools</Link>
+      <PopoverLink className="link" href="/how-we-test">How we test tools</PopoverLink>
     </BadgeButton>
   );
 }
