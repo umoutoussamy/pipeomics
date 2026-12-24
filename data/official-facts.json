@@ -79,6 +79,27 @@
     "quote": "`AfterQC` can simply go through all fastq files in a folder and then output three folders: <b>good</b>, <b>bad</b> and <b>QC</b> folders, which contains good reads, bad reads and the QC results of each fastq file/pair. […] The report of AfterQC is a single HTML page with figures contained in. See an example: [http://opengene.org/AfterQC/report.html](http://opengene.org/AfterQC/report.html)"
    }
   },
+  "alphafill": {
+   "license": {
+    "text": "BSD-2-Clause",
+    "url": "https://github.com/PDB-REDO/alphafill/blob/315250032de49586357a3c2a64c90d077262d208/LICENSE",
+    "quote": "Redistribution and use in source and binary forms, with or without"
+   },
+   "input": {
+    "formats": [
+     "mmcif"
+    ],
+    "url": "https://github.com/PDB-REDO/alphafill/blob/315250032de49586357a3c2a64c90d077262d208/README.md",
+    "quote": "alphafill process /srv/data/afdb/cif/AF-XXX.cif.gz /srv/data/af-filled/AF-XXX.cif.gz"
+   },
+   "output": {
+    "formats": [
+     "mmcif"
+    ],
+    "url": "https://github.com/PDB-REDO/alphafill/blob/315250032de49586357a3c2a64c90d077262d208/README.md",
+    "quote": "alphafill process /srv/data/afdb/cif/AF-XXX.cif.gz /srv/data/af-filled/AF-XXX.cif.gz"
+   }
+  },
   "alphafold_2": {
    "license": {
     "text": "Apache-2.0",
@@ -144,6 +165,18 @@
     "note": "Read from an archived copy of the page."
    }
   },
+  "anchor_expedition_suite": {
+   "license": {
+    "text": "BSD-3-Clause",
+    "url": "https://github.com/YeoLab/anchor/blob/1f9c9d6d30235b1e77b945e6ef01db5a0e55d53a/LICENSE",
+    "quote": "Redistribution and use in source and binary forms, with or without modification, are permitted provided that the following conditions are met:"
+   },
+   "install": {
+    "text": "pip install anchor-bio",
+    "url": "https://github.com/YeoLab/anchor/blob/1f9c9d6d30235b1e77b945e6ef01db5a0e55d53a/README.md",
+    "quote": "pip install anchor-bio"
+   }
+  },
   "andersen-lab_ivar": {
    "license": {
     "text": "GPL-3.0",
@@ -163,6 +196,29 @@
     "url": "https://github.com/andersen-lab/ivar/blob/076fdc786ecf8fec5455b9c1f0087d5ac9d34d87/docs/MANUAL.md",
     "quote": "-p Prefix for the output BAM file. If none is specified the output will write to standard out. […] -p (Required) Prefix for the output tsv variant file […] -p (Required) Prefix for the output fasta file and quality file",
     "note": "Depends on the command: trim, variants or consensus."
+   }
+  },
+  "annotsv": {
+   "license": {
+    "text": "GPL-3.0-only",
+    "url": "https://github.com/lgmgeo/AnnotSV/blob/4b73b12d28c9b72f29db7160df2377a20be91818/License.txt",
+    "quote": "Version 3, 29 June 2007"
+   },
+   "input": {
+    "formats": [
+     "vcf",
+     "bed"
+    ],
+    "url": "https://github.com/lgmgeo/AnnotSV/blob/4b73b12d28c9b72f29db7160df2377a20be91818/commandLineOptions.txt",
+    "quote": "-SVinputFile: Path of the input file (VCF or BED) with SV coordinates"
+   },
+   "output": {
+    "formats": [
+     "tsv"
+    ],
+    "url": "https://github.com/lgmgeo/AnnotSV/blob/4b73b12d28c9b72f29db7160df2377a20be91818/share/doc/AnnotSV/quickstart.md",
+    "quote": "$ANNOTSV/bin/AnnotSV -SVinputFile test.bed -outputFile ./test.annotated.tsv -svtBEDcol 4",
+    "note": "Default format."
    }
   },
   "annovar": {
@@ -229,6 +285,33 @@
     "note": "Only BAM is confirmed so far."
    }
   },
+  "arcs": {
+   "license": {
+    "text": "GPL-3.0",
+    "url": "https://github.com/bcgsc/ARCS/blob/4cb097db4c6278f8c0e08adb06682e780aef12e7/LICENSE",
+    "quote": "Version 3, 29 June 2007"
+   },
+   "install": {
+    "conda": "arcs",
+    "url": "https://github.com/bioconda/bioconda-recipes/blob/186b99bbfd14d4984bf7b0b9df8cc8a4838a2315/recipes/arcs/meta.yaml"
+   },
+   "input": {
+    "formats": [
+     "fasta",
+     "fastq"
+    ],
+    "url": "https://github.com/bcgsc/ARCS/blob/4cb097db4c6278f8c0e08adb06682e780aef12e7/README.md",
+    "quote": "* Draft assembly fasta file […] * Reads file in fastq format `*.fq.gz` (or fasta format `*.fa.gz` if using long reads)"
+   },
+   "output": {
+    "formats": [
+     "Graphviz DOT"
+    ],
+    "url": "https://github.com/bcgsc/ARCS/blob/4cb097db4c6278f8c0e08adb06682e780aef12e7/README.md",
+    "quote": "1. Run ARCS to generate a Graphviz Dot file (.gv). Nodes in the graph are the sequences to scaffold, and edges show that there is evidence to suggest nodes are linked based on the data obtained from the GemCode/Chromium ",
+    "note": "The scaffolds are then built by LINKS."
+   }
+  },
   "arlequin": {
    "install": {
     "text": "Download and unzip Arlequin35.zip (Windows)",
@@ -270,6 +353,27 @@
     "quote": "Artemis is a free genome browser and annotation tool that allows visualisation of sequence features, next generation data and the results of analyses within the context of the sequence, and also its six-frame translation […] BamView is a standalone BAM/CRAM file viewer."
    }
   },
+  "assemblytics": {
+   "license": {
+    "text": "MIT",
+    "url": "https://github.com/MariaNattestad/assemblytics/blob/7acd1acec5b4175ab71a7c885a6ddadec0e355ab/LICENSE",
+    "quote": "Permission is hereby granted, free of charge, to any person obtaining a copy"
+   },
+   "input": {
+    "formats": [
+     "MUMmer delta"
+    ],
+    "url": "https://github.com/MariaNattestad/assemblytics/blob/7acd1acec5b4175ab71a7c885a6ddadec0e355ab/README.md",
+    "quote": "assemblytics -d <delta_file> -o <output_dir>"
+   },
+   "output": {
+    "formats": [
+     "bed"
+    ],
+    "url": "https://github.com/MariaNattestad/assemblytics/blob/7acd1acec5b4175ab71a7c885a6ddadec0e355ab/README.md",
+    "quote": "By default, candidate variants that span two different reference chromosomes (\"Interchromosomal\") are left out of the main results, since most of them come from misassemblies rather than real variants. Pass `--long-range"
+   }
+  },
   "astral": {
    "license": {
     "text": "Apache-2.0",
@@ -295,6 +399,13 @@
     "quote": "The output in is Newick format and gives:"
    }
   },
+  "astrocyte_quantification_and_analysis_aqua": {
+   "install": {
+    "text": "Download from GitHub (MATLAB program or Fiji plugin)",
+    "url": "https://github.com/yu-lab-vt/aqua/blob/3c1e398eb41a359c2bccfc8a66ef02f82d6d2664/README.md",
+    "quote": "1. Download latest version **[here](https://github.com/yu-lab-vt/AQuA/archive/master.zip)**. […] - [Fiji plugin](#fiji-plugin) […] 3. Start MATLAB."
+   }
+  },
   "aucell": {
    "input": {
     "formats": [
@@ -310,6 +421,28 @@
     ],
     "url": "https://github.com/aertslab/AUCell/blob/91753b327a39dc7a4bbed46408ec2271c485f2f0/vignettes/AUCell.Rmd",
     "quote": "returns a matrix with an AUC score for each gene-set in each cell"
+   }
+  },
+  "augur": {
+   "license": {
+    "text": "GPL-3",
+    "url": "https://github.com/neurorestore/Augur/blob/b252b84e4af687d9817813b1db409267eb44ec3f/DESCRIPTION",
+    "quote": "License: GPL-3 + file LICENSE",
+    "note": "The DESCRIPTION file says GPL-3, but the LICENSE file contains the MIT text."
+   },
+   "install": {
+    "text": "R package from GitHub: devtools::install_github(\"neurorestore/Augur\")",
+    "url": "https://github.com/neurorestore/Augur/blob/b252b84e4af687d9817813b1db409267eb44ec3f/README.md",
+    "quote": "> devtools::install_github(\"neurorestore/Augur\")"
+   },
+   "input": {
+    "formats": [
+     "Gene expression matrix",
+     "R data frame",
+     "Seurat object"
+    ],
+    "url": "https://github.com/neurorestore/Augur/blob/b252b84e4af687d9817813b1db409267eb44ec3f/README.md",
+    "quote": "The main function of Augur, `calculate_auc`, takes as input a preprocessed features-by-cells (e.g., genes-by-cells for scRNA-seq) matrix, and a data frame containing metadata associated with each cell, minimally includin […] Augur can also run directly on a Seurat object. For a Seurat object `sc`, with the `sc@meta.data` data frame containing `cell_type` and `label` columns, simply do:"
    }
   },
   "augustus": {
@@ -371,11 +504,49 @@
     "quote": "return ReadWrite"
    }
   },
+  "bambino": {
+   "license": {
+    "text": "US government work, no copyright; must not be used for diagnosis or treatment",
+    "url": "https://github.com/NCIP/cgr-bambino/blob/317ba793f3017d5d2170facd1306bc5424807030/license",
+    "quote": "1. THE SOFTWARE SHALL NOT BE USED IN THE TREATMENT OR DIAGNOSIS OF HUMAN SUBJECTS. RECIPIENT is responsible for compliance with all laws and regulations applicable to the use of the SOFTWARE. […] 2. The SOFTWARE that is distributed pursuant to this Agreement has been created by United States Government employees. In accordance with Title 17 of the United States Code, section 105, the SOFTWARE is not subject to co"
+   },
+   "input": {
+    "formats": [
+     "sam",
+     "bam"
+    ],
+    "url": "https://github.com/NCIP/cgr-bambino/blob/317ba793f3017d5d2170facd1306bc5424807030/README.md",
+    "quote": "next-generation sequencing data in the SAM/BAM format. Bioinformatics 27: 865–866. doi:10.1093/bioinformatics/btr032."
+   }
+  },
   "bamtools": {
    "license": {
     "text": "MIT",
     "url": "https://github.com/pezmaster31/bamtools/blob/7e5c183cdf37a6ab216402b26c07296807416472/LICENSE",
     "quote": "Permission is hereby granted, free of charge, to any person obtaining a copy"
+   }
+  },
+  "bamutil": {
+   "license": {
+    "text": "GPL-3.0-or-later",
+    "url": "https://github.com/statgen/bamUtil/blob/017721cc07948558395e4934ec10d0f91407c5eb/copyrights/COPYING",
+    "quote": "Version 3, 29 June 2007"
+   },
+   "input": {
+    "formats": [
+     "sam",
+     "bam"
+    ],
+    "url": "https://github.com/statgen/bamUtil/blob/017721cc07948558395e4934ec10d0f91407c5eb/src/Convert.cpp",
+    "quote": "// which reads an SAM/BAM file and writes a SAM/BAM file (it can convert"
+   },
+   "output": {
+    "formats": [
+     "sam",
+     "bam"
+    ],
+    "url": "https://github.com/statgen/bamUtil/blob/017721cc07948558395e4934ec10d0f91407c5eb/src/Convert.cpp",
+    "quote": "// which reads an SAM/BAM file and writes a SAM/BAM file (it can convert"
    }
   },
   "bandage": {
@@ -570,6 +741,39 @@
     "url": "https://www.psb.ugent.be/cbd/papers/BiNGO/Home.html"
    }
   },
+  "binsanity": {
+   "license": {
+    "text": "GPL-3.0",
+    "url": "https://github.com/edgraham/BinSanity/blob/1dc6dd5e9e7a2c7e011e335a7df1b48067e6afdf/LICENSE",
+    "quote": "Version 3, 29 June 2007"
+   },
+   "input": {
+    "formats": [
+     "fasta"
+    ],
+    "url": "https://github.com/edgraham/BinSanity/blob/1dc6dd5e9e7a2c7e011e335a7df1b48067e6afdf/bin/Binsanity",
+    "quote": "\"\"\"makes dictionary using fasta files to be binned\"\"\""
+   },
+   "output": {
+    "formats": [
+     "fasta"
+    ],
+    "url": "https://github.com/edgraham/BinSanity/blob/1dc6dd5e9e7a2c7e011e335a7df1b48067e6afdf/bin/Binsanity",
+    "quote": "output_directory, str(out_name)+\"-%s.fna\" % (k)), \"w\")"
+   }
+  },
+  "biojs-io-matrix": {
+   "license": {
+    "text": "MIT",
+    "url": "https://github.com/greenify/biojs-io-matrix/blob/44661ac69146253a75d28e72020456e06be5a555/LICENSE",
+    "quote": "Permission is hereby granted, free of charge, to any person"
+   },
+   "install": {
+    "text": "npm install biojs-io-matrix",
+    "url": "https://github.com/greenify/biojs-io-matrix/blob/44661ac69146253a75d28e72020456e06be5a555/README.md",
+    "quote": "Install the module with: `npm install biojs-io-matrix`"
+   }
+  },
   "bionev": {
    "license": {
     "text": "MIT",
@@ -618,6 +822,49 @@
     "url": "https://github.com/biopython/biopython/blob/9692b81eb38688ac3f2ec6bbe02f39e090d95132/Doc/Tutorial/chapter_seqio.rst",
     "quote": "SeqIO.write(my_records, \"my_example.faa\", \"fasta\")",
     "note": "Main formats only; the documentation lists more."
+   }
+  },
+  "biotradis": {
+   "license": {
+    "text": "GPL-3.0-only",
+    "url": "https://github.com/sanger-pathogens/Bio-Tradis/blob/caa92a16d630d072123f5e0c74bb2b86baecce00/README.md",
+    "quote": "Bio-Tradis is free software, licensed under [GPLv3](https://github.com/sanger-pathogens/Bio-Tradis/blob/master/software_license)."
+   },
+   "input": {
+    "formats": [
+     "fastq",
+     "EMBL format"
+    ],
+    "url": "https://github.com/sanger-pathogens/Bio-Tradis/blob/caa92a16d630d072123f5e0c74bb2b86baecce00/README.md",
+    "quote": "* `bacteria_tradis` - Runs complete analysis, starting with a fastq file and produces mapped BAM files and plot files for each file in the given file list and a statistical summary of all files. Note that the -f option e […] * `tradis_gene_insert_sites` - Takes genome annotation in embl format along with plot files produced by bacteria_tradis and generates tab-delimited files containing gene-wise annotations of insert sites and read counts."
+   },
+   "output": {
+    "formats": [
+     "bam",
+     "Insertion site plot",
+     "Tab-delimited text"
+    ],
+    "url": "https://github.com/sanger-pathogens/Bio-Tradis/blob/caa92a16d630d072123f5e0c74bb2b86baecce00/README.md",
+    "quote": "* `bacteria_tradis` - Runs complete analysis, starting with a fastq file and produces mapped BAM files and plot files for each file in the given file list and a statistical summary of all files. Note that the -f option e […] * `tradis_gene_insert_sites` - Takes genome annotation in embl format along with plot files produced by bacteria_tradis and generates tab-delimited files containing gene-wise annotations of insert sites and read counts."
+   }
+  },
+  "bis-snp": {
+   "input": {
+    "formats": [
+     "bam",
+     "fasta",
+     "vcf"
+    ],
+    "url": "https://github.com/dnaase/Bis-tools/blob/a8292a7b0f9c1fbad881195ed2d1a0c4c9288dcd/Bis-SNP/bissnp_easy_usage.pl",
+    "quote": "print \"perl bissnp_easy_usage.pl [Options] BISSNP_JAR INPUT_BAM REF_GENOME DBSNP_VCF\\n\\n\";"
+   },
+   "output": {
+    "formats": [
+     "vcf",
+     "bed"
+    ],
+    "url": "https://github.com/dnaase/Bis-tools/blob/a8292a7b0f9c1fbad881195ed2d1a0c4c9288dcd/Bis-SNP/bissnp_easy_usage.pl",
+    "quote": "print \" 1) cpg.vcf (detailed CpGs methylation and genotyping information)\\n\"; […] print \" 3) cpg.bed (CpG methylation bed file) and cpg.coverage.bed (CpG C/T reads coverage bedGraph file)\\n\";"
    }
   },
   "bitterpredict": {
@@ -748,6 +995,32 @@
     "quote": "Version 3, 29 June 2007"
    }
   },
+  "bs-seeker2": {
+   "license": {
+    "text": "MIT",
+    "url": "https://github.com/BSSeeker/BSseeker2/blob/0976fee742a0d90a698a8985fb705c162c4aca7a/LICENSE",
+    "quote": "Permission is hereby granted, free of charge, to any person obtaining a copy"
+   },
+   "input": {
+    "formats": [
+     "fastq",
+     "fasta",
+     "QSEQ"
+    ],
+    "url": "https://github.com/BSSeeker/BSseeker2/blob/0976fee742a0d90a698a8985fb705c162c4aca7a/README.md",
+    "quote": "-i FILE Name of the input qseq/fastq/fasta/sequence file"
+   },
+   "output": {
+    "formats": [
+     "bam",
+     "sam",
+     "CGmap",
+     "WIG"
+    ],
+    "url": "https://github.com/BSSeeker/BSseeker2/blob/0976fee742a0d90a698a8985fb705c162c4aca7a/README.md",
+    "quote": "Output format: bam, sam, bs_seeker1 [Default: bam] […] Three files (ATCGmap, CGmap, wig) will be generated if"
+   }
+  },
   "busco": {
    "output": {
     "formats": [
@@ -801,6 +1074,13 @@
     ],
     "url": "https://github.com/hahnlab/CAFE5/blob/567c1aaf7c9400786044efeb910a2c2ec4ae03b9/README.md",
     "quote": "families, in the Nexus file format […] The file will be named Base\\_asr.txt or Gamma\\_asr.txt, based on"
+   }
+  },
+  "cafe_calculation_of_free_energy": {
+   "license": {
+    "text": "GPL-3.0",
+    "url": "https://github.com/huiliucode/cafe_plugin/blob/f89b4834600d59e5453912b02f65860d3b93eb19/LICENSE",
+    "quote": "Version 3, 29 June 2007"
    }
   },
   "canu": {
@@ -891,6 +1171,21 @@
     "url": "https://github.com/cdk/cdk/blob/cf81bca5513c641dfc900bf5059ad20b67844aac/README.md",
     "quote": "* Read and write file formats: SMILES, SDF, InChI, Mol2, CML, and others.",
     "note": "Main formats only; the documentation lists more."
+   }
+  },
+  "cellprofiler": {
+   "license": {
+    "text": "BSD-3-Clause",
+    "url": "https://github.com/CellProfiler/CellProfiler/blob/f4f7a37159ba22f52ce7347253445c92a6a8814e/LICENSE",
+    "quote": "The BSD 3-Clause License"
+   },
+   "output": {
+    "formats": [
+     "CSV"
+    ],
+    "url": "https://github.com/CellProfiler/CellProfiler/blob/f4f7a37159ba22f52ce7347253445c92a6a8814e/src/frontend/cellprofiler/modules/exporttospreadsheet.py",
+    "quote": "This module will convert the measurements to a comma-, tab-, or other",
+    "note": "For the measurements."
    }
   },
   "celseq2": {
@@ -1024,6 +1319,28 @@
     "quote": ".cxs"
    }
   },
+  "chiron": {
+   "license": {
+    "text": "MPL-2.0",
+    "url": "https://github.com/haotianteng/chiron/blob/56a5362b1cdb2b7ec6c2bae0a062300fb208b306/LICENSE.md",
+    "quote": "Mozilla Public License Version 2.0"
+   },
+   "input": {
+    "formats": [
+     "FAST5"
+    ],
+    "url": "https://github.com/haotianteng/chiron/blob/56a5362b1cdb2b7ec6c2bae0a062300fb208b306/README.md",
+    "quote": "chiron call -i <input_fast5_folder> -o <output_folder> -m <model_folder>"
+   },
+   "output": {
+    "formats": [
+     "fastq",
+     "fasta"
+    ],
+    "url": "https://github.com/haotianteng/chiron/blob/56a5362b1cdb2b7ec6c2bae0a062300fb208b306/README.md",
+    "quote": "With -e flag to output fastq file(default) with quality score or fasta file."
+   }
+  },
   "chromvar": {
    "license": {
     "text": "MIT",
@@ -1127,6 +1444,25 @@
     "quote": "\\item{emat}{a numeric expression matrix with sample columns, gene rows and"
    }
   },
+  "cncv": {
+   "license": {
+    "text": "GPL-3",
+    "url": "https://github.com/insilico/cncv/blob/d4f6e818050eebeeef09b8fc49117d6e664bc04c/DESCRIPTION",
+    "quote": "License: GPL-3"
+   },
+   "install": {
+    "text": "R package from GitHub: install_github(\"insilico/cncv\")",
+    "url": "https://github.com/insilico/cncv/blob/d4f6e818050eebeeef09b8fc49117d6e664bc04c/README.md",
+    "quote": ">install_github(\"insilico/cncv\") # todo (optional build_vignettes = TRUE)"
+   },
+   "input": {
+    "formats": [
+     "R data frame"
+    ],
+    "url": "https://github.com/insilico/cncv/blob/d4f6e818050eebeeef09b8fc49117d6e664bc04c/man/consensus_nestedCV.Rd",
+    "quote": "\\item{train.ds}{A training data frame with last column as outcome}"
+   }
+  },
   "cnvnator": {
    "license": {
     "text": "MIT",
@@ -1216,6 +1552,20 @@
     "quote": "a `predictions` folder with all predicted pdb,json and png files"
    }
   },
+  "compleasm": {
+   "license": {
+    "text": "Apache-2.0",
+    "url": "https://github.com/huangnengCSU/compleasm/blob/a275e9f40ef595e6d2c30dabc0ad75d6490ae923/LICENSE",
+    "quote": "Apache License"
+   },
+   "output": {
+    "formats": [
+     "Text"
+    ],
+    "url": "https://github.com/huangnengCSU/compleasm/blob/a275e9f40ef595e6d2c30dabc0ad75d6490ae923/README.md",
+    "quote": "The assessment result by compleasm is saved in the file ```summary.txt``` in the output folder. These BUSCO genes are categorized into the following classes:"
+   }
+  },
   "control-freec": {
    "license": {
     "text": "GPL-2.0-or-later",
@@ -1287,11 +1637,59 @@
     "quote": "out_copyrighted.txt"
    }
   },
+  "correct_bacode": {
+   "license": {
+    "text": "MIT",
+    "url": "https://github.com/rikenbit/correct_barcode/blob/b47c14cdac6b88646ab252ba4b16e2948eebf7d3/LICENSE",
+    "quote": "Permission is hereby granted, free of charge, to any person obtaining a copy"
+   },
+   "input": {
+    "formats": [
+     "bam",
+     "Text"
+    ],
+    "url": "https://github.com/rikenbit/correct_barcode/blob/b47c14cdac6b88646ab252ba4b16e2948eebf7d3/README.md",
+    "quote": "-i input_file Bam file resulted of TagReadWithGeneExon […] -b barcode_file Single-column file for designed barcode (No header)"
+   },
+   "output": {
+    "formats": [
+     "bam"
+    ],
+    "url": "https://github.com/rikenbit/correct_barcode/blob/b47c14cdac6b88646ab252ba4b16e2948eebf7d3/README.md",
+    "quote": "-o output_file Bam file name for output of this program"
+   }
+  },
   "corset": {
    "license": {
     "text": "GPL-3.0-or-later",
     "url": "https://github.com/Oshlack/Corset/blob/f7977743b4926024965a1c8b851285c86e634497/COPYING",
     "quote": "Version 3, 29 June 2007"
+   }
+  },
+  "covxnet": {
+   "license": {
+    "text": "Apache-2.0",
+    "url": "https://github.com/Perceptron21/CovXNet/blob/69b0012c61c7c5bf225e0924957245095b77da4e/LICENSE",
+    "quote": "Apache License"
+   },
+   "install": {
+    "text": "pip install covxnet",
+    "url": "https://github.com/Perceptron21/CovXNet/blob/69b0012c61c7c5bf225e0924957245095b77da4e/README.md",
+    "quote": "pip install covxnet"
+   }
+  },
+  "crisprcastyper": {
+   "license": {
+    "text": "MIT",
+    "url": "https://github.com/Russel88/CRISPRCasTyper/blob/a2d51831d4802533bb113bac23cf9df2853063b0/LICENSE",
+    "quote": "Permission is hereby granted, free of charge, to any person obtaining a copy"
+   },
+   "input": {
+    "formats": [
+     "fasta"
+    ],
+    "url": "https://github.com/Russel88/CRISPRCasTyper/blob/a2d51831d4802533bb113bac23cf9df2853063b0/README.md",
+    "quote": "CRISPRCasTyper takes as input a nucleotide fasta, and produces outputs with CRISPR-Cas predictions"
    }
   },
   "crispresso2": {
@@ -1315,6 +1713,44 @@
     "url": "https://github.com/pinellolab/CRISPResso2/blob/1f3f5437c924c5b1d5d1a2e0547228d6ea28f95b/CRISPResso2/args.json",
     "quote": "\"help\": \"If set, a bam file with alignments for each read will be produced.\",",
     "note": "Optional export; the report files are not listed here."
+   }
+  },
+  "crossmap": {
+   "license": {
+    "text": "GPL-3.0-or-later",
+    "url": "https://github.com/liguowang/CrossMap/blob/d2a9081368c5de0024001dcea9dd207d87ac5aab/LICENSE.txt",
+    "quote": "Foundation, either version 3 of the License, or, at your option, any later"
+   },
+   "input": {
+    "formats": [
+     "bam",
+     "cram",
+     "sam",
+     "bed",
+     "WIG",
+     "bigwig",
+     "GFF",
+     "gtf",
+     "vcf",
+     "MAF (mutations)"
+    ],
+    "url": "https://github.com/liguowang/CrossMap/blob/d2a9081368c5de0024001dcea9dd207d87ac5aab/docs/index.rst",
+    "quote": "| BAM | BAM (genome coordinates, header section, all SAM flags, and insert sizes will be updated) | […] | CRAM | BAM (requires ``pysam >= 0.8.2``) | […] | SAM | SAM (genome coordinates, header section, all SAM flags, and insert sizes will be updated) | […] | BED | BED (genome coordinates will be updated) | […] | Wiggle | BigWig | […] | BigWig | BigWig | […] | GFF | GFF (genome coordinates will be updated to the target assembly) | […] | GTF | GTF (genome coordinates will be updated to the target assembly) | […] | VCF | VCF (header section, genome coordinates, and reference alleles will be updated) | […] | MAF | MAF (genome coordinates and reference alleles will be updated) |",
+    "note": "Main formats only; the documentation lists more."
+   },
+   "output": {
+    "formats": [
+     "bam",
+     "sam",
+     "bed",
+     "bigwig",
+     "GFF",
+     "gtf",
+     "vcf",
+     "MAF (mutations)"
+    ],
+    "url": "https://github.com/liguowang/CrossMap/blob/d2a9081368c5de0024001dcea9dd207d87ac5aab/docs/index.rst",
+    "quote": "| BAM | BAM (genome coordinates, header section, all SAM flags, and insert sizes will be updated) | […] | SAM | SAM (genome coordinates, header section, all SAM flags, and insert sizes will be updated) | […] | BED | BED (genome coordinates will be updated) | […] | BigWig | BigWig | […] | GFF | GFF (genome coordinates will be updated to the target assembly) | […] | GTF | GTF (genome coordinates will be updated to the target assembly) | […] | VCF | VCF (header section, genome coordinates, and reference alleles will be updated) | […] | MAF | MAF (genome coordinates and reference alleles will be updated) |"
    }
   },
   "cryodrgn": {
@@ -1480,6 +1916,47 @@
     "quote": "- Summary of output bins including quality and completeness estimates (*_DASTool_summary.tsv). […] --write_bins Export bins as fasta files."
    }
   },
+  "dbcan2": {
+   "license": {
+    "text": "GPL-3.0-only",
+    "url": "https://github.com/bcb-unl/run_dbcan/blob/eab7fa1ee477fda0fcd8a094d5db96f2054c9093/LICENSE",
+    "quote": "Version 3, 29 June 2007"
+   },
+   "input": {
+    "formats": [
+     "fasta"
+    ],
+    "url": "https://github.com/bcb-unl/run_dbcan/blob/eab7fa1ee477fda0fcd8a094d5db96f2054c9093/docs/source/user_guide/CAZyme_annotation.rst",
+    "quote": "- Path to input sequence file (FASTA format)"
+   },
+   "output": {
+    "formats": [
+     "tsv",
+     "Text"
+    ],
+    "url": "https://github.com/bcb-unl/run_dbcan/blob/eab7fa1ee477fda0fcd8a094d5db96f2054c9093/docs/source/user_guide/CAZyme_annotation.rst",
+    "quote": "* ``overview.txt`` - Summary of identified CAZymes […] * ``dbCAN_hmm_results.tsv`` - Detailed HMMER results"
+   }
+  },
+  "ddgun": {
+   "license": {
+    "text": "GPL-3.0",
+    "url": "https://github.com/biofold/ddgun/blob/e6302ad423c42907170cc689a3b7629001112a28/README.md",
+    "quote": "GNU General Public License as published by the Free Software"
+   },
+   "install": {
+    "text": "Clone the GitHub repository, then run python setup.py",
+    "url": "https://github.com/biofold/ddgun/blob/e6302ad423c42907170cc689a3b7629001112a28/README.md",
+    "quote": "git clone https://github.com/biofold/ddgun […] python setup.py"
+   },
+   "output": {
+    "formats": [
+     "Text"
+    ],
+    "url": "https://github.com/biofold/ddgun/blob/e6302ad423c42907170cc689a3b7629001112a28/README.md",
+    "quote": "#PDBFILE CHAIN VARIANT S_DDG[3D] T_DDG[3D] STABILITY[3D]"
+   }
+  },
   "decoupler": {
    "license": {
     "text": "GPL-3",
@@ -1500,6 +1977,20 @@
     ],
     "url": "https://github.com/saezlab/decoupleR/blob/9b471f1f6b1c1c1f357544f5c5ad0515ae7f43b8/man/run_ulm.Rd",
     "quote": "A long format tibble of the enrichment scores for each source"
+   }
+  },
+  "deepc": {
+   "license": {
+    "text": "GPL-3.0",
+    "url": "https://github.com/rschwess/deepC/blob/f33cdb0fe4666a6c6aeb3b925829f51edbb4babf/LICENSE",
+    "quote": "Version 3, 29 June 2007"
+   },
+   "input": {
+    "formats": [
+     "bed"
+    ],
+    "url": "https://github.com/rschwess/deepC/blob/f33cdb0fe4666a6c6aeb3b925829f51edbb4babf/tutorials/README.md",
+    "quote": "2. Example bash script for [deepC predictions](./example_script_deepc_predict.sh). Supply a bed like file chr start end seq (0-base half open genomic coordinates) see [./example_variant.bed](./example_variant.bed). A '.'"
    }
   },
   "deeplabcut": {
@@ -1527,6 +2018,25 @@
     ],
     "url": "https://github.com/DeepLabCut/DeepLabCut/blob/66936716fef676fbc93fc75f801932819d675926/docs/main-workflows/user-guide.md",
     "quote": "If the `save_as_csv` flag is set to `True`, the data can also be exported in comma-separated values (.csv) format, which can be imported into many programs such as MATLAB, R, and Prism. By default, this flag is set to `F"
+   }
+  },
+  "deepmicro": {
+   "license": {
+    "text": "MIT",
+    "url": "https://github.com/minoh0201/DeepMicro/blob/b0502a0a087facfd2e93e928c4362546d496ea91/LICENSE",
+    "quote": "Permission is hereby granted, free of charge, to any person obtaining a copy"
+   },
+   "install": {
+    "text": "Clone the GitHub repository, then install the Python packages listed in the README",
+    "url": "https://github.com/minoh0201/DeepMicro/blob/b0502a0a087facfd2e93e928c4362546d496ea91/README.md",
+    "quote": "~$ git clone https://github.com/minoh0201/DeepMicro […] **Step 4:** Install required packages, then install tensorflow."
+   },
+   "input": {
+    "formats": [
+     "CSV"
+    ],
+    "url": "https://github.com/minoh0201/DeepMicro/blob/b0502a0a087facfd2e93e928c4362546d496ea91/README.md",
+    "quote": "__1. Copy your data under the `/data` directory.__ Your data should be a comma separated file without header and index, where each row represents a sample and each column represents a microbe. We are going to assume that"
    }
   },
   "deeppurpose": {
@@ -1559,6 +2069,29 @@
     "text": "Download the GitHub repository and create the conda environment",
     "url": "https://github.com/EliasNehme/DeepSTORM3D/blob/030deac79d348fc36d5549ca1fa1f89ffe70bc15/README.md",
     "quote": "1. Download this repository as a zip file (or clone it using git). […] 3. The [conda](https://docs.conda.io/en/latest/) environment for this project is given in `environment_<os>.yml` where `<os>` should be substituted with your operating system. For example, to replicate the environment on"
+   }
+  },
+  "deepvariant": {
+   "license": {
+    "text": "BSD-3-Clause",
+    "url": "https://github.com/google/deepvariant/blob/45f2627504c59785ea2b88d0256a2ec347bce7b4/LICENSE",
+    "quote": "Redistribution and use in source and binary forms, with or without modification,"
+   },
+   "input": {
+    "formats": [
+     "bam",
+     "cram"
+    ],
+    "url": "https://github.com/google/deepvariant/blob/45f2627504c59785ea2b88d0256a2ec347bce7b4/README.md",
+    "quote": "BAM or CRAM format), produces pileup image tensors from them, classifies each"
+   },
+   "output": {
+    "formats": [
+     "vcf",
+     "gVCF"
+    ],
+    "url": "https://github.com/google/deepvariant/blob/45f2627504c59785ea2b88d0256a2ec347bce7b4/README.md",
+    "quote": "a standard VCF or gVCF file."
    }
   },
   "deml": {
@@ -1650,6 +2183,27 @@
     "quote": "`.dendro` format; exports drawings as images (PNG, SVG, PDF and others) […] - Reads and writes Newick (with the extended Newick notation for rooted networks), Nexus and NeXML, and its own"
    }
   },
+  "detonate": {
+   "license": {
+    "text": "GPL-3.0",
+    "url": "https://github.com/deweylab/detonate/blob/be469e8b85194713c952e37df3917a3038936af6/rsem-eval/COPYING",
+    "quote": "Version 3, 29 June 2007"
+   },
+   "input": {
+    "formats": [
+     "fasta"
+    ],
+    "url": "https://github.com/deweylab/detonate/blob/be469e8b85194713c952e37df3917a3038936af6/ref-eval/README",
+    "quote": "The assembly sequences, in FASTA format. Required."
+   },
+   "output": {
+    "formats": [
+     "Text (score files)"
+    ],
+    "url": "https://github.com/deweylab/detonate/blob/be469e8b85194713c952e37df3917a3038936af6/rsem-eval/README.md",
+    "quote": "'sample_name.score' stores the evaluation score for the evaluated"
+   }
+  },
   "dfast": {
    "license": {
     "text": "GPL-3.0",
@@ -1694,6 +2248,28 @@
     ],
     "url": "https://github.com/vdemichev/DiaNN/blob/549054fa0c38567c73e8fe82b445e990aca2b02a/README.md",
     "quote": "**Note:** the reports in .parquet format provide the full output information for any kind of downstream processing. The .tsv matrices are there to simplify the analysis when using MS Excel or similar software. The number"
+   }
+  },
+  "dms_tools2": {
+   "license": {
+    "text": "GPL-3.0",
+    "url": "https://github.com/jbloomlab/dms_tools2/blob/4252355fb168fd6c4370bc6f5aafcb571a0dd617/LICENSE.txt",
+    "quote": "Version 3, 29 June 2007"
+   },
+   "input": {
+    "formats": [
+     "fastq"
+    ],
+    "url": "https://github.com/jbloomlab/dms_tools2/blob/4252355fb168fd6c4370bc6f5aafcb571a0dd617/docs/dms2_bcsubamp.rst",
+    "quote": "The ``dms2_bcsubamp`` program processes the FASTQ files generated by :ref:`bcsubamp` to count the frequencies of each identity at each site and generate summary statistics."
+   },
+   "output": {
+    "formats": [
+     "CSV"
+    ],
+    "url": "https://github.com/jbloomlab/dms_tools2/blob/4252355fb168fd6c4370bc6f5aafcb571a0dd617/docs/dms2_prefs.rst",
+    "quote": "This file has the suffix ``_prefs.csv``.",
+    "note": "Depends on the command."
    }
   },
   "dnabert": {
@@ -1756,12 +2332,107 @@
     "quote": "We extract the read count matrix and the cell labels. The the genes that are expressed in zero or only one cell will be removed by the function `preprocessSC`."
    }
   },
+  "dsk": {
+   "license": {
+    "text": "AGPL-3.0-or-later",
+    "url": "https://github.com/GATB/dsk/blob/373709434ef98ab3e9f9d4fcdf36df100732d7bf/LICENSE",
+    "quote": "GNU AFFERO GENERAL PUBLIC LICENSE"
+   },
+   "output": {
+    "formats": [
+     "HDF5"
+    ],
+    "url": "https://github.com/GATB/dsk/blob/373709434ef98ab3e9f9d4fcdf36df100732d7bf/README.md",
+    "quote": "By default, the format is HDF5, so you can use HDF5 tools for getting ascii output"
+   }
+  },
+  "dsrc": {
+   "license": {
+    "text": "GPL-2.0-or-later",
+    "url": "https://github.com/refresh-bio/DSRC/blob/61620bc2da5070b257ef76f87ff2d6e0d7afb4a6/README.md",
+    "quote": "* Open source C++ code under GNU GPL 2 license."
+   },
+   "input": {
+    "formats": [
+     "fastq"
+    ],
+    "url": "https://github.com/refresh-bio/DSRC/blob/61620bc2da5070b257ef76f87ff2d6e0d7afb4a6/README.md",
+    "quote": "DSRC is a toolkit designed for efficient high-performance compression of sequencing reads stored in FASTQ format, where it's main features are:"
+   },
+   "output": {
+    "formats": [
+     "DSRC"
+    ],
+    "url": "https://github.com/refresh-bio/DSRC/blob/61620bc2da5070b257ef76f87ff2d6e0d7afb4a6/README.md",
+    "quote": "Compress `SRR001471.fastq` file saving DSRC archive to `SRR001471.dsrc`:"
+   }
+  },
   "dssp": {
    "install": {
     "conda": "dssp",
     "channel": "conda-forge",
     "url": "https://anaconda.org/conda-forge/dssp",
     "quote": "4.6.1"
+   }
+  },
+  "dstg": {
+   "license": {
+    "text": "MIT",
+    "url": "https://github.com/Su-informatics-lab/DSTG/blob/4a2f958a87ba3137c3ffa75188563af3e0245a5a/LICENCE",
+    "quote": "Permission is hereby granted, free of charge, to any person obtaining a copy"
+   },
+   "install": {
+    "text": "Clone the GitHub repository, then run python setup.py install",
+    "url": "https://github.com/Su-informatics-lab/DSTG/blob/4a2f958a87ba3137c3ffa75188563af3e0245a5a/README.md",
+    "quote": "python setup.py install"
+   },
+   "input": {
+    "formats": [
+     "RDS"
+    ],
+    "url": "https://github.com/Su-informatics-lab/DSTG/blob/4a2f958a87ba3137c3ffa75188563af3e0245a5a/README.md",
+    "quote": "* the raw scRNA-seq data matrix and label, which are saved as .RDS format (e.g. 'scRNAseq_data.RDS' & 'scRNAseq_label.RDS') […] * the raw spatial transcriptomics data matrix saved as .RDS format (e.g. 'spatial_data.RDS')"
+   }
+  },
+  "dupgen_finder": {
+   "license": {
+    "text": "GPL-3.0",
+    "url": "https://github.com/qiao-xin/DupGen_finder/blob/54b950216efe7700f84395d03565cf75cd745e14/LICENSE.txt",
+    "quote": "Version 3, 29 June 2007"
+   },
+   "install": {
+    "text": "Clone the GitHub repository and build with make",
+    "url": "https://github.com/qiao-xin/DupGen_finder/blob/54b950216efe7700f84395d03565cf75cd745e14/README.md",
+    "quote": "git clone https://github.com/qiao-xin/DupGen_finder.git […] make"
+   },
+   "input": {
+    "formats": [
+     "BLAST tabular",
+     "GFF"
+    ],
+    "url": "https://github.com/qiao-xin/DupGen_finder/blob/54b950216efe7700f84395d03565cf75cd745e14/README.md",
+    "quote": "Pre-computed BLAST results (-outfmt 6) and gene location information (GFF format) are required for running DupGen_finder successfully."
+   }
+  },
+  "e-driver": {
+   "license": {
+    "text": "Apache-2.0",
+    "url": "https://github.com/eduardporta/e-Driver/blob/c40e01eec51ea30d3130c8bacd835eff88e05c85/LICENSE",
+    "quote": "Apache License"
+   },
+   "input": {
+    "formats": [
+     "Tab-delimited text"
+    ],
+    "url": "https://github.com/eduardporta/e-Driver/blob/c40e01eec51ea30d3130c8bacd835eff88e05c85/USAGE_e-Driver.txt",
+    "quote": "This file needs to have two columns separated by a tab space. The first column should be"
+   },
+   "output": {
+    "formats": [
+     "Tab-delimited text"
+    ],
+    "url": "https://github.com/eduardporta/e-Driver/blob/c40e01eec51ea30d3130c8bacd835eff88e05c85/USAGE_e-Driver.txt",
+    "quote": "The first file (*_perl_output.txt) is a tab-separated file that contains the raw numbers"
    }
   },
   "eager": {
@@ -1785,6 +2456,18 @@
     "quote": "nextflow run nf-core/eager --input '*_R{1,2}.fastq.gz' --fasta 'some.fasta' -profile standard,docker […] The use of the TSV `--input` method is recommended when performing more complex procedures such as lane or library merging. You do not need to specify `--single_end`, `--bam`, `--colour_chemistry`, `-udg_type` etc. when "
    }
   },
+  "eagle_gxe": {
+   "license": {
+    "text": "LGPL-2",
+    "url": "https://github.com/davidaknowles/eagle/blob/1c46f1ba0232b3ddd8e518bbf8cdc710d821f73f/DESCRIPTION",
+    "quote": "License: LGPL-2"
+   },
+   "install": {
+    "text": "Clone the GitHub repository, then run R CMD INSTALL --build .",
+    "url": "https://github.com/davidaknowles/eagle/blob/1c46f1ba0232b3ddd8e518bbf8cdc710d821f73f/README.md",
+    "quote": "`git clone git@github.com:davidaknowles/eagle.git` […] `R CMD INSTALL --build .`"
+   }
+  },
   "ebcall": {
    "install": {
     "text": "Download the package from GitHub and build with make",
@@ -1798,6 +2481,18 @@
     ],
     "url": "https://github.com/friend1ws/EBCall/blob/03d0a3615e14b8b801706d188412caa47c64bd1b/readMe.md",
     "quote": "All the input should be indexed bam files. […] **a reference genome**: the path to the reference genome (.fasta file) to which your sequence data is aligned.(we just test on the hg19 human genome reference)"
+   }
+  },
+  "el-maven": {
+   "license": {
+    "text": "GPL-2.0",
+    "url": "https://github.com/ElucidataInc/ElMaven/blob/3c07a9f1965a29210ffa82b69b63a7cea3d31763/LICENSE",
+    "quote": "Version 2, June 1991"
+   },
+   "install": {
+    "text": "Download the Windows or macOS installer from the official site",
+    "url": "https://github.com/ElucidataInc/ElMaven/blob/3c07a9f1965a29210ffa82b69b63a7cea3d31763/README.md",
+    "quote": "El-MAVEN installers are available for Windows (7 and above) and Mac OS (10.12 and above). Users can download the latest release for these platforms from the [official website](https://resources.elucidata.io/elmaven/)."
    }
   },
   "elastix": {
@@ -1893,6 +2588,28 @@
     "quote": "Running emirge_rename_fasta.py will provide you with a fasta file with"
    }
   },
+  "epa-ng": {
+   "license": {
+    "text": "AGPL-3.0",
+    "url": "https://github.com/Pbdas/epa-ng/blob/b24ea4a426d57e1aa2ba7166f67a0dac1520ec22/LICENSE",
+    "quote": "GNU AFFERO GENERAL PUBLIC LICENSE"
+   },
+   "input": {
+    "formats": [
+     "fasta",
+     "newick"
+    ],
+    "url": "https://github.com/Pbdas/epa-ng/blob/b24ea4a426d57e1aa2ba7166f67a0dac1520ec22/README.md",
+    "quote": "- take as input **separated reference and query alignment files**, in the **fasta** or **fasta.gz** formats […] | -t | --tree | reference Tree (newick) |"
+   },
+   "output": {
+    "formats": [
+     "jplace"
+    ],
+    "url": "https://github.com/Pbdas/epa-ng/blob/b24ea4a426d57e1aa2ba7166f67a0dac1520ec22/README.md",
+    "quote": "- output the placement results in the [jplace format](http://journals.plos.org/plosone/article?id=10.1371/journal.pone.0031009) ready for downstream analysis by libraries like [genesis](https://github.com/lczech/genesis)"
+   }
+  },
   "epidish": {
    "install": {
     "conda": "bioconductor-epidish",
@@ -1942,6 +2659,30 @@
     "quote": "* Identify and output sequences predicted to be of eukaryotic origin from a fasta file:"
    }
   },
+  "exomiser": {
+   "license": {
+    "text": "AGPL-3.0-or-later",
+    "url": "https://github.com/exomiser/Exomiser/blob/98f4e0b6f2f3f5bf790a9f955808c98968559996/LICENCE",
+    "quote": "GNU AFFERO GENERAL PUBLIC LICENSE"
+   },
+   "input": {
+    "formats": [
+     "vcf",
+     "Phenopacket"
+    ],
+    "url": "https://github.com/exomiser/Exomiser/blob/98f4e0b6f2f3f5bf790a9f955808c98968559996/docs/running.rst",
+    "quote": "java -jar exomiser-cli-|version|.jar analyse --sample examples/pfeiffer-phenopacket.yml --vcf examples/Pfeiffer.vcf.gz --assembly hg19"
+   },
+   "output": {
+    "formats": [
+     "html",
+     "JSON",
+     "Parquet"
+    ],
+    "url": "https://github.com/exomiser/Exomiser/blob/98f4e0b6f2f3f5bf790a9f955808c98968559996/docs/running.rst",
+    "quote": "results/Pfeiffer_exomiser.html results/Pfeiffer_exomiser.jsonl results/Pfeiffer_exomiser.parquet"
+   }
+  },
   "expansionhunter": {
    "license": {
     "text": "Apache-2.0 up to version 5.0.0; current code: PolyForm Strict 1.0.0 (non-commercial use only)",
@@ -1966,6 +2707,13 @@
     ],
     "url": "https://github.com/Illumina/ExpansionHunter/blob/dc477e1379ed202bbfa103a75e023107a2b02c36/docs/03_Usage.md",
     "quote": "Expansion Hunter outputs a VCF file and a JSON file with variant genotypes and"
+   }
+  },
+  "expedition": {
+   "license": {
+    "text": "BSD-3-Clause",
+    "url": "https://github.com/YeoLab/Expedition/blob/de25e9cfef2600a67d4ea500c6d4de38f607dc09/LICENSE",
+    "quote": "Redistribution and use in source and binary forms, with or without modification, are permitted provided that the following conditions are met:"
    }
   },
   "export2graphlan": {
@@ -2015,6 +2763,29 @@
     ],
     "url": "https://github.com/aboyle/F-seq/blob/7d13137aae9605880b40eb36f8bf6185767a5a5b/README.txt",
     "quote": "-of <wig | bed | npf> output format (default wig)"
+   }
+  },
+  "facets": {
+   "license": {
+    "text": "GPL (>= 2)",
+    "url": "https://github.com/mskcc/facets/blob/6a6d7525a3b69e60ae7287b0b9c6154fad08ba2d/DESCRIPTION",
+    "quote": "License: GPL (>= 2)"
+   },
+   "input": {
+    "formats": [
+     "bam",
+     "vcf"
+    ],
+    "url": "https://github.com/mskcc/facets/blob/6a6d7525a3b69e60ae7287b0b9c6154fad08ba2d/inst/extcode/README.txt",
+    "quote": "containing DNA. The sequence files should be in the BAM format, and both the […] Usage of snp-pileup requires a VCF file and one (or multiple) sequence files",
+    "note": "For snp-pileup, the companion program that prepares the counts."
+   },
+   "output": {
+    "formats": [
+     "R data frame"
+    ],
+    "url": "https://github.com/mskcc/facets/blob/6a6d7525a3b69e60ae7287b0b9c6154fad08ba2d/man/emcncf.Rd",
+    "quote": "\\item{cncf}{dataframe consisting of the columns of segmentation output as well as"
    }
   },
   "fasta": {
@@ -2115,6 +2886,29 @@
     "quote": "FastTree outputs trees in Newick format"
    }
   },
+  "fastx-toolkit": {
+   "license": {
+    "text": "AGPL-3.0-or-later",
+    "url": "https://github.com/agordon/fastx_toolkit/blob/ea0ca83ba24dce80c20ca589b838a281fe5deb0c/LICENSE",
+    "quote": "FASTX-Toolkit is distributed under the Affero GPL (AGPL) version 3 or later."
+   },
+   "input": {
+    "formats": [
+     "fasta",
+     "fastq"
+    ],
+    "url": "https://github.com/agordon/fastx_toolkit/blob/ea0ca83ba24dce80c20ca589b838a281fe5deb0c/README",
+    "quote": "FASTA/FASTQ files preprocessing."
+   },
+   "output": {
+    "formats": [
+     "fasta",
+     "fastq"
+    ],
+    "url": "https://github.com/agordon/fastx_toolkit/blob/ea0ca83ba24dce80c20ca589b838a281fe5deb0c/README",
+    "quote": "FASTQ-to-FASTA - Converts a FASTQ file to a FASTA file.. […] FASTX-Reverse-Complement - Produces a reverse-complement of FASTA/Q file. […] FASTQ-Quality-Filter - removes low-quality sequences from FASTQ files."
+   }
+  },
   "fateid": {
    "license": {
     "text": "GPL-3",
@@ -2125,6 +2919,27 @@
     "conda": "r-fateid",
     "channel": "conda-forge",
     "url": "https://anaconda.org/conda-forge/r-fateid"
+   }
+  },
+  "finishersc": {
+   "license": {
+    "text": "MIT",
+    "url": "https://github.com/kakitone/finishingTool/blob/a1f2608a9090adde1108451d2efb034461a75ad5/LICENSE",
+    "quote": "Permission is hereby granted, free of charge, to any person obtaining a copy"
+   },
+   "input": {
+    "formats": [
+     "fasta"
+    ],
+    "url": "https://github.com/kakitone/finishingTool/blob/a1f2608a9090adde1108451d2efb034461a75ad5/README.md",
+    "quote": "Note that it is assumed that you have \"contigs.fasta\" , \"raw_reads.fasta\" in the destinedFolder and mummerPath is your path to Mummer. Therefore, please rename the files in the destinedFolder if needed. For \"finisherSC.p"
+   },
+   "output": {
+    "formats": [
+     "fasta"
+    ],
+    "url": "https://github.com/kakitone/finishingTool/blob/a1f2608a9090adde1108451d2efb034461a75ad5/README.md",
+    "quote": "2. After the processing, take the file whose name is **improved3.fasta** in destinedFolder and this is your output file."
    }
   },
   "flash": {
@@ -2204,6 +3019,46 @@
     "quote": "Permission is hereby granted, free of charge, to any person obtaining a copy"
    }
   },
+  "fr-unet": {
+   "license": {
+    "text": "MIT",
+    "url": "https://github.com/lseventeen/FR-UNet/blob/1856bc206055fdfccde184d0ebf9ac8c3207387d/LICENSE",
+    "quote": "Permission is hereby granted, free of charge, to any person obtaining a copy"
+   },
+   "install": {
+    "text": "Clone the GitHub repository, then install requirements.txt with pip",
+    "url": "https://github.com/lseventeen/FR-UNet/blob/1856bc206055fdfccde184d0ebf9ac8c3207387d/README.md",
+    "quote": "git clone https://github.com/lseventeen/RF-UNet.git […] pip install -r requirements.txt"
+   }
+  },
+  "gallo": {
+   "license": {
+    "text": "GPL-3",
+    "url": "https://github.com/pablobio/GALLO/blob/96f8b8f97f9e0a8d73cc8a6dd51d65735dee09ba/DESCRIPTION",
+    "quote": "License: GPL-3"
+   },
+   "install": {
+    "text": "R package from CRAN: install.packages(\"GALLO\")",
+    "url": "https://github.com/pablobio/GALLO/blob/96f8b8f97f9e0a8d73cc8a6dd51d65735dee09ba/README.md",
+    "quote": "install.packages(\"GALLO\")"
+   },
+   "input": {
+    "formats": [
+     "gtf",
+     "GFF",
+     "R data frame"
+    ],
+    "url": "https://github.com/pablobio/GALLO/blob/96f8b8f97f9e0a8d73cc8a6dd51d65735dee09ba/README.md",
+    "quote": "1. _import_gff_gtf():_ Takes a .gft or .gff file and import into a dataframe […] 2. _find_genes_qtls_around_markers:_ Takes a dataframe with candidate markers and/or regions (haplotypes, windows, CNVs, etc) and search for genes or QTLs in a specified interval"
+   },
+   "output": {
+    "formats": [
+     "R data frame"
+    ],
+    "url": "https://github.com/pablobio/GALLO/blob/96f8b8f97f9e0a8d73cc8a6dd51d65735dee09ba/man/find_genes_qtls_around_markers.Rd",
+    "quote": "A dataframe with the genes or QTLs mapped within the specified intervals"
+   }
+  },
   "gapit": {
    "license": {
     "text": "GPL (>= 2)",
@@ -2214,6 +3069,18 @@
     "text": "R package from GitHub: devtools::install_github(\"jiabowang/GAPIT\")",
     "url": "https://github.com/jiabowang/GAPIT/blob/ddf839ada45b668d821a8e324d477f7fc54a6e71/README.md",
     "quote": "R> devtools::install_github(\"jiabowang/GAPIT\", force=TRUE)"
+   }
+  },
+  "gatekeeper": {
+   "license": {
+    "text": "GPL-3.0",
+    "url": "https://github.com/BilkentCompGen/GateKeeper/blob/9171ff996bf2799c76e8330fa42e65aefee20e3a/LICENSE",
+    "quote": "Version 3, 29 June 2007"
+   },
+   "install": {
+    "text": "Program the FPGA board with the bitstream file from GitHub",
+    "url": "https://github.com/BilkentCompGen/GateKeeper/blob/9171ff996bf2799c76e8330fa42e65aefee20e3a/README.md",
+    "quote": "Simply, Download the bitstream file and program your VC709 board. For advanced users: you can run a new synthesise and implementation using the Vivado project in ```GateKeeper\\FPGA Application\\VC709_Gen3x4If128\\GateKeepe"
    }
   },
   "gatk": {
@@ -2285,6 +3152,28 @@
     "url": "https://github.com/bioconda/bioconda-recipes/blob/186b99bbfd14d4984bf7b0b9df8cc8a4838a2315/recipes/gem3-mapper/meta.yaml"
    }
   },
+  "gemini": {
+   "license": {
+    "text": "MIT",
+    "url": "https://github.com/arq5x/gemini/blob/d393bf3d76a6ff91f711525cb00b6954d2193651/LICENSE",
+    "quote": "Permission is hereby granted, free of charge, to any person obtaining a copy of this"
+   },
+   "input": {
+    "formats": [
+     "vcf"
+    ],
+    "url": "https://github.com/arq5x/gemini/blob/d393bf3d76a6ff91f711525cb00b6954d2193651/docs/content/quick_start.rst",
+    "quote": "$ gemini load -v my.vcf -t VEP my.db"
+   },
+   "output": {
+    "formats": [
+     "JSON",
+     "TPED"
+    ],
+    "url": "https://github.com/arq5x/gemini/blob/d393bf3d76a6ff91f711525cb00b6954d2193651/docs/content/querying.rst",
+    "quote": "formats are JSON and TPED (Transposed PED) format."
+   }
+  },
   "gemma_algorithm": {
    "license": {
     "text": "GPL-3.0-or-later",
@@ -2305,6 +3194,68 @@
     ],
     "url": "https://github.com/genetics-statistics/GEMMA/blob/2754019dd72cf71d188c7a55252e70c68c0f657a/doc/manual.tex",
     "quote": "of marginal z-scores. You can directly use the output *.assoc.txt file"
+   }
+  },
+  "genespace": {
+   "license": {
+    "text": "BSD-3-Clause with an extra clause on enhancements",
+    "url": "https://github.com/jtlovell/GENESPACE/blob/7561036be821e333c1dfb52461ccec7222e95582/LICENSE",
+    "quote": "(3) Neither the name of the HudsonAlpha Institute for Biotechnology nor the names of its contributors may be used to endorse or promote products derived from this software without specific prior written permission. […] You are under no obligation whatsoever to provide any bug fixes, patches, or upgrades to the features, functionality or performance of the source code (\"Enhancements\") to anyone; however, if you choose to make your Enhan"
+   },
+   "install": {
+    "text": "R package from GitHub: devtools::install_github(\"jtlovell/GENESPACE\")",
+    "url": "https://github.com/jtlovell/GENESPACE/blob/7561036be821e333c1dfb52461ccec7222e95582/readme.md",
+    "quote": "devtools::install_github(\"jtlovell/GENESPACE\")"
+   },
+   "input": {
+    "formats": [
+     "bed",
+     "fasta"
+    ],
+    "url": "https://github.com/jtlovell/GENESPACE/blob/7561036be821e333c1dfb52461ccec7222e95582/readme.md",
+    "quote": "1. bed formatted coordinates of each gene (chr, start, end, name), other fields are allowed, but will be ignored by GENESPACE […] 2. peptide sequences in fasta format, where the header exactly matches the \"name\" (4th) bed column"
+   }
+  },
+  "genomethreader": {
+   "license": {
+    "text": "ISC",
+    "url": "https://github.com/genometools/genomethreader/blob/b395d1c38e50c7514f8d6b2b47f94ea7e78157f4/LICENSE",
+    "quote": "Permission to use, copy, modify, and distribute this software for any"
+   },
+   "input": {
+    "formats": [
+     "fasta"
+    ],
+    "url": "https://github.com/genometools/genomethreader/blob/b395d1c38e50c7514f8d6b2b47f94ea7e78157f4/doc/gthmanual/gthmanual.tex",
+    "quote": "then this file is considered to be a file in multiple \\Fasta format"
+   },
+   "output": {
+    "formats": [
+     "gff3",
+     "XML"
+    ],
+    "url": "https://github.com/genometools/genomethreader/blob/b395d1c38e50c7514f8d6b2b47f94ea7e78157f4/src/gth/parse_options.c",
+    "quote": "optgff3out = gt_option_new_bool(\"gff3out\" , \"show output in GFF3 format\", […] optxmlout = gt_option_new_bool(\"xmlout\", \"show output in XML format\","
+   }
+  },
+  "genssi": {
+   "license": {
+    "text": "BSD",
+    "url": "https://github.com/genssi-developer/GenSSI/blob/9b1bba281f782a59a851e726fc83197836be4115/README.md",
+    "quote": "This software is available under the <a href=\"http://www.opensource.org/licenses/bsd-license.php\" target=\"_blank\">BSD license</a>"
+   },
+   "install": {
+    "text": "Clone the GitHub repository; needs MATLAB",
+    "url": "https://github.com/genssi-developer/GenSSI/blob/9b1bba281f782a59a851e726fc83197836be4115/Docu/input/mainpage.dox",
+    "quote": "GenSSI is a Matlab implementation of generating series for structural identifiability as defined in […] @code git clone https://github.com/genssi-developer/GenSSI.git GenSSI @endcode"
+   },
+   "input": {
+    "formats": [
+     "SBML"
+    ],
+    "url": "https://github.com/genssi-developer/GenSSI/blob/9b1bba281f782a59a851e726fc83197836be4115/README.md",
+    "quote": "- An import for the SBML models is provided to facilitate the application of structural identifiability analysis in systems biology. This import exploits functionalities of the MATLAB toolbox SBMLimporter (https://github",
+    "note": "Models can also be written in MATLAB."
    }
   },
   "get_homologues": {
@@ -2377,6 +3328,33 @@
     "quote": "In order to showcase the package's functionality, `ggtranscript` includes example transcript annotation for the genes *SOD1* and *PKNOX1*, as well as a set of unannotated junctions associated with *SOD1*. These specific "
    }
   },
+  "giggle": {
+   "license": {
+    "text": "MIT",
+    "url": "https://github.com/ryanlayer/giggle/blob/215bf202d8e766c40f49faaf7f18dc19226a6d63/LICENSE",
+    "quote": "Permission is hereby granted, free of charge, to any person obtaining a copy"
+   },
+   "install": {
+    "text": "Clone the GitHub repository and build with make",
+    "url": "https://github.com/ryanlayer/giggle/blob/215bf202d8e766c40f49faaf7f18dc19226a6d63/README.md",
+    "quote": "git clone https://github.com/ryanlayer/giggle.git […] make"
+   },
+   "input": {
+    "formats": [
+     "bed",
+     "vcf"
+    ],
+    "url": "https://github.com/ryanlayer/giggle/blob/215bf202d8e766c40f49faaf7f18dc19226a6d63/README.md",
+    "quote": "**Note:** Input files must be bgzipped BED or VCF files."
+   },
+   "output": {
+    "formats": [
+     "Text"
+    ],
+    "url": "https://github.com/ryanlayer/giggle/blob/215bf202d8e766c40f49faaf7f18dc19226a6d63/README.md",
+    "quote": "# #microsat.bed.gz size:41572 overlaps:5"
+   }
+  },
   "giniclust": {
    "license": {
     "text": "MIT",
@@ -2401,6 +3379,18 @@
     ],
     "url": "https://github.com/lanjiangboston/GiniClust/blob/a442d45164b67866b34e04789ecf4d7143fdfc14/README.md",
     "quote": "* RareCluster_lrTest.csv: lrTest results by MAST analysis for RNA-seq data"
+   }
+  },
+  "glimmermg": {
+   "license": {
+    "text": "Artistic License",
+    "url": "https://github.com/davek44/Glimmer-MG/blob/ced287371a118ff403e0a5c09735c154cffa34ec/LICENSE",
+    "quote": "semblance of artistic control over the development of the package, while"
+   },
+   "install": {
+    "text": "Download from GitHub, then run install_glimmer.py",
+    "url": "https://github.com/davek44/Glimmer-MG/blob/ced287371a118ff403e0a5c09735c154cffa34ec/docs/notes.tex",
+    "quote": "In that directory is a script called \\,\\verb`install_glimmer.py`\\, […] which will download and install the prerequisite software and"
    }
   },
   "gplink": {
@@ -2446,6 +3436,29 @@
     "note": "Main formats only; the documentation lists more."
    }
   },
+  "graphprot": {
+   "license": {
+    "text": "MIT",
+    "url": "https://github.com/dmaticzka/GraphProt/blob/780a0b68ae87602961aedfda19f7e9d292fbdde7/LICENSE",
+    "quote": "Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the \"Software\"), to deal in the Software without restriction, including without limitation"
+   },
+   "input": {
+    "formats": [
+     "fasta"
+    ],
+    "url": "https://github.com/dmaticzka/GraphProt/blob/780a0b68ae87602961aedfda19f7e9d292fbdde7/README.md",
+    "quote": "GraphProt supports input sequences in fasta format. The **viewpoint** mechanism"
+   },
+   "output": {
+    "formats": [
+     "GraphProt model",
+     "Text",
+     "PNG"
+    ],
+    "url": "https://github.com/dmaticzka/GraphProt/blob/780a0b68ae87602961aedfda19f7e9d292fbdde7/README.md",
+    "quote": "Trains a GraphProt model. The model is written to file \"GraphProt.model\". […] Predict binding of whole sequences, e.g. CLIP sites. Predictions are written to file \"GraphProt.predictions\", […] Motifs are written to files \"GraphProt.sequence_motif.png\" and \"GraphProt.structure_motif.png\"."
+   }
+  },
   "graphtyper": {
    "license": {
     "text": "MIT",
@@ -2461,6 +3474,18 @@
     ],
     "url": "https://github.com/DecodeGenetics/graphtyper/blob/49643915ed69a20d408d5758afdb62dbd88c4d33/README.md",
     "quote": "./graphtyper genotype_sv <REFERENCE.fa> <input.vcf.gz> --sams=<BAMLIST_OR_CRAMLIST> --region=<chrA:begin-end> --threads=<T>"
+   }
+  },
+  "groc-svs": {
+   "license": {
+    "text": "MIT",
+    "url": "https://github.com/grocsvs/grocsvs/blob/ecd956a65093a0b2c41849050e4512d46fecea5d/LICENSE",
+    "quote": "Permission is hereby granted, free of charge, to any person obtaining a copy"
+   },
+   "install": {
+    "text": "Clone the GitHub repository, then run pip install .",
+    "url": "https://github.com/grocsvs/grocsvs/blob/ecd956a65093a0b2c41849050e4512d46fecea5d/README.rst",
+    "quote": "Then, to install grocsvs: […] pip install ."
    }
   },
   "gromacs": {
@@ -2605,6 +3630,32 @@
     "quote": "## Output is a matrix of corrected PC embeddings"
    }
   },
+  "hdwgcna": {
+   "license": {
+    "text": "GPL-3.0",
+    "url": "https://github.com/smorabit/hdWGCNA/blob/099a331b2d93e39b349f381905d422bfd11f97b2/DESCRIPTION",
+    "quote": "License: GNU GPLv3"
+   },
+   "install": {
+    "text": "R package from GitHub: devtools::install_github('smorabit/hdWGCNA', ref='dev')",
+    "url": "https://github.com/smorabit/hdWGCNA/blob/099a331b2d93e39b349f381905d422bfd11f97b2/README.md",
+    "quote": "devtools::install_github('smorabit/hdWGCNA', ref='dev')"
+   },
+   "input": {
+    "formats": [
+     "Seurat object"
+    ],
+    "url": "https://github.com/smorabit/hdWGCNA/blob/099a331b2d93e39b349f381905d422bfd11f97b2/vignettes/basic_tutorial.Rmd",
+    "quote": "* A single-cell or single-nucleus transcriptomics dataset in [Seurat format](https://www.rdocumentation.org/packages/Seurat/versions/3.0.1/topics/CreateSeuratObject)."
+   },
+   "output": {
+    "formats": [
+     "Seurat object"
+    ],
+    "url": "https://github.com/smorabit/hdWGCNA/blob/099a331b2d93e39b349f381905d422bfd11f97b2/docs/articles/basic_tutorial.md",
+    "quote": "of the information computed by hdWGCNA is stored in the Seurat object’s"
+   }
+  },
   "hh-suite": {
    "license": {
     "text": "GPL-3.0-or-later",
@@ -2679,6 +3730,52 @@
     ],
     "url": "https://github.com/kcakdemir/HiCPlotter/blob/cfd6de8bf82f0eb4f6eedd90de51ea82d3e15d58/README.md",
     "quote": "_Saving the output file as a pdf gives better output compared to default jpeg file._"
+   }
+  },
+  "hicup": {
+   "license": {
+    "text": "LGPL-3.0",
+    "url": "https://github.com/StevenWingett/HiCUP/blob/1213d5abad05e3bf3b954e0fb32d1e18a6b7a3b1/LICENSE.txt",
+    "quote": "GNU LESSER GENERAL PUBLIC LICENSE […] Version 3, 29 June 2007",
+    "note": "From the LICENSE file. The manual says GNU General Public License."
+   },
+   "input": {
+    "formats": [
+     "fastq"
+    ],
+    "url": "https://github.com/StevenWingett/HiCUP/blob/1213d5abad05e3bf3b954e0fb32d1e18a6b7a3b1/docs/README.md",
+    "quote": "HiCUP is a bioinformatics pipeline for processing Hi-C data. The pipeline takes and maps FASTQ data against a reference genome and filters out frequently encountered experimental artefacts. The pipeline produces paired-r"
+   },
+   "output": {
+    "formats": [
+     "bam",
+     "html",
+     "Text"
+    ],
+    "url": "https://github.com/StevenWingett/HiCUP/blob/1213d5abad05e3bf3b954e0fb32d1e18a6b7a3b1/docs/README.md",
+    "quote": "The pipeline produces paired-read BAM files representing the filtered di-tags. HiCUP also generates an HTML summary report for each sample and a text file summarising every sample processed. Summary text files and SVG-fo"
+   }
+  },
+  "hifiadapterfilt": {
+   "license": {
+    "text": "GPL-3.0-or-later",
+    "url": "https://github.com/sheinasim/HiFiAdapterFilt/blob/cff7de813a2a678349693bd3c37f150efeef683b/LICENSE",
+    "quote": "Version 3, 29 June 2007"
+   },
+   "input": {
+    "formats": [
+     "bam",
+     "fastq"
+    ],
+    "url": "https://github.com/sheinasim/HiFiAdapterFilt/blob/cff7de813a2a678349693bd3c37f150efeef683b/README.md",
+    "quote": "If no -p argument is provided, the script will run on all sequence files (.bam, .fastq, .fastq.gz, .fq, .fq.gz) in the working directory."
+   },
+   "output": {
+    "formats": [
+     "fastq"
+    ],
+    "url": "https://github.com/sheinasim/HiFiAdapterFilt/blob/cff7de813a2a678349693bd3c37f150efeef683b/README.md",
+    "quote": "* {prefix}.filt.fastq.gz (Fastq reads free of PB adapter sequence ready for assembly)"
    }
   },
   "hifiasm": {
@@ -2833,6 +3930,27 @@
     "quote": "* Support for storing biological parts in addition to plasmids, microbial strains and *Arabidopsis* seeds. Supported sequence formats are genbank, FASTA and SBOL"
    }
   },
+  "idba": {
+   "license": {
+    "text": "GPL-2.0-or-later",
+    "url": "https://github.com/loneknightpy/idba/blob/a1bafe6b012912cd9a76926ec75a98aee6213af6/README.md",
+    "quote": "as published by the Free Software Foundation; either version 2"
+   },
+   "input": {
+    "formats": [
+     "fasta"
+    ],
+    "url": "https://github.com/loneknightpy/idba/blob/a1bafe6b012912cd9a76926ec75a98aee6213af6/README.md",
+    "quote": "IDBA series assemblers accept FASTA format reads. FASTQ format reads can be converted by"
+   },
+   "output": {
+    "formats": [
+     "fasta"
+    ],
+    "url": "https://github.com/loneknightpy/idba/blob/a1bafe6b012912cd9a76926ec75a98aee6213af6/src/release/idba_ud.cpp",
+    "quote": "{ return directory + \"/contig.fa\"; }"
+   }
+  },
   "igv": {
    "input": {
     "formats": [
@@ -2915,6 +4033,34 @@
     "quote": "not subject to copyright protection and is in the public domain"
    }
   },
+  "immunedeconv": {
+   "license": {
+    "text": "BSD-3-Clause",
+    "url": "https://github.com/grst/immune_deconvolution_benchmark/blob/12a897281de65828367b5f7bda6d34abd6b4c91c/LICENSE",
+    "quote": "Redistribution and use in source and binary forms, with or without",
+    "note": "Some of the methods it runs need their own license."
+   },
+   "install": {
+    "text": "Clone the GitHub repository, then run the pipeline with Snakemake and conda",
+    "url": "https://github.com/grst/immune_deconvolution_benchmark/blob/12a897281de65828367b5f7bda6d34abd6b4c91c/README.md",
+    "quote": "git clone --recurse-submodules git@github.com:icbi-lab/immune_deconvolution_benchmark.git […] snakemake --use-conda"
+   },
+   "input": {
+    "formats": [
+     "Gene expression matrix"
+    ],
+    "url": "https://github.com/grst/immune_deconvolution_benchmark/blob/12a897281de65828367b5f7bda6d34abd6b4c91c/README.md",
+    "quote": "* Input: gene expression matrix (cols = samples, rows = genes, rownames = HGNC symbols, colnames = sample names)"
+   },
+   "output": {
+    "formats": [
+     "Cell type matrix",
+     "html"
+    ],
+    "url": "https://github.com/grst/immune_deconvolution_benchmark/blob/12a897281de65828367b5f7bda6d34abd6b4c91c/README.md",
+    "quote": "* Output: A matrix with immune cell estimates (cols = samples, rows = cell types, […] Running the pipeline will generate an interactive HTML report using"
+   }
+  },
   "infernal": {
    "license": {
     "text": "BSD-3-Clause",
@@ -2945,6 +4091,51 @@
     "quote": "The input file type can be specified by option of `--input_type`, there are three types: AVinput(Annovar's format),VCF(VCF with single sample),VCF_m(VCF with multiple samples)"
    }
   },
+  "isa_tools": {
+   "license": {
+    "text": "CPAL-1.0",
+    "url": "https://github.com/ISA-tools/isa-api/blob/a0a709a3f5e42aaa134871cf147f72b61504fb35/LICENSE.txt",
+    "quote": "Common Public Attribution License Version 1.0 (CPAL)"
+   },
+   "input": {
+    "formats": [
+     "ISA-Tab"
+    ],
+    "url": "https://github.com/ISA-tools/isa-api/blob/a0a709a3f5e42aaa134871cf147f72b61504fb35/docs/exportdata.rst",
+    "quote": "To convert from a directory ``./tabdir/`` containing valid ISA-Tab files to a write the SRA XML files to a target directory ``./outdir/``, validating against a given configuration in ``./isaconfig-default_v2015-07-02/``:",
+    "note": "Main format only; the documentation lists more."
+   },
+   "output": {
+    "formats": [
+     "SRA XML"
+    ],
+    "url": "https://github.com/ISA-tools/isa-api/blob/a0a709a3f5e42aaa134871cf147f72b61504fb35/docs/exportdata.rst",
+    "quote": "To convert from a directory ``./tabdir/`` containing valid ISA-Tab files to a write the SRA XML files to a target directory ``./outdir/``, validating against a given configuration in ``./isaconfig-default_v2015-07-02/``:",
+    "note": "Main format only; the documentation lists more."
+   }
+  },
+  "isaac": {
+   "license": {
+    "text": "GPL-3.0 up to version 04.18.11.09; current code: PolyForm Strict 1.0.0 (non-commercial use only)",
+    "url": "https://github.com/Illumina/Isaac4/blob/698bd209b8853c3c69b0e9249cf9ce1d29f719b9/README.md",
+    "quote": "[PolyForm Strict License 1.0.0](https://github.com/Illumina/Isaac4/edit/master/COPYRIGHT)",
+    "note": "The Bioconda package is version 04.18.11.09, released under the GPL."
+   },
+   "input": {
+    "formats": [
+     "fastq"
+    ],
+    "url": "https://github.com/Illumina/Isaac4/blob/698bd209b8853c3c69b0e9249cf9ce1d29f719b9/README.md",
+    "quote": "Analyze a pair of fastq files and produce bam output."
+   },
+   "output": {
+    "formats": [
+     "bam"
+    ],
+    "url": "https://github.com/Illumina/Isaac4/blob/698bd209b8853c3c69b0e9249cf9ce1d29f719b9/README.md",
+    "quote": "Analyze a pair of fastq files and produce bam output."
+   }
+  },
   "isescan": {
    "license": {
     "text": "Apache-2.0",
@@ -2965,6 +4156,51 @@
     ],
     "url": "https://github.com/xiezhq/ISEScan/blob/146581fa0074a7e9d35c53c543e113bc8899ba51/README.md",
     "quote": "- ISEScan can output .csv (columns are separated by `,`) and .tsv (columns are separated by `tab`) result files, which are much easier for users to parse the results (Thanks oschwengers for his suggestion)"
+   }
+  },
+  "jbrowse": {
+   "license": {
+    "text": "LGPL-2.1-or-later or Artistic-2.0",
+    "url": "https://github.com/GMOD/jbrowse/blob/11827dc2ef385fb3dd0884e587751835077559fa/LICENSE",
+    "quote": "a) the GNU Lesser General Public License as published by the Free […] Software Foundation; either version 2.1, or (at your option) any […] b) the \"Artistic License 2.0\""
+   },
+   "input": {
+    "formats": [
+     "bam",
+     "cram"
+    ],
+    "url": "https://github.com/GMOD/jbrowse/blob/11827dc2ef385fb3dd0884e587751835077559fa/docs/site/config_alignments.md",
+    "quote": "particularly from BAM and CRAM files. BAM and CRAM files used with JBrowse must",
+    "note": "Only the alignment tracks are confirmed so far."
+   }
+  },
+  "jbrowse_2": {
+   "license": {
+    "text": "Apache-2.0",
+    "url": "https://github.com/GMOD/jbrowse-components/blob/033faa44ff35e5eab47cb0c9ad6cd219beb73989/LICENSE",
+    "quote": "Apache License"
+   },
+   "input": {
+    "formats": [
+     "bam",
+     "cram",
+     "vcf",
+     "gff3",
+     "bed",
+     "bigwig",
+     "PAF"
+    ],
+    "url": "https://github.com/GMOD/jbrowse-components/blob/033faa44ff35e5eab47cb0c9ad6cd219beb73989/website/docs/faq.md",
+    "quote": "BAM, CRAM, VCF, GFF3, BED, bigWig, bigBed, PAF, MAF, `.hic`, and many others.",
+    "note": "Main formats only; the documentation lists more."
+   },
+   "output": {
+    "formats": [
+     "SVG"
+    ],
+    "url": "https://github.com/GMOD/jbrowse-components/blob/033faa44ff35e5eab47cb0c9ad6cd219beb73989/README.md",
+    "quote": "[jbrowse-img (headless CLI SVG export)](https://jbrowse.org/jb2/docs/jbrowse-img/)",
+    "note": "With the jbrowse-img command."
    }
   },
   "juicebox": {
@@ -3026,6 +4262,49 @@
     "quote": "is a plaintext file of the abundance estimates."
    }
   },
+  "kat": {
+   "license": {
+    "text": "GPL-3.0-or-later",
+    "url": "https://github.com/TGAC/KAT/blob/ee8473fb438b7a17005d19c2e91067043208870a/COPYING",
+    "quote": "Version 3, 29 June 2007"
+   },
+   "input": {
+    "formats": [
+     "fasta",
+     "fastq",
+     "Jellyfish hash"
+    ],
+    "url": "https://github.com/TGAC/KAT/blob/ee8473fb438b7a17005d19c2e91067043208870a/README.md",
+    "quote": "KAT is a suite of tools that analyse jellyfish hashes or sequence files (fasta or fastq) using kmer counts. The following tools are currently available in KAT:"
+   },
+   "output": {
+    "formats": [
+     "K-mer matrix"
+    ],
+    "url": "https://github.com/TGAC/KAT/blob/ee8473fb438b7a17005d19c2e91067043208870a/README.md",
+    "quote": "- **comp**: K-mer comparison tool. Creates a matrix of shared K-mers between two (or three) sequence files or hashes."
+   }
+  },
+  "km2gcn": {
+   "license": {
+    "text": "LGPL",
+    "url": "https://github.com/juanbot/km2gcn/blob/f2678b552d460acd456468e22eda081702298c6d/km2gcn/DESCRIPTION",
+    "quote": "License: LGPL"
+   },
+   "install": {
+    "text": "R package from GitHub: install_github(repo=\"juanbot/km2gcn/km2gcn\")",
+    "url": "https://github.com/juanbot/km2gcn/blob/f2678b552d460acd456468e22eda081702298c6d/README.md",
+    "quote": "install_github(repo=\"juanbot/km2gcn/km2gcn\")"
+   },
+   "input": {
+    "formats": [
+     "RDS",
+     "R data frame"
+    ],
+    "url": "https://github.com/juanbot/km2gcn/blob/f2678b552d460acd456468e22eda081702298c6d/km2gcn/man/applykM2WGCNA.Rd",
+    "quote": "\\item{net.file}{can be either a full path to a RDS object storing the network or the network itself. […] \\item{expr.data}{is, again, a full path file name or a data frame with genes in columns and samples in"
+   }
+  },
   "krait": {
    "license": {
     "text": "AGPL-3.0",
@@ -3055,6 +4334,37 @@
     "quote": "[https://github.com/lmdu/krait/releases](https://github.com/lmdu/krait/releases)"
    }
   },
+  "kuenm": {
+   "license": {
+    "text": "GPL-2",
+    "url": "https://github.com/marlonecobos/kuenm/blob/fa98e8415bb30291ff1fea7e069231fb871c58df/DESCRIPTION",
+    "quote": "License: GPL-2"
+   },
+   "install": {
+    "text": "R package from GitHub: devtools::install_github(\"marlonecobos/kuenm\")",
+    "url": "https://github.com/marlonecobos/kuenm/blob/fa98e8415bb30291ff1fea7e069231fb871c58df/README.md",
+    "quote": "devtools::install_github(\"marlonecobos/kuenm\")"
+   },
+   "input": {
+    "formats": [
+     "CSV"
+    ],
+    "url": "https://github.com/marlonecobos/kuenm/blob/fa98e8415bb30291ff1fea7e069231fb871c58df/README.md",
+    "quote": "- A csv file containing training and testing occurrence data together (preferably after cleaning and thinning original data to avoid problems like wrong records and spatial auto-correlation). This data set consists of th"
+   }
+  },
+  "lassi": {
+   "license": {
+    "text": "GPL-3.0",
+    "url": "https://github.com/Pappulab/LASSI/blob/ee4be5d9dcbc846debe2c6588dc24c7a120bb451/LICENSE",
+    "quote": "Version 3, 29 June 2007"
+   },
+   "install": {
+    "text": "Download from GitHub, then run src/compile.sh",
+    "url": "https://github.com/Pappulab/LASSI/blob/ee4be5d9dcbc846debe2c6588dc24c7a120bb451/README.txt",
+    "quote": "To install, run src/compile.sh in bash, and add the src/ folder to your `$PATH`"
+   }
+  },
   "ldsc": {
    "license": {
     "text": "GPL-3.0",
@@ -3076,6 +4386,40 @@
     ],
     "url": "https://github.com/bulik/ldsc/blob/2fdeeb3b44379408794154993dbd6101b8946b7e/ldsc.py",
     "quote": "log.log(\"Writing LD Scores for {N} SNPs to {f}.gz\".format(f=out_fname, N=len(df)))"
+   }
+  },
+  "leehom": {
+   "license": {
+    "text": "GPL-3.0-or-later",
+    "url": "https://github.com/grenaud/leeHom/blob/4a026744e307defa3037f66d3f88160ee2eb896f/LICENSE",
+    "quote": "Version 3, 29 June 2007"
+   },
+   "input": {
+    "formats": [
+     "fastq",
+     "bam"
+    ],
+    "url": "https://github.com/grenaud/leeHom/blob/4a026744e307defa3037f66d3f88160ee2eb896f/README.md",
+    "quote": "- Compared with the previous version (default settings, no `--quick`, 1M simulated read pairs for fastq and 300k pairs for BAM, a 4-core machine), the run time (s) is:"
+   },
+   "output": {
+    "formats": [
+     "fastq",
+     "bam"
+    ],
+    "url": "https://github.com/grenaud/leeHom/blob/4a026744e307defa3037f66d3f88160ee2eb896f/README.md",
+    "quote": "- `--gzlevel [0-9]` sets the compression level of the output (fastq or BAM). When most reads are written compressed, compression is often more than half of the CPU time: `--gzlevel 1` is much faster than the default (6 f"
+   }
+  },
+  "liger": {
+   "license": {
+    "text": "GPL-3",
+    "url": "https://github.com/MacoskoLab/liger/blob/afecff11de78c3089b1961017d57fe855794556c/DESCRIPTION",
+    "quote": "License: GPL-3"
+   },
+   "install": {
+    "conda": "r-liger",
+    "url": "https://github.com/bioconda/bioconda-recipes/blob/186b99bbfd14d4984bf7b0b9df8cc8a4838a2315/recipes/r-liger/meta.yaml"
    }
   },
   "lighter": {
@@ -3100,6 +4444,33 @@
     ],
     "url": "https://www.ebi.ac.uk/thornton-srv/software/LigPlus/",
     "quote": "a given PDB file"
+   }
+  },
+  "linda": {
+   "license": {
+    "text": "GPL-2",
+    "url": "https://github.com/zhouhj1994/LinDA/blob/af0f62fad83f25a0df272da9ccbec7db49149166/DESCRIPTION",
+    "quote": "License: GPL-2"
+   },
+   "install": {
+    "text": "R package from GitHub: devtools::install_github(\"zhouhj1994/LinDA\")",
+    "url": "https://github.com/zhouhj1994/LinDA/blob/af0f62fad83f25a0df272da9ccbec7db49149166/README.md",
+    "quote": "devtools::install_github(\"zhouhj1994/LinDA\")"
+   },
+   "input": {
+    "formats": [
+     "R data frame",
+     "R matrix"
+    ],
+    "url": "https://github.com/zhouhj1994/LinDA/blob/af0f62fad83f25a0df272da9ccbec7db49149166/man/linda.Rd",
+    "quote": "\\item{otu.tab}{data frame or matrix representing observed OTU table. Row: taxa; column: samples."
+   },
+   "output": {
+    "formats": [
+     "R data frame"
+    ],
+    "url": "https://github.com/zhouhj1994/LinDA/blob/af0f62fad83f25a0df272da9ccbec7db49149166/man/linda.Rd",
+    "quote": "\\item{output}{a list of data frames with columns 'baseMean', 'log2FoldChange', 'lfcSE', 'stat', 'pvalue', 'padj', 'reject',"
    }
   },
   "links": {
@@ -3127,6 +4498,51 @@
     ],
     "url": "https://github.com/bcgsc/LINKS/blob/9802a7e1a97e6e4b31e55fbe35f0cc83382b9882/README.md",
     "quote": "Output: A summary of the scaffold layout is provided (.scaffold) as a text file and captures the linking information of successful scaffolds. A fasta file (.scaffold.fa) is generated using that information, placing sized"
+   }
+  },
+  "lncadeep": {
+   "license": {
+    "text": "Free for non-commercial use",
+    "url": "https://github.com/cyang235/LncADeep/blob/2b374e0d6af820ee4b0ddcf812f147f96caa0994/README.md",
+    "quote": "**LncADeep** is freely available for non-commercial use at [http://cqb.pku.edu.cn/ZhuLab/lncadeep](http://cqb.pku.edu.cn/ZhuLab/lncadeep) or [https://github.com/cyang235/LncADeep](https://github.com/cyang235/LncADeep)."
+   },
+   "install": {
+    "text": "Clone the GitHub repository, then install as described in the README",
+    "url": "https://github.com/cyang235/LncADeep/blob/2b374e0d6af820ee4b0ddcf812f147f96caa0994/README.md",
+    "quote": "* [Install LncADeep using git](#install-lncadeep-using-git)"
+   },
+   "input": {
+    "formats": [
+     "fasta"
+    ],
+    "url": "https://github.com/cyang235/LncADeep/blob/2b374e0d6af820ee4b0ddcf812f147f96caa0994/README.md",
+    "quote": "6. LncADeep accepts nucleotide **FASTA sequence** as _input_, e.g.:"
+   }
+  },
+  "localcider": {
+   "license": {
+    "text": "GPL-2.0",
+    "url": "https://github.com/Pappulab/localCIDER/blob/6eea6b5b570e55c2431b2a063135c30c6400467a/LICENSE.txt",
+    "quote": "Version 2, June 1991"
+   },
+   "install": {
+    "text": "pip install localcider",
+    "url": "https://github.com/Pappulab/localCIDER/blob/6eea6b5b570e55c2431b2a063135c30c6400467a/webpage.MD",
+    "quote": "pip install localcider"
+   },
+   "input": {
+    "formats": [
+     "Protein sequence (text)"
+    ],
+    "url": "https://github.com/Pappulab/localCIDER/blob/6eea6b5b570e55c2431b2a063135c30c6400467a/README.md",
+    "quote": "# create a SequenceParameters object with your amino acid sequence"
+   },
+   "output": {
+    "formats": [
+     "PNG"
+    ],
+    "url": "https://github.com/Pappulab/localCIDER/blob/6eea6b5b570e55c2431b2a063135c30c6400467a/webpage.MD",
+    "quote": "`save_phaseDiagramPlot(filename, label='', title='Diagram of states', legendOn=True, xLim=1, yLim=1, fontSize=10, saveFormat='png')` | Generates a `matplotlib` diagram-of-states plot which is then saved to disk. `filenam"
    }
   },
   "lofreq": {
@@ -3171,6 +4587,27 @@
     ],
     "url": "https://github.com/pjedge/longshot/blob/99ace95bada7b360dc338deae65073590d6dc35d/README.md",
     "quote": "-o, --out <VCF> output VCF file with called variants."
+   }
+  },
+  "lrgapcloser": {
+   "license": {
+    "text": "GPL-3.0-or-later",
+    "url": "https://github.com/CAFS-bioinformatics/LR_Gapcloser/blob/156381adec01a5c664edbf5df1d866b5c70e82a1/LICENSE",
+    "quote": "Version 3, 29 June 2007"
+   },
+   "input": {
+    "formats": [
+     "fasta"
+    ],
+    "url": "https://github.com/CAFS-bioinformatics/LR_Gapcloser/blob/156381adec01a5c664edbf5df1d866b5c70e82a1/README.md",
+    "quote": "(1)The scaffold file is required and should be fasta format. The description line or header line, which begins with '>', provides a unique name and/or identifier for the sequence. And the name and/or identifier must not  […] (2)The long reads file is also required and should be fasta format and the reads must be error corrected. If the file is fastq format, it should be converted into fasta format before running the software. <p>"
+   },
+   "output": {
+    "formats": [
+     "fasta"
+    ],
+    "url": "https://github.com/CAFS-bioinformatics/LR_Gapcloser/blob/156381adec01a5c664edbf5df1d866b5c70e82a1/README.md",
+    "quote": "LR_Gapcloser generated a file named as gapclosed.fasta in the sub-directory of \"iteration-3\" of the output directory. <p>"
    }
   },
   "ltr_retriever": {
@@ -3253,6 +4690,39 @@
     "quote": "# Permission is hereby granted, free of charge, to any person obtaining a copy"
    }
   },
+  "mapseq": {
+   "input": {
+    "formats": [
+     "fasta"
+    ],
+    "url": "https://github.com/jfmrod/mapseq/blob/28f75fd192cf50a6bbea5eb2ad1b28431ebed54e/README.md",
+    "quote": "MAPseq takes as input a fasta file with raw sequence data which should have been previously"
+   },
+   "output": {
+    "formats": [
+     "MSEQ",
+     "tsv"
+    ],
+    "url": "https://github.com/jfmrod/mapseq/blob/28f75fd192cf50a6bbea5eb2ad1b28431ebed54e/README.md",
+    "quote": "mapseq rawseqs.fa > rawseqs.fa.mseq […] Generates a tab separated value (tsv) file with the counts for each sample (column wise) and OTU or taxonomic labels (row wise).",
+    "note": "The TSV table is a separate command."
+   }
+  },
+  "mapsplice": {
+   "license": {
+    "text": "Free for non-profit research only",
+    "url": "https://github.com/davidroberson/MapSplice2/blob/6f5d5375064dbf2d7a81a7312b501eeb30bff6be/Copyright.txt",
+    "quote": "modification for non-profit research purposes only provided that"
+   },
+   "output": {
+    "formats": [
+     "sam",
+     "bam"
+    ],
+    "url": "https://github.com/davidroberson/MapSplice2/blob/6f5d5375064dbf2d7a81a7312b501eeb30bff6be/mapsplice.py",
+    "quote": "--bam output alignment in BAM format, default: SAM format."
+   }
+  },
   "marginalign": {
    "license": {
     "text": "MIT",
@@ -3285,6 +4755,76 @@
     ],
     "url": "https://github.com/marbl/Mash/blob/5df1f984a06d568b4c47540042a0e619fd1f7bdd/doc/man/mash-triangle.1",
     "quote": "Output edge list instead of Phylip matrix, with fields [seq1, seq2,"
+   }
+  },
+  "mashmap": {
+   "license": {
+    "text": "Public domain; third-party parts under their own licenses",
+    "url": "https://github.com/marbl/MashMap/blob/1a07d0ea4e2c7c4a97fc92cbc29abc05e8cba7eb/LICENSE.txt",
+    "quote": "This software is \"United States Government Work\" under the terms of the United […] MIT License"
+   },
+   "input": {
+    "formats": [
+     "fasta"
+    ],
+    "url": "https://github.com/marbl/MashMap/blob/1a07d0ea4e2c7c4a97fc92cbc29abc05e8cba7eb/README.md",
+    "quote": "mashmap -r reference.fna -q query.fa"
+   },
+   "output": {
+    "formats": [
+     "PAF"
+    ],
+    "url": "https://github.com/marbl/MashMap/blob/1a07d0ea4e2c7c4a97fc92cbc29abc05e8cba7eb/README.md",
+    "quote": "- The default output file format is now [PAF](https://github.com/lh3/miniasm/blob/master/PAF.md), but the MashMap2 output format can be obtained with the `--legacy` flag. The `id` tag in the PAF output corresponds to the"
+   }
+  },
+  "massytools": {
+   "license": {
+    "text": "Apache-2.0",
+    "url": "https://github.com/Tarskin/MassyTools/blob/6e3c43b9be1a70a6e2af8c29333b9209c3f325b2/LICENSE.txt",
+    "quote": "Apache License"
+   }
+  },
+  "masurca": {
+   "license": {
+    "text": "GPL-3.0-only",
+    "url": "https://github.com/alekseyzimin/masurca/blob/43e485a2485fd2ec358ceb84a354f81fb9b0de45/LICENSE.txt",
+    "quote": "Version 3, 29 June 2007"
+   },
+   "input": {
+    "formats": [
+     "fastq"
+    ],
+    "url": "https://github.com/alekseyzimin/masurca/blob/43e485a2485fd2ec358ceb84a354f81fb9b0de45/README.md",
+    "quote": "This command will run a hybrid assembly, correcting Nanopore reads with Illumina data first. Ilumina paired end reads files must be fastq, can be gzipped, and Nanopore/PacBio data files for the -r option can be fasta or "
+   },
+   "output": {
+    "formats": [
+     "fasta"
+    ],
+    "url": "https://github.com/alekseyzimin/masurca/blob/43e485a2485fd2ec358ceb84a354f81fb9b0de45/README.md",
+    "quote": "The final assembly scaffolds file is under CA/{primary,alternative}.scf.fasta or CA.mr...../{primary,alternative}.scf.fasta if CABOG assembler was used for contigging/scaffolding, which is default, or flye.mr....../assem"
+   }
+  },
+  "mcl": {
+   "license": {
+    "text": "GPL-3.0-only",
+    "url": "https://github.com/micans/mcl/blob/8c99282548e066cebe33926e5c4949aacfc05c64/LICENSE",
+    "quote": "under the terms of version 3 of the GNU General Public License as published"
+   },
+   "input": {
+    "formats": [
+     "Tab-delimited text"
+    ],
+    "url": "https://github.com/micans/mcl/blob/8c99282548e066cebe33926e5c4949aacfc05c64/README.md",
+    "quote": "The quickest way to try out MCL is to provide it with a file that has three tab-separated columns,"
+   },
+   "output": {
+    "formats": [
+     "Tab-delimited text"
+    ],
+    "url": "https://github.com/micans/mcl/blob/8c99282548e066cebe33926e5c4949aacfc05c64/doc/mcl.azm",
+    "quote": "The output is then a file where each line is a cluster of tab-separated"
    }
   },
   "mcode": {
@@ -3414,6 +4954,18 @@
     "quote": "This table must be stored in a text file"
    }
   },
+  "metamapr": {
+   "license": {
+    "text": "GPL-3.0",
+    "url": "https://github.com/dgrapov/MetaMapR/blob/c98465fb02479b9faca3775036fce1a15a869079/LICENSE",
+    "quote": "Version 3, 29 June 2007"
+   },
+   "install": {
+    "text": "Run from R: shiny::runGitHub('MetaMapR','dgrapov')",
+    "url": "https://github.com/dgrapov/MetaMapR/blob/c98465fb02479b9faca3775036fce1a15a869079/README.Rmd",
+    "quote": "shiny::runGitHub('MetaMapR','dgrapov')"
+   }
+  },
   "metawrap": {
    "license": {
     "text": "MIT",
@@ -3436,6 +4988,17 @@
     ],
     "url": "https://github.com/bxlab/metaWRAP/blob/08d8379d0193b0e29785b256b00602f4fdf4b601/Usage_tutorial.md",
     "quote": "You will find the functional annotations of each bin in GFF format in the `FUNCT_ANNOT/bin_funct_annotations` folder […] You will find the assembly file in `ASSEMBLY/final_assembly.fasta`, and the QUAST assembly report html in `ASSEMBLY/assembly_report.html`! […] The output contains several usefull files. First, there is the `bin_abundance_heatmap.png` - a quick heatmap made to visualize the bin abundances across the samples."
+   }
+  },
+  "mfassignr": {
+   "license": {
+    "text": "GPL-2.0",
+    "url": "https://github.com/skschum/MFAssignR/blob/0cde01bac19e044d368883d49f6296d7ebdb7864/LICENSE",
+    "quote": "Version 2, June 1991"
+   },
+   "install": {
+    "conda": "r-mfassignr",
+    "url": "https://github.com/bioconda/bioconda-recipes/blob/186b99bbfd14d4984bf7b0b9df8cc8a4838a2315/recipes/r-mfassignr/meta.yaml"
    }
   },
   "mhcflurry": {
@@ -3638,6 +5201,29 @@
     "text": "BSD-3-Clause",
     "url": "https://github.com/kexinhuang12345/moltrans/blob/47ac16b8c158b080ba6cdaec74cd7aa9c1332b73/LICENSE",
     "quote": "Redistribution and use in source and binary forms, with or without"
+   }
+  },
+  "moods": {
+   "license": {
+    "text": "GPL-3.0-or-later",
+    "url": "https://github.com/jhkorhonen/MOODS/blob/568b8fcfd781af14a505743206dd05923e6cc954/COPYING.GPLv3",
+    "quote": "Version 3, 29 June 2007"
+   },
+   "input": {
+    "formats": [
+     "fasta",
+     "PFM",
+     "ADM"
+    ],
+    "url": "https://github.com/jhkorhonen/MOODS/blob/568b8fcfd781af14a505743206dd05923e6cc954/python/readme.MD",
+    "quote": "python moods-dna.py -m example-data/matrices/*.{pfm,adm} -s example-data/seq/chr1-5k-55k.fa -p 0.0001"
+   },
+   "output": {
+    "formats": [
+     "CSV"
+    ],
+    "url": "https://github.com/jhkorhonen/MOODS/blob/568b8fcfd781af14a505743206dd05923e6cc954/python/scripts/moods-dna.py",
+    "quote": "out_group.add_argument('--sep', metavar='S', action='store', dest='sep', default=\",\", help='set field separator in out (default \",\")')"
    }
   },
   "mordred": {
@@ -3896,6 +5482,34 @@
     "quote": "* A file called something.final.txt. This file contains a table with the final parameter estimates."
    }
   },
+  "mtoolbox": {
+   "license": {
+    "text": "GPL-3.0",
+    "url": "https://github.com/mitoNGS/MToolBox/blob/b52269e98c694d3e4ba25eb80f27b74b48985ddb/LICENCE.txt",
+    "quote": "Version 3, 29 June 2007"
+   },
+   "install": {
+    "text": "Download from GitHub, then run ./install.sh",
+    "url": "https://github.com/mitoNGS/MToolBox/blob/b52269e98c694d3e4ba25eb80f27b74b48985ddb/MToolBox/README.txt",
+    "quote": "then, from the MToolBox folder, run the install.sh script:"
+   },
+   "input": {
+    "formats": [
+     "fastq",
+     "fasta"
+    ],
+    "url": "https://github.com/mitoNGS/MToolBox/blob/b52269e98c694d3e4ba25eb80f27b74b48985ddb/MToolBox/README.txt",
+    "quote": "- fastq.gz is a further possible input format file. Installation of zlib libraries is therefore required. […] - added the possibility to use fasta inputs to perform haplogroup prediction and functional annotation."
+   },
+   "output": {
+    "formats": [
+     "vcf",
+     "CSV"
+    ],
+    "url": "https://github.com/mitoNGS/MToolBox/blob/b52269e98c694d3e4ba25eb80f27b74b48985ddb/MToolBox/README.txt",
+    "quote": "- VCFoutput.py to report variants in the VCF file (version 4.0). It invokes the vcf module (elease 0.60 PyVCF; https://githubcom/jamescasbon/PyVCF/); […] - mt_classification_best_results.csv reports for each sequence the best haplogroup prediction. If the sorting results in more than one best haplogroup prediction with equal probability, the output will enclose all of the"
+   }
+  },
   "mummer": {
    "license": {
     "text": "Artistic-2.0",
@@ -3955,6 +5569,28 @@
     ],
     "url": "https://raw.githubusercontent.com/getzlab/MutSig2CV/master/README.md",
     "quote": "### `final_analysis_set.maf`"
+   }
+  },
+  "mykrobe": {
+   "license": {
+    "text": "MIT",
+    "url": "https://github.com/mykrobe-tools/mykrobe/blob/110b4c76120b15750a44991bff4fd961de3b07d7/LICENSE",
+    "quote": "Permission is hereby granted, free of charge, to any person obtaining a copy"
+   },
+   "input": {
+    "formats": [
+     "fastq"
+    ],
+    "url": "https://github.com/mykrobe-tools/mykrobe/blob/110b4c76120b15750a44991bff4fd961de3b07d7/README.md",
+    "quote": "--seq reads.fq.gz"
+   },
+   "output": {
+    "formats": [
+     "JSON",
+     "CSV"
+    ],
+    "url": "https://github.com/mykrobe-tools/mykrobe/blob/110b4c76120b15750a44991bff4fd961de3b07d7/README.md",
+    "quote": "**Run** on Mtb, making a JSON file of results: […] (It is possible to output most of the results as CSV, but some information is lost (does not fit easily"
    }
   },
   "mzr": {
@@ -4080,11 +5716,65 @@
     "quote": "The assembled contigs are in the file `./ecoli/4-fsa/contigs.fasta`."
    }
   },
+  "nextflow": {
+   "license": {
+    "text": "Apache-2.0",
+    "url": "https://github.com/nextflow-io/nextflow/blob/6d576f3581659ecc05f416636fcc40e7d9772bf2/COPYING",
+    "quote": "Apache License"
+   }
+  },
   "nextgenmap": {
    "license": {
     "text": "MIT",
     "url": "https://github.com/cibiv/NextGenMap/blob/33e92fbad3e20c677e3f0a4f675ccda5a275e62a/LICENSE",
     "quote": "Permission is hereby granted, free of charge, to any person obtaining a copy"
+   }
+  },
+  "nglview": {
+   "license": {
+    "text": "MIT",
+    "url": "https://github.com/arose/nglview/blob/cc40cd55db5d48a108135ac771eb29c45dcfeb77/LICENSE",
+    "quote": "Permission is hereby granted, free of charge, to any person obtaining a copy"
+   },
+   "input": {
+    "formats": [
+     "pdb",
+     "GRO",
+     "Mol2",
+     "SDF",
+     "DX"
+    ],
+    "url": "https://github.com/arose/nglview/blob/cc40cd55db5d48a108135ac771eb29c45dcfeb77/README.md",
+    "quote": "| `show_file(path)` | Shows any NGL supported file formats (pdb, gro, mol2, sdf, dx, ..) in `path` |",
+    "note": "Main formats only; the documentation lists more."
+   }
+  },
+  "ngsutils": {
+   "license": {
+    "text": "BSD-3-Clause",
+    "url": "https://github.com/ngsutils/ngsutils/blob/417e90dc1918fb553dd84990f2c54bd8cea8f44d/LICENSE",
+    "quote": "Redistribution and use in source and binary forms, with or without […] without specific prior written permission."
+   },
+   "input": {
+    "formats": [
+     "bam",
+     "bed",
+     "fastq",
+     "gtf"
+    ],
+    "url": "https://github.com/ngsutils/ngsutils/blob/417e90dc1918fb553dd84990f2c54bd8cea8f44d/README.md",
+    "quote": "Scripts for manipulating and analyzing BAM files […] Scripts for manipulating and creating BED files […] `fastqutils command {options} filename` […] `gtfutils command {options} filename`"
+   },
+   "output": {
+    "formats": [
+     "bed",
+     "bedgraph",
+     "fasta",
+     "fastq"
+    ],
+    "url": "https://github.com/ngsutils/ngsutils/blob/417e90dc1918fb553dd84990f2c54bd8cea8f44d/README.md",
+    "quote": "* tobed - Convert reads to BED6 […] * tobedgraph - Convert reads to BedGraph […] * tofasta - Convert reads to FASTA […] * tofastq - Convert reads to FASTQ",
+    "note": "Depends on the command."
    }
   },
   "nichenet": {
@@ -4097,6 +5787,38 @@
     "text": "R package from GitHub: devtools::install_github(\"saeyslab/nichenetr\")",
     "url": "https://github.com/saeyslab/nichenetr/blob/66f90d5eeafef280b2b2f339b3fd70ffec1781dd/README.md",
     "quote": "devtools::install_github(\"saeyslab/nichenetr\")"
+   }
+  },
+  "npscarf": {
+   "install": {
+    "text": "Install the Japsa package from GitHub",
+    "url": "https://github.com/mdcao/npScarf/blob/f27dff6ee75a681debb1b8bbd6883444782d1ea9/README.md",
+    "quote": "$ git clone https://github.com/mdcao/japsa […] *npScarf* module is bundled within the [Japsa package](http://mdcao.github.io/japsa/)."
+   }
+  },
+  "nucleoatac": {
+   "license": {
+    "text": "MIT",
+    "url": "https://github.com/alecethell/NucleoATAC/blob/a56e741b2fb24bc16734ffc0d4d1729d8a7180c1/LICENSE",
+    "quote": "Permission is hereby granted, free of charge, to any person obtaining a copy"
+   },
+   "input": {
+    "formats": [
+     "bam",
+     "bed",
+     "fasta"
+    ],
+    "url": "https://github.com/alecethell/NucleoATAC/blob/a56e741b2fb24bc16734ffc0d4d1729d8a7180c1/docs/nucleoatac.md",
+    "quote": "1) Bam file with aligned reads. These generally will be filtered for reads not mapping to mitochondria & reads with high mapping quality. […] 2) Fasta file with genome used in alignment. This file must be indexed (using [samtools](http://www.htslib.org/) faidx) […] 3) Sorted bed file with regions for which nucleosome analysis is to be performed. These regions will generally be broad open-chromatin regions (i.e. regions called by MACS2 with the --broad flag). It is potentially advis"
+   },
+   "output": {
+    "formats": [
+     "bed",
+     "bedgraph",
+     "Text"
+    ],
+    "url": "https://github.com/alecethell/NucleoATAC/blob/a56e741b2fb24bc16734ffc0d4d1729d8a7180c1/docs/nucleoatac.md",
+    "quote": "* *output_basename.nucpos.bed.gz*: Nucleosome dyad calls text file. Columns are: (1) chrom, (2) dyad position (0-based), (3) dyad position(1-based), (4) z-score, (5) nucleosome occupancy estimate (6) lower bound for nucl […] * *output_basename.occ.bedgraph.gz*: Bedgraph track with nucleosome occupancy score […] * *output_basename.nuc_dist.txt* and *output_basename.nuc_dist.eps*: text file and EPS plot with estimate of fragment size at nucleosomes"
    }
   },
   "oases": {
@@ -4119,6 +5841,50 @@
     ],
     "url": "https://github.com/dzerbino/oases/blob/011e554ed5d79b5c0b79b6a3d74ce6a1a52fcd70/doc/manual/OasesManual.tex",
     "quote": "Oases produces two output files. The predicted transcript sequences can be found in \\emph{transcripts.fa} and the file \\emph{contig-ordering.txt} explains the composition of these transcripts, see below."
+   }
+  },
+  "omnipose": {
+   "license": {
+    "text": "Free for non-commercial use only",
+    "url": "https://github.com/kevinjohncutler/omnipose/blob/d41c3e65d5a946221ceb15e03d84343446415a2e/LICENSE",
+    "quote": "1. The software is used solely for noncommercial purposes. For commercial use rights, contact University of Washington, CoMotion, at license@uw.edu."
+   },
+   "install": {
+    "text": "pip install omnipose",
+    "url": "https://github.com/kevinjohncutler/omnipose/blob/d41c3e65d5a946221ceb15e03d84343446415a2e/README.rst",
+    "quote": "pip install omnipose"
+   },
+   "output": {
+    "formats": [
+     "NumPy arrays",
+     "PNG",
+     "TIFF"
+    ],
+    "url": "https://github.com/kevinjohncutler/omnipose/blob/d41c3e65d5a946221ceb15e03d84343446415a2e/docs/outputs.rst",
+    "quote": "``*_seg.npy`` files have the following fields: […] You can save masks to PNG in the GUI. Be aware that the GUI will save the masks in the format being displayed,"
+   }
+  },
+  "oncotator": {
+   "license": {
+    "text": "Free for academic non-commercial research only",
+    "url": "https://github.com/broadinstitute/oncotator/blob/d5ac82faa806e6c38f51d3207fa5355dc4cdc26c/LICENSE",
+    "quote": "FOR ACADEMIC NON-COMMERCIAL RESEARCH PURPOSES ONLY"
+   },
+   "input": {
+    "formats": [
+     "MAFLITE",
+     "vcf"
+    ],
+    "url": "https://github.com/broadinstitute/oncotator/blob/d5ac82faa806e6c38f51d3207fa5355dc4cdc26c/oncotator/Oncotator.py",
+    "quote": "oncotator -v --input_format=MAFLITE --output_format=TCGAMAF myInputFile.maflite myOutputFile.maf.annotated hg19 […] parser.add_argument('--collapse-filter-cols', dest=\"collapse_filter_cols\", action='store_true', help=\"Render FILTER columns from VCF input as single 'filter' column when using TCGAMAF ouput option.\")"
+   },
+   "output": {
+    "formats": [
+     "TCGA MAF",
+     "vcf"
+    ],
+    "url": "https://github.com/broadinstitute/oncotator/blob/d5ac82faa806e6c38f51d3207fa5355dc4cdc26c/oncotator/Oncotator.py",
+    "quote": "oncotator -v --input_format=MAFLITE --output_format=TCGAMAF myInputFile.maflite myOutputFile.maf.annotated hg19 […] help=\"Forces the VCF output renderer to populate the output genotypes as heterozygous. This option should only be used when converting a MAFLITE to a VCF; otherwise, the option has no effect. [default: %s]\" % \"false\")"
    }
   },
   "openmm": {
@@ -4226,6 +5992,50 @@
     "quote": "* `nameOrId` [`id`] determines whether the individual locus ID string of numbers is output, or the name based on the query sequence in the files `binary_table.txt` and `snp_table.txt`."
    }
   },
+  "parsnip": {
+   "license": {
+    "text": "MIT",
+    "url": "https://github.com/RedaRawi/PaRSnIP/blob/5a6ad313864fa526c77e0301b45fb4c1aa153d13/LICENSE",
+    "quote": "Permission is hereby granted, free of charge, to any person obtaining a copy"
+   },
+   "input": {
+    "formats": [
+     "fasta"
+    ],
+    "url": "https://github.com/RedaRawi/PaRSnIP/blob/5a6ad313864fa526c77e0301b45fb4c1aa153d13/README.md",
+    "quote": "1. Protein sequence of interest in fasta format (https://en.wikipedia.org/wiki/FASTA_format)"
+   },
+   "output": {
+    "formats": [
+     "Text"
+    ],
+    "url": "https://github.com/RedaRawi/PaRSnIP/blob/5a6ad313864fa526c77e0301b45fb4c1aa153d13/README.md",
+    "quote": "Probability that the protein test sequence is soluble will be saved in file result.txt"
+   }
+  },
+  "pastml": {
+   "license": {
+    "text": "GPL-3.0-or-later",
+    "url": "https://github.com/evolbioinfo/pastml/blob/03abc1e3cd65f7d68f18c30f6601a2c2b2f980cd/LICENSE",
+    "quote": "Version 3, 29 June 2007"
+   },
+   "input": {
+    "formats": [
+     "newick",
+     "CSV",
+     "Tab-delimited text"
+    ],
+    "url": "https://github.com/evolbioinfo/pastml/blob/03abc1e3cd65f7d68f18c30f6601a2c2b2f980cd/README.md",
+    "quote": "As an input, one needs to provide a **rooted** phylogenetical tree in [newick](https://en.wikipedia.org/wiki/Newick_format) format, […] in tab-delimited (by default) or csv format (to be specified with *--data_sep ,* option)."
+   },
+   "output": {
+    "formats": [
+     "html"
+    ],
+    "url": "https://github.com/evolbioinfo/pastml/blob/03abc1e3cd65f7d68f18c30f6601a2c2b2f980cd/README.md",
+    "quote": "The result is then visualised as a zoomable html map."
+   }
+  },
   "pathfindr": {
    "license": {
     "text": "MIT",
@@ -4281,6 +6091,28 @@
     "text": "GPL-2.0 and LGPL",
     "url": "https://github.com/bioconda/bioconda-recipes/blob/186b99bbfd14d4984bf7b0b9df8cc8a4838a2315/recipes/tpp/meta.yaml",
     "quote": "license: GPL v. 2.0 and LGPL"
+   }
+  },
+  "pftools": {
+   "license": {
+    "text": "GPL-2.0-or-later",
+    "url": "https://github.com/sib-swiss/pftools3/blob/46ab694284e7494e69b9ed5e65ded752e705f0cc/LICENSE",
+    "quote": "Version 2, June 1991"
+   },
+   "input": {
+    "formats": [
+     "fasta"
+    ],
+    "url": "https://github.com/sib-swiss/pftools3/blob/46ab694284e7494e69b9ed5e65ded752e705f0cc/man/pfscan.1",
+    "quote": "Input sequence is in Pearson/Fasta format."
+   },
+   "output": {
+    "formats": [
+     "fasta"
+    ],
+    "url": "https://github.com/sib-swiss/pftools3/blob/46ab694284e7494e69b9ed5e65ded752e705f0cc/man/pfscan.1",
+    "quote": "The output is a Pearson/Fasta-formatted sequence library containing",
+    "note": "Depends on the options."
    }
   },
   "phaser": {
@@ -4451,6 +6283,28 @@
     "quote": "If specified, a vcf file will be generated […] If specified, a file listing changes in the <output>.fasta will be generated."
    }
   },
+  "pirs": {
+   "license": {
+    "text": "GPL-2.0",
+    "url": "https://github.com/galaxy001/pirs/blob/bee9b594f4d0e10580aae77ec411cecec4a77219/COPYING",
+    "quote": "Version 2, June 1991"
+   },
+   "input": {
+    "formats": [
+     "fasta"
+    ],
+    "url": "https://github.com/galaxy001/pirs/blob/bee9b594f4d0e10580aae77ec411cecec4a77219/README",
+    "quote": "heterozygosity introduced. REFERENCE specifies a FASTA file containing"
+   },
+   "output": {
+    "formats": [
+     "fastq",
+     "fasta"
+    ],
+    "url": "https://github.com/galaxy001/pirs/blob/bee9b594f4d0e10580aae77ec411cecec4a77219/README",
+    "quote": "the output FASTQ files containing the simulated reads […] the output FASTA file containing the diploid copy"
+   }
+  },
   "plastid_genome_annotator": {
    "license": {
     "text": "GPL-3.0",
@@ -4478,6 +6332,21 @@
     "quote": "[-l -log] optional: (default: warning) log file name containing warning information for annotated GenBank-formatted file(s)."
    }
   },
+  "platon": {
+   "license": {
+    "text": "GPL-3.0",
+    "url": "https://github.com/oschwengers/platon/blob/642942abf609588b02ae40d58eced05931ebfc1d/LICENSE",
+    "quote": "Version 3, 29 June 2007"
+   },
+   "output": {
+    "formats": [
+     "JSON",
+     "tsv"
+    ],
+    "url": "https://github.com/oschwengers/platon/blob/642942abf609588b02ae40d58eced05931ebfc1d/README.md",
+    "quote": "- `<prefix>`.json: comprehensive results and information on each single plasmid contig. […] - `<prefix>`.tsv: dense information as printed to STDOUT (see above)"
+   }
+  },
   "plink": {
    "input": {
     "formats": [
@@ -4500,6 +6369,37 @@
     ],
     "url": "https://www.cog-genomics.org/plink/1.9/data",
     "quote": "creates a new PLINK 1 binary fileset"
+   }
+  },
+  "plncpro": {
+   "license": {
+    "text": "GPL-3.0-or-later",
+    "url": "https://github.com/urmi-21/PLncPRO/blob/9270d15b768b294f099b0bdc70fa059a1c646dfc/LICENSE",
+    "quote": "the Free Software Foundation, either version 3 of the License, or"
+   }
+  },
+  "plotsr": {
+   "license": {
+    "text": "MIT",
+    "url": "https://github.com/schneebergerlab/plotsr/blob/d2da00875c96a34dd758487f3967fa223228843d/LICENSE",
+    "quote": "Permission is hereby granted, free of charge, to any person obtaining a copy"
+   },
+   "input": {
+    "formats": [
+     "SyRI output",
+     "bed",
+     "GFF",
+     "bedgraph"
+    ],
+    "url": "https://github.com/schneebergerlab/plotsr/blob/d2da00875c96a34dd758487f3967fa223228843d/README.md",
+    "quote": "| `*syri.filtered.out` | Pairwise structural annotation information between genomes | […] * GFF/BED/bedGraph files for adding tracks to the visualisation, like the tracks for genes and SNPs in the [example](Example) plot above."
+   },
+   "output": {
+    "formats": [
+     "PNG"
+    ],
+    "url": "https://github.com/schneebergerlab/plotsr/blob/d2da00875c96a34dd758487f3967fa223228843d/README.md",
+    "quote": "-o output_plot.png \\"
    }
   },
   "plumed": {
@@ -4533,6 +6433,13 @@
     "quote": "This command can be used to output quantities to a file. The following demonstrates a very"
    }
   },
+  "pol3scan": {
+   "license": {
+    "text": "GPL-2.0",
+    "url": "https://github.com/Percud/Pol3scan/blob/f2053d50bbb759968cfee76643bdc9f77f3d445c/LICENSE",
+    "quote": "Version 2, June 1991"
+   }
+  },
   "polyphen-2": {
    "install": {
     "text": "Download polyphen-2.2.3r408.tar.gz and follow INSTALL",
@@ -4551,6 +6458,18 @@
     ],
     "url": "http://genetics.bwh.harvard.edu/pph2/",
     "quote": "Please, use the form below to submit your query."
+   }
+  },
+  "popitam": {
+   "license": {
+    "text": "GPL-2.0",
+    "url": "https://github.com/chernan/popitam/blob/07205ebe5273295a6ee5235e8d4b99b7c824bee7/Licence.md",
+    "quote": "Version 2, June 1991"
+   },
+   "install": {
+    "text": "Get the code from GitHub, then build with make all",
+    "url": "https://github.com/chernan/popitam/blob/07205ebe5273295a6ee5235e8d4b99b7c824bee7/docs/readmeInstallation.txt",
+    "quote": "1) Make a checkout of Popitam's code […] make all"
    }
   },
   "poplddecay": {
@@ -4581,6 +6500,26 @@
     ],
     "url": "https://github.com/johnlees/PopPUNK/blob/ca63bdae3e4529defb7db36663553e2f4c50689f/docs/model_fitting.rst",
     "quote": "- A ``_clusters.csv`` file, which gives the VLKC (strain) for each sample in the database."
+   }
+  },
+  "pride_converter": {
+   "license": {
+    "text": "Apache-2.0",
+    "url": "https://github.com/PRIDE-Toolsuite/pride-converter-2/blob/e44d6708995d0ec505c52ea2a26836ac7fca7d46/pride-converter/LICENSE-2.0.txt",
+    "quote": "Apache License"
+   },
+   "install": {
+    "text": "Download the zip file from the official site",
+    "url": "https://github.com/PRIDE-Toolsuite/pride-converter-2/blob/e44d6708995d0ec505c52ea2a26836ac7fca7d46/README.md",
+    "quote": "[<img src=\"https://raw.githubusercontent.com/PRIDE-Toolsuite/pride-inspector/master/wiki/download.png\">](http://www.ebi.ac.uk/pride/resources/tools/converter-2/latest/pride-converter-2.zip)"
+   },
+   "output": {
+    "formats": [
+     "PRIDE XML",
+     "mzTab"
+    ],
+    "url": "https://github.com/PRIDE-Toolsuite/pride-converter-2/blob/e44d6708995d0ec505c52ea2a26836ac7fca7d46/README.md",
+    "quote": "The PRIDE Converter 2 application will convert MS search result files containing identification and spectra into PRIDE XML. […] The PRIDE mzTab Generator will produce skeleton mzTab files from MS search results files. These skeleton files require either manual or scripted editing to add quantitation and/or gel information."
    }
   },
   "primer3": {
@@ -4689,6 +6628,13 @@
     "quote": "A matrix with samples in rows and pathways in columns. In case"
    }
   },
+  "proksee": {
+   "license": {
+    "text": "Apache-2.0",
+    "url": "https://github.com/proksee-project/proksee-cmd/blob/c5a6650e062028137171cee968ad96cbbb9e7315/LICENSE",
+    "quote": "Apache License"
+   }
+  },
   "proteinprophet": {
    "install": {
     "conda": "tpp",
@@ -4699,6 +6645,18 @@
     "text": "GPL-2.0 and LGPL",
     "url": "https://github.com/bioconda/bioconda-recipes/blob/186b99bbfd14d4984bf7b0b9df8cc8a4838a2315/recipes/tpp/meta.yaml",
     "quote": "license: GPL v. 2.0 and LGPL"
+   }
+  },
+  "proteoformer": {
+   "license": {
+    "text": "GPL-3.0-or-later",
+    "url": "https://github.com/Biobix/proteoformer/blob/d9478abedcb05a97eb7ed2b991a78bd4b52198ba/README.md",
+    "quote": "the Free Software Foundation, either version 3 of the License, or"
+   },
+   "install": {
+    "text": "Clone the GitHub repository and create the conda environment",
+    "url": "https://github.com/Biobix/proteoformer/blob/d9478abedcb05a97eb7ed2b991a78bd4b52198ba/README.md",
+    "quote": "conda env create -f Dependency_envs/proteoformer.yml"
    }
   },
   "proteowizard": {
@@ -4805,6 +6763,55 @@
     "quote": "INFO: Creating output in formats: ['excel', 'tab', 'html'] […] -o tests/test_ANIm_output/ -g --gformat png,pdf,eps \\"
    }
   },
+  "pybiomed": {
+   "license": {
+    "text": "BSD-3-Clause",
+    "url": "https://github.com/gadsbyfly/PyBioMed/blob/45440d8a70b2aa2818762ceadb499dd3a1df90bc/LICENSE.txt",
+    "quote": "Redistribution and use in source and binary forms, with or without"
+   },
+   "install": {
+    "text": "Download from GitHub, then run python setup.py install",
+    "url": "https://github.com/gadsbyfly/PyBioMed/blob/45440d8a70b2aa2818762ceadb499dd3a1df90bc/README.md",
+    "quote": "PyBioMed has been successfully tested on Linux and Windows systems. After installing RDKit and pybel successfully, The author could download the PyBioMed package via [GitHub](https://codeload.github.com/gadsbyfly/PyBioMe […] 4. python setup.py install"
+   },
+   "input": {
+    "formats": [
+     "SDF",
+     "MOL",
+     "InChI",
+     "SMILES",
+     "pdb"
+    ],
+    "url": "https://github.com/gadsbyfly/PyBioMed/blob/45440d8a70b2aa2818762ceadb499dd3a1df90bc/PyBioMed/doc/User_guide.rst",
+    "quote": "The :mod:`Getmol` module also provides the tool to read molecules in different formats including SDF, Mol, InChi and Smiles. […] >>> seq = GetProtein.GetSeqFromPDB('1atp.pdb')"
+   }
+  },
+  "pyfeat": {
+   "license": {
+    "text": "GPL-3.0",
+    "url": "https://github.com/mrzResearchArena/PyFeat/blob/0fe014b790ac86ece0246ca868fb402dc68cc055/LICENSE",
+    "quote": "Version 3, 29 June 2007"
+   },
+   "install": {
+    "text": "Clone the GitHub repository",
+    "url": "https://github.com/mrzResearchArena/PyFeat/blob/0fe014b790ac86ece0246ca868fb402dc68cc055/README.md",
+    "quote": "- Clone over HTTPS: `user@machine:~$ git clone https://github.com/mrzResearchArena/PyFeat.git `"
+   },
+   "input": {
+    "formats": [
+     "fasta"
+    ],
+    "url": "https://github.com/mrzResearchArena/PyFeat/blob/0fe014b790ac86ece0246ca868fb402dc68cc055/README.md",
+    "quote": "user@machine:~$ python main.py --sequenceType=DNA --fullDataset=1 --optimumDataset=1 --fasta=/home/user/PyFeat/Datasets/DNA/FASTA.txt --label=/home/user/PyFeat/Datasets/DNA/Labels.txt --kTuple=3 --kGap=5 --pseudoKNC=1 --"
+   },
+   "output": {
+    "formats": [
+     "CSV"
+    ],
+    "url": "https://github.com/mrzResearchArena/PyFeat/blob/0fe014b790ac86ece0246ca868fb402dc68cc055/README.md",
+    "quote": "**Note #1:** It will generate a full dataset named **fullDataset.csv** (if -full=1 `or,` --fullDataset==1) <br>"
+   }
+  },
   "pymbar": {
    "license": {
     "text": "MIT",
@@ -4858,6 +6865,35 @@
     ],
     "url": "https://github.com/mgalardini/pyseer/blob/ee019c365c9436d98af1200acc378ce0b84e87c2/docs/usage.rst",
     "quote": "``--vcf``, ``--kmers`` or ``--pres`` as this is read again to output the selected variants. pyseer will"
+   }
+  },
+  "qapa": {
+   "license": {
+    "text": "GPL-3.0",
+    "url": "https://github.com/morrislab/qapa/blob/f9f59c75d40339e55559554d8512cb062e813932/LICENSE",
+    "quote": "Version 3, 29 June 2007"
+   },
+   "install": {
+    "text": "Clone the GitHub repository, then install as described in the README",
+    "url": "https://github.com/morrislab/qapa/blob/f9f59c75d40339e55559554d8512cb062e813932/README.md",
+    "quote": "git clone https://github.com/morrislab/qapa.git"
+   },
+   "input": {
+    "formats": [
+     "bed",
+     "genePred",
+     "fasta"
+    ],
+    "url": "https://github.com/morrislab/qapa/blob/f9f59c75d40339e55559554d8512cb062e813932/README.md",
+    "quote": "qapa build --db ensembl_identifiers.txt -o custom_sites.bed custom_genes.genePred > output_utrs.bed […] qapa fasta -f genome.fa output_utrs.bed output_sequences.fa"
+   },
+   "output": {
+    "formats": [
+     "bed",
+     "fasta"
+    ],
+    "url": "https://github.com/morrislab/qapa/blob/f9f59c75d40339e55559554d8512cb062e813932/README.md",
+    "quote": "Results will be saved in the file `output_utrs.bed` (default is STDOUT). […] qapa fasta -f genome.fa output_utrs.bed output_sequences.fa"
    }
   },
   "qiime": {
@@ -4932,6 +6968,54 @@
     "note": "For the cis command. Other commands differ."
    }
   },
+  "quasirecomb": {
+   "license": {
+    "text": "GPL-3.0",
+    "url": "https://github.com/cbg-ethz/QuasiRecomb/blob/29eccc45ebedb1b08d170e2747fbe864f63801f4/COPYING",
+    "quote": "Version 3, 29 June 2007"
+   },
+   "input": {
+    "formats": [
+     "bam",
+     "sam"
+    ],
+    "url": "https://github.com/cbg-ethz/QuasiRecomb/blob/29eccc45ebedb1b08d170e2747fbe864f63801f4/README.md",
+    "quote": "- Input data can be in BAM or SAM format"
+   },
+   "output": {
+    "formats": [
+     "fasta"
+    ],
+    "url": "https://github.com/cbg-ethz/QuasiRecomb/blob/29eccc45ebedb1b08d170e2747fbe864f63801f4/README.md",
+    "quote": "The reconstructed DNA haplotype distribution quasispecies.fasta will be saved in the working directory."
+   }
+  },
+  "quip": {
+   "license": {
+    "text": "BSD-3-Clause",
+    "url": "https://github.com/dcjones/quip/blob/9165bb5ac17a2cf2822e437df573487d7adfa1cc/COPYING",
+    "quote": "Redistribution and use in source and binary forms, with or without […] derived from this software without specific prior written permission."
+   },
+   "input": {
+    "formats": [
+     "fastq",
+     "sam",
+     "bam"
+    ],
+    "url": "https://github.com/dcjones/quip/blob/9165bb5ac17a2cf2822e437df573487d7adfa1cc/quip.1",
+    "quote": "input and output in the FASTQ and SAM/BAM formats."
+   },
+   "output": {
+    "formats": [
+     "QP",
+     "fastq",
+     "sam",
+     "bam"
+    ],
+    "url": "https://github.com/dcjones/quip/blob/9165bb5ac17a2cf2822e437df573487d7adfa1cc/quip.1",
+    "quote": "input and output in the FASTQ and SAM/BAM formats. […] a file named \\f[I]reads.fastq.qp\\f[] will be output in FASTQ format."
+   }
+  },
   "qupath": {
    "install": {
     "text": "Download from GitHub releases",
@@ -4989,6 +7073,13 @@
     "quote": "Churchill's, QTAB, MapQTL format.} […] Mapmaker format: Data is written to two files. […] QTL Cartographer format: Data is written to two files. Suppose […] Comma-delimited formats: a single csv file is created in the formats"
    }
   },
+  "ragoo": {
+   "license": {
+    "text": "MIT",
+    "url": "https://github.com/malonge/RaGOO/blob/9a502c5a5a82c0836fbb373a83877975713d6446/LICENSE",
+    "quote": "Permission is hereby granted, free of charge, to any person obtaining a copy"
+   }
+  },
   "ragtag": {
    "license": {
     "text": "MIT",
@@ -5015,6 +7106,21 @@
    "install": {
     "conda": "r-ramclustr",
     "url": "https://github.com/bioconda/bioconda-recipes/blob/186b99bbfd14d4984bf7b0b9df8cc8a4838a2315/recipes/r-ramclustr/meta.yaml"
+   }
+  },
+  "ratt": {
+   "license": {
+    "text": "GPL-3.0",
+    "url": "https://github.com/ThomasDOtto/ratt/blob/183075b841973fa351f319df9b7737d95974ec56/LICENSE",
+    "quote": "Version 3, 29 June 2007"
+   },
+   "input": {
+    "formats": [
+     "EMBL format",
+     "fasta"
+    ],
+    "url": "https://github.com/ThomasDOtto/ratt/blob/183075b841973fa351f319df9b7737d95974ec56/README.md",
+    "quote": "These files must be in EMBL format. […] : Name of multi-fasta file containing the reference sequences corresponding to the EMBL annotation files."
    }
   },
   "raxml": {
@@ -5086,6 +7192,15 @@
     "quote": "All outputs are opt out. By default, CSV of the summaries are written out, gzipped demultiplexed FATQ files are written out, and a PAF file of the alignments is written out. […] usage: readfish stats [-h] [--log-level LOG-LEVEL] [--log-format LOG-FORMAT] [--log-file LOG-FILE] [--no-paf-out] [--no-demultiplex] [--no-csv] [--prom]"
    }
   },
+  "reago": {
+   "input": {
+    "formats": [
+     "fasta"
+    ],
+    "url": "https://github.com/chengyuan/reago-1.1/blob/e89836a95ff6404b8a060b46f358a27bed6ed874/README.md",
+    "quote": "Input: Paired-end metagenomic reads in FASTA format"
+   }
+  },
   "reditools": {
    "license": {
     "text": "CC BY-NC 4.0 (non-commercial use only)",
@@ -5152,6 +7267,30 @@
     "quote": "The output of RepeatScout is a FASTA file containing the consensus sequences of the repeat families identified."
    }
   },
+  "revbayes": {
+   "license": {
+    "text": "GPL-3.0-or-later",
+    "url": "https://github.com/revbayes/revbayes/blob/3969edb45c44f997a55c61d99bae116ba18f71c3/README.md",
+    "quote": "RevBayes is free software released under the GPL license, version 3."
+   },
+   "input": {
+    "formats": [
+     "Nexus format",
+     "PHYLIP format",
+     "newick"
+    ],
+    "url": "https://github.com/revbayes/revbayes/blob/3969edb45c44f997a55c61d99bae116ba18f71c3/help/md/readTrees.md",
+    "quote": "Reads trees from a file containing trees (Nexus, Phylip or Newick accepted), or from a string containing Newick representations of trees."
+   },
+   "output": {
+    "formats": [
+     "Nexus format"
+    ],
+    "url": "https://github.com/revbayes/revbayes/blob/3969edb45c44f997a55c61d99bae116ba18f71c3/help/md/writeNexus.md",
+    "quote": "Function for writing a Nexus file.",
+    "note": "Only the Nexus writer is confirmed so far."
+   }
+  },
   "rhizovision-explorer": {
    "license": {
     "text": "GPL-3.0",
@@ -5176,6 +7315,27 @@
     ],
     "url": "https://github.com/noble-research-institute/RhizoVisionExplorer/blob/a299a1a70456158df51f351fc2b9a35db2ca9469/example_usage.md",
     "quote": "# Specify output CSV file"
+   }
+  },
+  "riblast": {
+   "license": {
+    "text": "MIT",
+    "url": "https://github.com/fukunagatsu/RIblast/blob/ae164d251d70958212c403177a4494c2a58a85d7/LICENSE",
+    "quote": "Permission is hereby granted, free of charge, to any person obtaining a copy"
+   },
+   "input": {
+    "formats": [
+     "fasta"
+    ],
+    "url": "https://github.com/fukunagatsu/RIblast/blob/ae164d251d70958212c403177a4494c2a58a85d7/README.md",
+    "quote": "-i STR RNA sequences in FASTA format"
+   },
+   "output": {
+    "formats": [
+     "Text"
+    ],
+    "url": "https://github.com/fukunagatsu/RIblast/blob/ae164d251d70958212c403177a4494c2a58a85d7/README.md",
+    "quote": "An interaction is expressed in five columns.The first, second, third, fourth and fifth column of an interaction describes intearction id, name of query RNA, name of target RNA, interaction energy of the interaction, and "
    }
   },
   "rmaexpress": {
@@ -5220,6 +7380,64 @@
     "quote": "- `[AS_Event].MATS.JC.txt`: Final output that contains the list of events and read counts. Only splice junction reads are counted."
    }
   },
+  "rna-seqc": {
+   "license": {
+    "text": "BSD-3-Clause",
+    "url": "https://github.com/broadinstitute/rnaseqc/blob/05274873bb2f606c9e2e6eae659242f3fb427b9f/LICENSE",
+    "quote": "RNA-SeQC is licensed under the following BSD 3-clause license:"
+   },
+   "input": {
+    "formats": [
+     "bam",
+     "sam",
+     "gtf"
+    ],
+    "url": "https://github.com/broadinstitute/rnaseqc/blob/05274873bb2f606c9e2e6eae659242f3fb427b9f/README.md",
+    "quote": "bam The input SAM/BAM file containing reads […] gtf The input GTF file containing features"
+   },
+   "output": {
+    "formats": [
+     "tsv",
+     "GCT"
+    ],
+    "url": "https://github.com/broadinstitute/rnaseqc/blob/05274873bb2f606c9e2e6eae659242f3fb427b9f/README.md",
+    "quote": "* {sample}.metrics.tsv : A tab-delimited list of (Statistic, Value) pairs of all statistics and metrics recorded. […] * {sample}.exon_reads.gct : A tab-delimited GCT file with (Exon ID, Gene Name, coverage) tuples for all exons which had at least part of one read mapped."
+   }
+  },
+  "rnaquast": {
+   "license": {
+    "text": "GPL-2.0",
+    "url": "https://github.com/ablab/rnaquast/blob/7c39fa50eebb3f22a18e016a15b7b63bfc8676a4/LICENSE",
+    "quote": "it under the terms of the GNU General Public License, Version 2,"
+   },
+   "input": {
+    "formats": [
+     "fasta",
+     "PSL",
+     "gtf",
+     "GFF",
+     "sam"
+    ],
+    "url": "https://github.com/ablab/rnaquast/blob/7c39fa50eebb3f22a18e016a15b7b63bfc8676a4/README.md",
+    "quote": "To run rnaQUAST you need to provide either FASTA files with transcripts (recommended), or align transcripts to the reference genome manually and provide the resulting PSL files. […] File with gene coordinates in GTF/GFF format (needs information about parent relations). We recommend to use files downloaded from [GENCODE](http://www.gencodegenes.org/) or [Ensembl](ftp://ftp.ensembl.org/pub/). […] File with read alignments to the reference genome in SAM format."
+   }
+  },
+  "rnaz": {
+   "license": {
+    "text": "Free, including for commercial use; not for redistribution for a fee",
+    "url": "https://github.com/ViennaRNA/RNAz/blob/adb6de188d0d22715728eb38b51910a61475492a/COPYING",
+    "quote": "Permission is granted for research, educational, and commercial use […] redistributed for any fee, other than media costs, 2) proper credit is",
+    "note": "The authors ask to be contacted before including it in a commercial product."
+   },
+   "input": {
+    "formats": [
+     "ClustalW format",
+     "MAF (multiple alignment)"
+    ],
+    "url": "https://github.com/ViennaRNA/RNAz/blob/adb6de188d0d22715728eb38b51910a61475492a/man/RNAz.pod",
+    "quote": "C<RNAz> reads one or more alignments in CLUSTAL W or MAF format from a file"
+   }
+  },
   "roary": {
    "input": {
     "formats": [
@@ -5237,6 +7455,28 @@
     ],
     "url": "https://sanger-pathogens.github.io/Roary/",
     "quote": "a multi-FASTA alignment of all of the core genes is created."
+   }
+  },
+  "rp2paths": {
+   "license": {
+    "text": "MIT",
+    "url": "https://github.com/brsynth/rp2paths/blob/fb140c8251f91c07c32bc8b662ce6095f347ae26/LICENSE.md",
+    "quote": "Permission is hereby granted, free of charge, to any person obtaining a copy"
+   }
+  },
+  "rsat": {
+   "license": {
+    "text": "AGPL-3.0-only",
+    "url": "https://github.com/rsa-tools/rsat-code/blob/4b68eb0a5050db67fa7a1ecff0f839f42485f649/LICENSE.txt",
+    "quote": "GNU AFFERO GENERAL PUBLIC LICENSE"
+   },
+   "input": {
+    "formats": [
+     "fasta"
+    ],
+    "url": "https://github.com/rsa-tools/rsat-code/blob/4b68eb0a5050db67fa7a1ecff0f839f42485f649/perl-scripts/oligo-analysis",
+    "quote": "our $input_format = \"fasta\";",
+    "note": "For oligo-analysis. Other commands differ."
    }
   },
   "rsd": {
@@ -5263,6 +7503,23 @@
     ],
     "url": "https://github.com/todddeluca/reciprocal_smallest_distance/blob/30725a596dd745a8be9f92c32be5ef69e08a37cc/README.markdown",
     "quote": "results of the orthologs found by the RSD algorithm. The"
+   }
+  },
+  "rseg_chipseq": {
+   "input": {
+    "formats": [
+     "bed"
+    ],
+    "url": "https://github.com/smithlabcode/rseg/blob/9a79634dbcd500d930ca4a6b67bb13302b00afb0/docs/rseg_manual.tex",
+    "quote": "parameter is a BED file that contains mapped reads in sorted order. You can add"
+   },
+   "output": {
+    "formats": [
+     "bed",
+     "WIG"
+    ],
+    "url": "https://github.com/smithlabcode/rseg/blob/9a79634dbcd500d930ca4a6b67bb13302b00afb0/docs/rseg_manual.tex",
+    "quote": "$ rseg -c mouse-mm9-size.bed -o ES.K36-domains.bed -i 20 -v ES.K36.bed […] -score ES.K36-scores.wig \\"
    }
   },
   "rum": {
@@ -5309,6 +7566,31 @@
     "text": "Clone the GitHub repository, then pip install -r requirements.txt",
     "url": "https://github.com/KrishnaswamyLab/SAUCIE/blob/5ab7976fc8d19a3823b6005f51736dc70f2017fb/README.md",
     "quote": "pip install -r SAUCIE/requirements.txt"
+   }
+  },
+  "scbio": {
+   "license": {
+    "text": "GPL-2",
+    "url": "https://github.com/amitfrish/scBio/blob/0b89273888c2a616976149bca515a8e649391dfe/DESCRIPTION",
+    "quote": "License: GPL-2"
+   },
+   "install": {
+    "conda": "r-scbio",
+    "url": "https://github.com/bioconda/bioconda-recipes/blob/186b99bbfd14d4984bf7b0b9df8cc8a4838a2315/recipes/r-scbio/meta.yaml"
+   },
+   "input": {
+    "formats": [
+     "Gene expression matrix"
+    ],
+    "url": "https://github.com/amitfrish/scBio/blob/0b89273888c2a616976149bca515a8e649391dfe/README.md",
+    "quote": "SCData - A matrix containing the single-cell RNA-seq data. Each row corresponds to a certain gene and each column to a certain cell. Importantly, CPM relies on many iterative processes and therefore might take a long run"
+   },
+   "output": {
+    "formats": [
+     "Cell abundance matrix"
+    ],
+    "url": "https://github.com/amitfrish/scBio/blob/0b89273888c2a616976149bca515a8e649391dfe/README.md",
+    "quote": "predicted - CPM predicted cell abundance matrix (The main result of CPM). Each row represents a sample and each column a single cell."
    }
   },
   "scdeepcluster": {
@@ -5374,6 +7656,32 @@
     "text": "Compile the C++ source code from GitHub",
     "url": "https://github.com/cbg-ethz/SCITE/blob/2016b31c2d22dd0b678972f8a33aeca17914a967/README.md",
     "quote": "clang++ *.cpp -o scite"
+   }
+  },
+  "scscope": {
+   "license": {
+    "text": "Apache-2.0",
+    "url": "https://github.com/AltschulerWu-Lab/scScope/blob/3fd7e39bf858db31b73e08e6f046f27e146d54d2/README.md",
+    "quote": "Software provided as is under Apache License 2.0."
+   },
+   "install": {
+    "text": "pip install scScope",
+    "url": "https://github.com/AltschulerWu-Lab/scScope/blob/3fd7e39bf858db31b73e08e6f046f27e146d54d2/README.md",
+    "quote": "pip install scScope"
+   },
+   "input": {
+    "formats": [
+     "CSV"
+    ],
+    "url": "https://github.com/AltschulerWu-Lab/scScope/blob/3fd7e39bf858db31b73e08e6f046f27e146d54d2/README.md",
+    "quote": "Here, we assume there is a large file `gene_expression.csv`. We set the batch size (`cell_per_batch`) as 1000 and only load 1000 cells at a time from the large file. Batch data are saved in `batch_*.npy` file in director"
+   },
+   "output": {
+    "formats": [
+     "pandas data frame"
+    ],
+    "url": "https://github.com/AltschulerWu-Lab/scScope/blob/3fd7e39bf858db31b73e08e6f046f27e146d54d2/README.md",
+    "quote": "model: a dataframe of scScope outputs with keys:"
    }
   },
   "sctransform": {
@@ -5460,6 +7768,13 @@
     "note": "Main formats only; the documentation lists more."
    }
   },
+  "seqan": {
+   "license": {
+    "text": "BSD-3-Clause",
+    "url": "https://github.com/seqan/seqan/blob/abdb5ed79790dc4c21f91e1779ff8f9f799da1fc/LICENSE",
+    "quote": "Redistribution and use in source and binary forms, with or without"
+   }
+  },
   "seqmonk": {
    "license": {
     "text": "GPL-3.0",
@@ -5493,6 +7808,29 @@
     "url": "https://github.com/s-andrews/SeqMonk/blob/11e720b9194740d5ad52e80048fb30c910726988/RELEASE_NOTES.txt",
     "quote": "- Improved BedGraph export so you can now output multiple files in one go and […] * Added the ability to export all probe reports in GFF format […] - Exported SVG files now correctly quote any text they contain so that […] - Added an option to export annotation tracks as a BED file",
     "note": "Main formats only; the documentation lists more."
+   }
+  },
+  "seqsero2": {
+   "license": {
+    "text": "GPL-2.0-or-later",
+    "url": "https://github.com/denglab/SeqSero2/blob/280b99493805af0ad7f7745d675fcf928db192f5/LICENSE",
+    "quote": "Version 2, June 1991"
+   },
+   "input": {
+    "formats": [
+     "fastq",
+     "fasta"
+    ],
+    "url": "https://github.com/denglab/SeqSero2/blob/280b99493805af0ad7f7745d675fcf928db192f5/README.md",
+    "quote": "SeqSero2_package.py -p 10 -t 2 -i R1.fastq.gz R2.fastq.gz […] SeqSero2_package.py -m k -t 4 -i assembly.fasta"
+   },
+   "output": {
+    "formats": [
+     "Text",
+     "tsv"
+    ],
+    "url": "https://github.com/denglab/SeqSero2/blob/280b99493805af0ad7f7745d675fcf928db192f5/README.md",
+    "quote": "Upon executing the command, a directory named 'SeqSero_result_Time_your_run' will be created. Your result will be stored in 'SeqSero_result.txt' in that directory. And the assembled alleles can also be found in the direc […] -s <flag> (if '-s' was flagged, SeqSero2 will not output header in SeqSero_result.tsv)"
    }
   },
   "sequencematrix": {
@@ -5626,6 +7964,29 @@
    "install": {
     "conda": "r-sleuth",
     "url": "https://github.com/bioconda/bioconda-recipes/blob/186b99bbfd14d4984bf7b0b9df8cc8a4838a2315/recipes/r-sleuth/meta.yaml"
+   }
+  },
+  "snakepipes": {
+   "install": {
+    "text": "Install with conda, as described in the README",
+    "url": "https://github.com/maxplanck-ie/snakepipes/blob/9e8dc02720d99ad8ddac01723cb31be21120a9e3/README.md",
+    "quote": "Afterwards you can create a snakePipes environment containing the installation by running:"
+   },
+   "input": {
+    "formats": [
+     "fastq",
+     "bam"
+    ],
+    "url": "https://github.com/maxplanck-ie/snakepipes/blob/9e8dc02720d99ad8ddac01723cb31be21120a9e3/docs/content/running_snakePipes.rst",
+    "quote": "A **typical ChIPseq analysis** of human samples starts from paired-end FASTQ files in the directory ``input-dir``: […] In many workflows it is possible to directly use BAM files as input by specifying ``--fromBAM``. Note that you must then specify whether you have paired-end (the default) or single-end data. This is typically done with t"
+   },
+   "output": {
+    "formats": [
+     "bigwig"
+    ],
+    "url": "https://github.com/maxplanck-ie/snakepipes/blob/9e8dc02720d99ad8ddac01723cb31be21120a9e3/docs/content/workflows/DNAmapping.rst",
+    "quote": "## Bin size of output files in bigWig format",
+    "note": "For the DNAmapping workflow. Other workflows differ."
    }
   },
   "snap": {
@@ -5772,6 +8133,13 @@
     "quote": "output file format: fastq or fasta[default: fastq] […] SOAPnuke filterHts --ref chr21.fa -1 input.bam -2 output.cram -o result"
    }
   },
+  "speach_af": {
+   "license": {
+    "text": "MIT",
+    "url": "https://github.com/RSvan/SPEACH_AF/blob/1287757bd7b67b4225071844ecb2e37e0b1c5cf7/LICENSE",
+    "quote": "Permission is hereby granted, free of charge, to any person obtaining a copy"
+   }
+  },
   "speedseq": {
    "license": {
     "text": "MIT",
@@ -5782,6 +8150,58 @@
     "text": "Clone the GitHub repository with --recursive and build with make",
     "url": "https://github.com/hall-lab/speedseq/blob/4e60002cb7d6af3afd9fa3236ddfef8a897f29fe/README.md",
     "quote": "git clone --recursive https://github.com/hall-lab/speedseq […] make"
+   }
+  },
+  "spotyping": {
+   "input": {
+    "formats": [
+     "fastq",
+     "fasta"
+    ],
+    "url": "https://github.com/xiaeryu/SpoTyping-v2.0/blob/8924a8ba7b3a678d2d9459a52b4f02c97d26a6b3/SpoTyping-v2.0-commandLine/README.md",
+    "quote": "1. Fastq file or pair-end fastq files […] 2. Fasta file of a complete genomic sequence or assembled contigs of an isolate"
+   },
+   "output": {
+    "formats": [
+     "Text",
+     "xls"
+    ],
+    "url": "https://github.com/xiaeryu/SpoTyping-v2.0/blob/8924a8ba7b3a678d2d9459a52b4f02c97d26a6b3/SpoTyping-v2.0-commandLine/README.md",
+    "quote": "In the output file specified: predicted spoligotype in the format of binary code and octal code. […] In the xls excel file: spoligotype query result downloaded from SITVIT WEB."
+   }
+  },
+  "spp": {
+   "license": {
+    "text": "GPL-2",
+    "url": "https://github.com/hms-dbmi/spp/blob/7f405c927dd7966e0e4b71f80eb43a3c33968a3d/DESCRIPTION",
+    "quote": "License: GPL-2"
+   },
+   "input": {
+    "formats": [
+     "bam"
+    ],
+    "url": "https://github.com/hms-dbmi/spp/blob/7f405c927dd7966e0e4b71f80eb43a3c33968a3d/man/read.bam.tags.Rd",
+    "quote": "Reads in aligned reads from BAM file. Note: no split (non-unique)"
+   },
+   "output": {
+    "formats": [
+     "narrowPeak"
+    ],
+    "url": "https://github.com/hms-dbmi/spp/blob/7f405c927dd7966e0e4b71f80eb43a3c33968a3d/man/write.narrowpeak.binding.Rd",
+    "quote": "\\title{ Write out determined binding peaks using narrowPeak format }",
+    "note": "For the peak calls."
+   }
+  },
+  "sqtlseeker": {
+   "license": {
+    "text": "GPL-3.0",
+    "url": "https://github.com/guigolab/sqtlseeker2-nf/blob/8dc0d4c9a11d2c781157072c687528e7a4e7029f/LICENSE",
+    "quote": "Version 3, 29 June 2007"
+   },
+   "install": {
+    "text": "nextflow run guigolab/sqtlseeker2-nf -with-docker",
+    "url": "https://github.com/guigolab/sqtlseeker2-nf/blob/8dc0d4c9a11d2c781157072c687528e7a4e7029f/README.md",
+    "quote": "./nextflow run guigolab/sqtlseeker2-nf -with-docker"
    }
   },
   "squeezemeta": {
@@ -5802,6 +8222,13 @@
     ],
     "url": "https://github.com/jtamames/SqueezeMeta/blob/c6a12128ddfe8eb6e2e1eb5482f110889a1e4fc6/README.rst",
     "quote": "unpaired filtered fastq files from paired input files (particularly if"
+   }
+  },
+  "sra-tools": {
+   "license": {
+    "text": "Public Domain",
+    "url": "https://github.com/ncbi/sra-tools/blob/434ae787c86e32e7faa5e80417a342c365fa03b0/LICENSE",
+    "quote": "software is a \"United States Government Work\" under the terms of the"
    }
   },
   "stringapp": {
@@ -5890,6 +8317,20 @@
     "note": "For the aligners. featureCounts writes a table of counts."
    }
   },
+  "svca": {
+   "license": {
+    "text": "Apache-2.0",
+    "url": "https://github.com/damienArnol/svca/blob/1454c908b360a6118c2384c675aecdb9de7fca2e/LICENSE",
+    "quote": "Apache License"
+   },
+   "input": {
+    "formats": [
+     "Text"
+    ],
+    "url": "https://github.com/damienArnol/svca/blob/1454c908b360a6118c2384c675aecdb9de7fca2e/README.md",
+    "quote": "3. Each image folder should contain a `positions.txt` and an `expressions.txt`. Rows are cells and columns are (x,y) coordinates for the positions and genes for the expressions, with the gene names as the header for the "
+   }
+  },
   "svtyper": {
    "license": {
     "text": "MIT",
@@ -5929,6 +8370,13 @@
     "text": "Proprietary; no modification or redistribution without permission",
     "url": "https://spdbv.unil.ch/disclaim.html",
     "quote": "This license shall be governed by and construed in accordance with the laws of your country."
+   }
+  },
+  "syconn": {
+   "license": {
+    "text": "GPL-2.0",
+    "url": "https://github.com/structuralneurobiologylab/SyConn/blob/969d498b27c4be579f90fcfbc2ab8f7b1fd7542e/LICENSE.txt",
+    "quote": "Version 2, June 1991"
    }
   },
   "targetp": {
@@ -6111,6 +8559,28 @@
     "quote": "- Download the TieDIE repository to the desired location […] make"
    }
   },
+  "tigmint": {
+   "license": {
+    "text": "GPL-3.0",
+    "url": "https://github.com/bcgsc/tigmint/blob/28bd7516144c4204ed43d66ebcb46f87086b4e35/LICENSE",
+    "quote": "Version 3, 29 June 2007"
+   },
+   "input": {
+    "formats": [
+     "fasta",
+     "fastq"
+    ],
+    "url": "https://github.com/bcgsc/tigmint/blob/28bd7516144c4204ed43d66ebcb46f87086b4e35/README.md",
+    "quote": "To run Tigmint with long reads in fasta or fastq format (`myreads.fa.gz` or `myreads.fq.gz` - or uncompressed) on the draft assembly `myassembly.fa` for an organism with a genome size of gsize:"
+   },
+   "output": {
+    "formats": [
+     "fasta"
+    ],
+    "url": "https://github.com/bcgsc/tigmint/blob/28bd7516144c4204ed43d66ebcb46f87086b4e35/README.md",
+    "quote": "+ `tigmint`: Run Tigmint, and produce a file named `$draft.tigmint.fa`"
+   }
+  },
   "tmhmm": {
    "install": {
     "text": "Download for Linux or macOS from DTU Health Tech",
@@ -6128,6 +8598,33 @@
     "text": "BSL-1.0",
     "url": "https://github.com/DaehwanKimLab/tophat/blob/37540ce3f0c10e0f0bfafa2f29450055fc5da384/LICENSE",
     "quote": "Boost Software License, Version 1.0"
+   }
+  },
+  "tracy": {
+   "license": {
+    "text": "BSD-3-Clause",
+    "url": "https://github.com/gear-genomics/tracy/blob/c221b8f067324efdf1e58f2a79fd72e1c44beec4/LICENSE",
+    "quote": "Redistribution and use in source and binary forms, with or without modification, are permitted provided that the following conditions are met:"
+   },
+   "input": {
+    "formats": [
+     "AB1",
+     "fasta"
+    ],
+    "url": "https://github.com/gear-genomics/tracy/blob/c221b8f067324efdf1e58f2a79fd72e1c44beec4/docs/cli/README.md",
+    "quote": "tracy align -o outprefix -r reference.fa input.ab1"
+   },
+   "output": {
+    "formats": [
+     "fasta",
+     "fastq",
+     "JSON",
+     "tsv",
+     "bcf"
+    ],
+    "url": "https://github.com/gear-genomics/tracy/blob/c221b8f067324efdf1e58f2a79fd72e1c44beec4/docs/cli/README.md",
+    "quote": "[Tracy](https://github.com/gear-genomics/tracy) can basecall a trace file and output the primary sequence (highest peak) in FASTA or FASTQ format. […] You can also get the full trace information, including primary and secondary basecalls for heterozygous variants in JSON format or as a tab-delimited text file. […] This output file in BCF format can be converted to VCF using [bcftools](https://github.com/samtools/bcftools).",
+    "note": "Depends on the command."
    }
   },
   "trainable_weka_segmentation": {
@@ -6321,6 +8818,18 @@
     "quote": "Arizona Board of Regents, for and on behalf of Arizona State University, a body corporate (“Licensor”) offers its “UNet++: Redesigning Skip Connections to Exploit Multi-Resolution Features in Image Segmentation” project "
    }
   },
+  "unipept_visualizations": {
+   "license": {
+    "text": "MIT",
+    "url": "https://github.com/unipept/unipept-visualizations/blob/a6ee1066c9400f33fb7461dfd16528eb6a0e9e5f/LICENSE.md",
+    "quote": "Permission is hereby granted, free of charge, to any person obtaining a copy"
+   },
+   "install": {
+    "text": "npm install unipept-visualizations",
+    "url": "https://github.com/unipept/unipept-visualizations/blob/a6ee1066c9400f33fb7461dfd16528eb6a0e9e5f/README.md",
+    "quote": "npm install unipept-visualizations"
+   }
+  },
   "unirep": {
    "license": {
     "text": "GPL-3.0 for the code; CC BY-NC 4.0 for the model weights",
@@ -6355,6 +8864,34 @@
     ],
     "url": "https://github.com/hms-dbmi/UpSetR/blob/d2dd1d9e9ffc2b3bc47509467f89f37aefe7cb93/man/fromList.Rd",
     "quote": "\\item{input}{A list of named vectors to be converted to a data frame compatible with UpSetR}"
+   }
+  },
+  "urdme": {
+   "license": {
+    "text": "GPL-3.0",
+    "url": "https://github.com/urdme/urdme/blob/6cdb6a8c35607bde33860498dc2d0f4d808c9f1b/LICENCE",
+    "quote": "Version 3, 29 June 2007"
+   },
+   "install": {
+    "text": "Download the latest release from GitHub, then run startup in MATLAB",
+    "url": "https://github.com/urdme/urdme/blob/6cdb6a8c35607bde33860498dc2d0f4d808c9f1b/README.md",
+    "quote": "Download the latest stable release and unpack it, alternatively clone […] To start using URDME under Matlab, navigate to the file `startup.m`,"
+   }
+  },
+  "us-align": {
+   "license": {
+    "text": "Free for any purpose, with attribution",
+    "url": "https://github.com/pylelab/USalign/blob/23f14ffcf8647f2dc1c0e01043db3a7f3a661c28/LICENSE",
+    "quote": "any purpose, with or without fee, is hereby granted, provided that […] Permission to use, copy, modify, and distribute this program for"
+   },
+   "output": {
+    "formats": [
+     "Text",
+     "FASTA alignment",
+     "Tab-delimited text"
+    ],
+    "url": "https://github.com/pylelab/USalign/blob/23f14ffcf8647f2dc1c0e01043db3a7f3a661c28/USalign.cpp",
+    "quote": "\" 1: fasta format compact output\\n\" […] \" 2: tabular format very compact output\\n\""
    }
   },
   "usearch": {
@@ -6563,6 +9100,28 @@
     "quote": "including the bitmap formats JPEG and PNG"
    }
   },
+  "winnowmap": {
+   "license": {
+    "text": "Public domain; third-party parts under MIT",
+    "url": "https://github.com/marbl/Winnowmap/blob/72403b350fafd3aec98d1a6c67123d0d0d1dff7c/LICENSE",
+    "quote": "PUBLIC DOMAIN NOTICE […] Permission is hereby granted, free of charge, to any person obtaining"
+   },
+   "input": {
+    "formats": [
+     "fasta",
+     "fastq"
+    ],
+    "url": "https://github.com/marbl/Winnowmap/blob/72403b350fafd3aec98d1a6c67123d0d0d1dff7c/README.md",
+    "quote": "winnowmap -W repetitive_k15.txt -ax map-ont ref.fa ont.fq.gz > output.sam [OR]"
+   },
+   "output": {
+    "formats": [
+     "sam"
+    ],
+    "url": "https://github.com/marbl/Winnowmap/blob/72403b350fafd3aec98d1a6c67123d0d0d1dff7c/README.md",
+    "quote": "winnowmap -W repetitive_k15.txt -ax map-pb ref.fa hifi.fq.gz > output.sam"
+   }
+  },
   "xia2": {
    "license": {
     "text": "BSD-3-Clause",
@@ -6624,6 +9183,14 @@
   "haploview": {
    "warning": "Development and support are frozen, according to the official site.",
    "url": "https://www.broadinstitute.org/haploview/haploview"
+  },
+  "riblast": {
+   "homepage": "https://github.com/fukunagatsu/RIblast",
+   "reason": "The link opened veqtl-mapper, another tool."
+  },
+  "isaac": {
+   "homepage": "https://github.com/Illumina/Isaac4",
+   "reason": "The link opened an unrelated GitHub page."
   }
  }
 }
