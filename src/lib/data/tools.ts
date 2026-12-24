@@ -2974,7 +2974,7 @@ export const tools: Tool[] = [
     category: "Differential expression",
     summary: "Finds the species more abundant in one condition than in the other.",
     description:
-      "Two microbial communities are hard to compare: many species are missing from many samples, and one species that grows makes the others look smaller. metagenomeSeq corrects for both, then tests each species between two conditions. It reads the reports of Kraken2 or Centrifuger, one per sample. Plan at least six samples per condition: with three, it misses most of the changes.",
+      "Two microbial communities are hard to compare: many species are missing from many samples, and one species that grows makes the others look smaller. metagenomeSeq corrects for both, then tests each species between two conditions. It reads the reports of Kraken2, Bracken or Centrifuger, one per sample. After Kraken2, add Bracken and choose its Kraken report as output: more of the real changes are found, and fewer species that are not there. Plan at least six samples per condition: with three, it misses most of the changes.",
     inputs: ["kraken-report"],
     outputs: ["tsv"],
     install: {

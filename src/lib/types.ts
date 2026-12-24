@@ -133,4 +133,6 @@ export interface PipelineTemplate {
   summary: string;
   input: string;
   steps: string[];
+  /** Output of a step, by tool id, where it is not the tool's main one. */
+  outputs?: Record<string, string>;
 }

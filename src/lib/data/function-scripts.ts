@@ -157,11 +157,12 @@ read_species <- function(file) {
 }
 reports <- lapply(samples$file, read_species)
 species <- unique(unlist(lapply(reports, names)))
-if (length(species) < 10) stop("Fewer than 10 species in the reports: there is too little to compare.")
 counts <- vapply(reports, function(x) { x <- x[species]; x[is.na(x)] <- 0; as.numeric(x) }, numeric(length(species)))
 dimnames(counts) <- list(species, samples$sample)
 # A species has to be seen in enough samples to be compared.
 counts <- counts[rowSums(counts > 0) >= max(2, min(table(condition))), , drop = FALSE]
+# With very few species, one that grows makes the others look smaller, and they come out as changed.
+if (nrow(counts) < 10) stop("Fewer than 10 species are seen in enough samples: there is too little to compare.")
 data <- newMRexperiment(counts)
 # The species that grow a lot must not make the others look smaller: only the lower part of each sample sets its scale.
 data <- cumNorm(data, p = suppressMessages(cumNormStatFast(data)))
