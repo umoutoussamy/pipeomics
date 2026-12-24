@@ -291,3 +291,26 @@ export const MISSED_CLEAVAGES: Setting = {
   max: 4,
   default: "2",
 };
+export const FRAGMENTATION: Setting = {
+  id: "fragmentation",
+  kind: "choice",
+  label: "How the peptides were broken",
+  help: "The predictions exist for each way of breaking peptides. Your instrument's report gives it; most Orbitrap runs use HCD.",
+  options: [
+    { value: "HCD", label: "HCD (most Orbitrap runs)" },
+    { value: "CID", label: "CID in an ion trap" },
+    { value: "TTOF5600", label: "SCIEX TripleTOF" },
+    { value: "timsTOF", label: "Bruker timsTOF" },
+  ],
+  default: "HCD",
+};
+export const QUANT_TOLERANCE: Setting = {
+  id: "quantTolerance",
+  kind: "number",
+  label: "Tolerance when measuring (ppm)",
+  help: "How far the signal of a peptide may be from its expected mass. 10 suits an Orbitrap, 20 a time-of-flight instrument.",
+  min: 1,
+  max: 100,
+  decimals: true,
+  default: "10",
+};

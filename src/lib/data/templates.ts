@@ -323,4 +323,20 @@ export const templates: PipelineTemplate[] = [
     input: "mzml",
     steps: ["sage-proteomics", "deqms", "bioconductor-enhancedvolcano"],
   },
+  {
+    id: "proteomics-comet",
+    name: "Proteomics: Comet, scored again by Percolator",
+    dataType: "Proteins",
+    summary: "The classic chain in separate steps: search, scoring, quantities, then the proteins that change. Without labelling (DDA).",
+    input: "mzml",
+    steps: ["comet", "percolator", "flashlfq", "msstats"],
+  },
+  {
+    id: "proteomics-openms",
+    name: "Proteomics: predicted spectra and OpenMS",
+    dataType: "Proteins",
+    summary: "Compares the spectra with predicted ones to identify more of them, measures the peptides with OpenMS, then tests the proteins.",
+    input: "mzml",
+    steps: ["comet", "ms2rescore", "openms", "deqms"],
+  },
 ];

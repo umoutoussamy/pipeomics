@@ -249,6 +249,10 @@ export const PIPELINE_READY: Record<string, { testedOn: string; version: string 
   // Yeast at -0.97 (-1 planted) and E. coli at 2.33 (2 planted), but human proteins drift by 0.14.
   msstats: { testedOn: "2026-12-24", version: "4.18.1" },
   deqms: { testedOn: "2026-12-24", version: "1.28.0" },
+  // The same six runs: 13% more spectra after Percolator, then 6,253 proteins measured by FlashLFQ.
+  comet: { testedOn: "2026-12-24", version: "2026.01.1" },
+  percolator: { testedOn: "2026-12-24", version: "4.0.3" },
+  flashlfq: { testedOn: "2026-12-24", version: "2.1.4" },
 };
 
 export function isPipelineReady(id: string): boolean {
