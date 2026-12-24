@@ -143,6 +143,9 @@ export const TOOL_TESTS: Record<string, ToolTest> = {
   enrichedheatmap: { data: "Simulated signal planted 100 bases after the start of each gene, and real yeast Reb1 reads", result: "The signal is drawn where it is, just before the genes for Reb1." },
   copynumber: { data: "6 simulated gains and losses", result: "All 6 found with the right limits, and no false one." },
 
+  // Tables
+  bioprofilekit: { data: "A table of gene expression results, with 12,000 rows and 5 columns", result: "The table was read and its report written in one second.", note: "The report is a folder named after the input file. Open the index.html inside it." },
+
   // Proteins, RNA structure and trees
   blast: { data: "E. coli proteins with known counterparts in S. aureus", result: "All the known counterparts were found." },
   hmmer: { data: "E. coli proteins with known Pfam families", result: "All the known families were found." },
