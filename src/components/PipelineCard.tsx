@@ -9,7 +9,7 @@ export function templateOutput(t: PipelineTemplate): string {
   return last?.outputs[0] ?? t.input;
 }
 
-export function PipelineCard({ t, showSummary = false }: { t: PipelineTemplate; showSummary?: boolean }) {
+export function PipelineCard({ t }: { t: PipelineTemplate }) {
   const out = templateOutput(t);
   return (
     <Link
@@ -18,7 +18,6 @@ export function PipelineCard({ t, showSummary = false }: { t: PipelineTemplate; 
     >
       <span className="text-xs font-semibold text-mu uppercase tracking-wider">{t.dataType}</span>
       <span className="font-display text-lg font-semibold">{t.name}</span>
-      {showSummary && <span className="text-mu text-sm">{t.summary}</span>}
       <span className="flex items-center gap-2" aria-label={`${formatName(t.input)} to ${formatName(out)}`}>
         <FormatChip id={t.input} link={false} />
         <Arrow />
