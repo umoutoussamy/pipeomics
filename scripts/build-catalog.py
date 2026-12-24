@@ -173,6 +173,11 @@ def apply_official(records, packages):
             r[k] = fix.get(k) or r.get(k)
         if "warning" in fix:
             r["warnings"] = r.get("warnings", []) + [fix["warning"]]
+        if fix.get("dropPackage"):
+            # The imported package belongs to another program: its version and license go too.
+            r["conda"] = r["version"] = r["license"] = None
+            r["origin"] = "bio.tools"
+            r["missing"] = ["install", "license"] + r.get("missing", [])
         if "dropFormats" in fix:
             for k in ("inputs", "outputs"):
                 r[k] = [f for f in r.get(k, []) if f not in fix["dropFormats"]]
