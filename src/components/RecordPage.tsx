@@ -4,13 +4,15 @@ import { getFormat } from "@/lib/catalog";
 import { isComplete, type Article, type CatalogRecord } from "@/lib/full-catalog";
 import { testDate } from "@/lib/format-date";
 import { isPipelineReady } from "@/lib/data/pipeline-ready";
+import { recordLimit } from "@/lib/use-limits";
 import { CompleteBadge, MISSING_LABEL, ReadyBadge, WarningBadge } from "./badges";
 import { ReportLink } from "./ReportLink";
+import { UseLimitNote } from "./UseLimitNote";
 import { CodeBlock } from "./CodeBlock";
 import { Card, Container, FormatChip } from "./ui";
 
 /** Page of a tool imported from bio.tools, Bioconda or a publication. It shows only what the sources say. */
-export function RecordPage({ r }: { r: CatalogRecord }) {
+export function RecordPage({ r, licenseCorrected = false }: { r: CatalogRecord; licenseCorrected?: boolean }) {
   const fromArticle = r.origin === "Publication";
   return (
     <>
@@ -55,6 +57,7 @@ export function RecordPage({ r }: { r: CatalogRecord }) {
               ))}
             </div>
           )}
+          <UseLimitNote limit={recordLimit(r, licenseCorrected)} />
           {!isComplete(r) && (
             <div role="note" className="bg-ors text-or rounded-2xl p-5 text-sm">
               <span className="font-semibold">This page is incomplete.</span> Not documented yet: {r.missing!.map((m) => MISSING_LABEL[m]).join(", ")}.

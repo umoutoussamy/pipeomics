@@ -8,9 +8,11 @@ import { CompleteBadge, ReadyBadge } from "@/components/badges";
 import { ArticleList, RecordPage } from "@/components/RecordPage";
 import { ToolTestCard } from "@/components/ToolTestCard";
 import { ReportLink } from "@/components/ReportLink";
+import { UseLimitNote } from "@/components/UseLimitNote";
 import { correctRecord, correctTool, getCorrection } from "@/lib/server/corrections";
 import { Card, Container, FormatChip } from "@/components/ui";
 import { exampleCommand } from "@/lib/settings";
+import { TOOL_LIMITS } from "@/lib/use-limits";
 import { CodeBlock } from "@/components/CodeBlock";
 
 /** Hand-checked tools are built ahead; the other pages are built on their first visit. */
@@ -33,7 +35,8 @@ export default async function ToolPage({ params }: PageProps<"/tools/[id]">) {
   if (!catalogTool) {
     const record = getRecord(decodeURIComponent(id));
     if (!record) notFound();
-    return <RecordPage r={correctRecord(record, await getCorrection(record.id))} />;
+    const correction = await getCorrection(record.id);
+    return <RecordPage r={correctRecord(record, correction)} licenseCorrected={!!correction?.license} />;
   }
   const tool = correctTool(catalogTool, await getCorrection(catalogTool.id));
   const articles = curatedArticles(id);
@@ -105,6 +108,8 @@ export default async function ToolPage({ params }: PageProps<"/tools/[id]">) {
               </div>
             </div>
           </Card>
+
+          <UseLimitNote limit={TOOL_LIMITS[tool.id]} />
 
           <Card className="flex flex-col gap-4">
             <h2 className="font-display text-xl font-semibold m-0">Install</h2>
