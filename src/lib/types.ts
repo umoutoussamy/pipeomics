@@ -135,4 +135,6 @@ export interface PipelineTemplate {
   steps: string[];
   /** Output of a step, by tool id, where it is not the tool's main one. */
   outputs?: Record<string, string>;
+  /** Settings of a step, by tool id, where they are not the usual ones. */
+  settings?: Record<string, Record<string, string>>;
 }

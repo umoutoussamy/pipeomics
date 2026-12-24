@@ -421,6 +421,32 @@ export const formats: Format[] = [
     specUrl: "https://bioconductor.org/packages/MSstats/",
   },
   {
+    id: "tmt-table",
+    name: "TMT table",
+    fullName: "Peptide quantities per TMT channel, in the layout of MSstatsTMT",
+    extensions: [".tsv"],
+    binary: false,
+    summary: "How much of each peptide was measured in each channel of a TMT mixture.",
+    description:
+      "With TMT labels, several samples are mixed and measured in the same run: each sample is a channel, read from a small fragment of its own mass. This table has one line per peptide and per channel: the protein, the peptide and its charge, the mixture, the channel (126, 127N...), its condition, and the intensity. The columns are those that MSstatsTMT asks for, with a Gene column added. A channel that holds a pool of all the samples is called Norm.",
+    example:
+      "ProteinName\tPeptideSequence\tCharge\tPSM\tMixture\tTechRepMixture\tRun\tChannel\tCondition\tBioReplicate\tIntensity\tGene\nP04406\tLVINGNPITIFQERDPSK\t3\tLVINGNPITIFQERDPSK_3\tmix1\t1\tmix1\t127N\tcontrol\tmix1_127N\t48210.5\tGAPDH",
+    specUrl: "https://bioconductor.org/packages/MSstatsTMT/",
+  },
+  {
+    id: "quant-report",
+    name: "Proteomics report",
+    fullName: "Report of MaxQuant, DIA-NN or FragPipe",
+    extensions: [".txt", ".tsv", ".csv", ".parquet"],
+    binary: false,
+    summary: "The main table that MaxQuant, DIA-NN or FragPipe writes at the end of a run.",
+    description:
+      "These three programs identify and measure peptides, each with its own table: evidence.txt for MaxQuant (keep proteinGroups.txt in the same folder), report.tsv or report.parquet for DIA-NN, and MSstats.csv for FragPipe. One table usually holds all the samples of the experiment. It can come from a graphical interface on another computer: the statistics continue from there.",
+    example:
+      "Sequence\tModified sequence\tProteins\tRaw file\tCharge\tIntensity\nLVINGNPITIFQER\t_LVINGNPITIFQER_\tP04406\tcontrol_1\t2\t48210332",
+    specUrl: "https://bioconductor.org/packages/MSstatsConvert/",
+  },
+  {
     id: "spectral-library",
     name: "Spectral library",
     fullName: "Library of peptides for data-independent acquisition",

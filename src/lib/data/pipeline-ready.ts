@@ -265,6 +265,14 @@ export const PIPELINE_READY: Record<string, { testedOn: string; version: string 
   pyprophet: { testedOn: "2026-12-24", version: "3.0.15" },
   iq: { testedOn: "2026-12-24", version: "2.3.0" },
   limpa: { testedOn: "2026-12-24", version: "1.2.5" },
+  // Eleven TMT channels of yeast in human at three known levels.
+  "bioconductor-msstatstmt": { testedOn: "2026-12-24", version: "2.18.0" },
+  // Phosphorylation: positions checked on synthetic peptides, changes on yeast sites at 1 against 4.
+  pyonsite: { testedOn: "2026-12-24", version: "0.0.6" },
+  "bioconductor-msstatsptm": { testedOn: "2026-12-24", version: "2.12.0" },
+  "bioconductor-phosr": { testedOn: "2026-12-24", version: "1.20.0" },
+  // Reports of MaxQuant, DIA-NN and FragPipe on known mixtures, with DEqMS after.
+  "bioconductor-msstatsconvert": { testedOn: "2026-12-24", version: "1.20.0" },
 };
 
 export function isPipelineReady(id: string): boolean {

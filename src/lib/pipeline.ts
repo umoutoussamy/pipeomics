@@ -254,8 +254,8 @@ export function analyse(p: Pipeline): Analysis {
 }
 
 /** A tool step, using the tool's main (first) output by default. */
-export function toolStep(toolId: string, output = getTool(toolId)?.outputs[0] ?? ""): Step {
-  return { uid: newUid(), kind: "tool", toolId, output };
+export function toolStep(toolId: string, output = getTool(toolId)?.outputs[0] ?? "", settings?: SettingValues): Step {
+  return { uid: newUid(), kind: "tool", toolId, output, ...(settings && { settings }) };
 }
 
 export function converterStep(c: Converter, acceptedLoss = false): Step {
@@ -268,9 +268,33 @@ function ext(formatId: string): string {
   return e.replace(/\.gz$/, "");
 }
 
+/** With TMT labels, one file holds several samples: its line in the sheet lists the condition of each channel. */
+function isLabelled(p: Pipeline): boolean {
+  return p.steps.some((step) => stepOutput(step) === "tmt-table");
+}
+
+/** What the sample sheet of this pipeline holds, in a few words. */
+export function sheetHelp(p: Pipeline): string {
+  if (isLabelled(p)) {
+    return "Its script reads a sheet with one line per file. Each file holds several samples: list the condition of every TMT channel, from the lightest to the heaviest, separated by commas. At least two conditions, with two channels each.";
+  }
+  if (p.input === "quant-report") {
+    return "Its script reads a sheet with one line per sample, named like the run in the report. The same report can be given on every line. It needs two conditions, with at least two samples each.";
+  }
+  return "Its script reads a sample sheet, with one line per sample, instead of a single input. It needs two conditions, with at least two samples each.";
+}
+
 /** Example of the sample sheet that the script of this pipeline reads. */
 export function sampleSheetExample(p: Pipeline): string {
   const paired = isPaired(p);
+  if (isLabelled(p)) {
+    const channels = [...Array(5).fill("control"), ...Array(5).fill("treated")].join(",");
+    return ["sample\tcondition\tfile", ...["mix1_F1", "mix1_F2"].map((s) => `${s}\t${channels}\t${s}${ext(p.input)}`)].join("\n") + "\n";
+  }
+  if (p.input === "quant-report") {
+    const runs = ["control_1", "control_2", "treated_1", "treated_2"].map((s) => `${s}\t${s.split("_")[0]}\tevidence.txt`);
+    return ["sample\tcondition\tfile", ...runs].join("\n") + "\n";
+  }
   const e = ext(p.input);
   const rows = ["control_1", "control_2", "treated_1", "treated_2"].map((s) =>
     [s, s.split("_")[0], ...(paired ? [`${s}_R1${e}`, `${s}_R2${e}`] : [`${s}${e}`])].join("\t"),
@@ -302,7 +326,18 @@ function sampleSheetLines(p: Pipeline): string[] {
   return [
     "# This pipeline compares samples. Describe them in a tab-separated file, for example:",
     ...sampleSheetExample(p).trimEnd().split("\n").map((l) => `#   ${l}`),
-    "# The condition of the first sample is the reference. Each sample gets its own folder of results.",
+    ...(isLabelled(p)
+      ? [
+          "# Each file holds several samples. Its condition column lists the condition of every TMT channel, from the lightest (126) to the",
+          "# heaviest, separated by commas. Write empty for a channel that was not used, and pool for one that holds the same mix in every experiment.",
+          "# The files mix1_F1, mix1_F2... are the fractions of one mixture. The condition of the first channel is the reference.",
+        ]
+      : p.input === "quant-report"
+        ? [
+            "# One report often holds all the samples: give the same file on each line. The sample is then the name of the run in the report,",
+            "# or a part of it that no other run has. The condition of the first sample is the reference.",
+          ]
+        : ["# The condition of the first sample is the reference. Each sample gets its own folder of results."]),
     ABSPATH,
     'SAMPLES=$(abspath "${1:?usage: $0 <samples.tsv> [reference.fasta] [annotation.gtf]}")',
     'REF=$(abspath "${2:-reference.fasta}")',
@@ -312,9 +347,18 @@ function sampleSheetLines(p: Pipeline): string[] {
     `  $1 !~ /^[A-Za-z0-9_][A-Za-z0-9_.-]*$/ { print "Sample names can only use letters, digits, _ . and -: " $1; bad = 1 }`,
     `  seen[$1]++ { print "This sample is listed twice: " $1; bad = 1 }`,
     `  NF < ${isPaired(p) ? 4 : 3} { print "A column is missing for " $1; bad = 1 }`,
-    `  !($2 in n) { conditions++ } { n[$2]++ }`,
-    `  END { if (conditions != 2) { print "The sample sheet needs exactly two conditions."; bad = 1 }`,
-    `    for (c in n) if (n[c] < 2) { print "At least two samples are needed for: " c; bad = 1 }`,
+    ...(isLabelled(p)
+      ? [
+          `  { mixture = $1; sub(/[_-][Ff][0-9]+$/, "", mixture); if (mixture in done) next; done[mixture] = 1; m = split($2, channel, ",")`,
+          `    for (i = 1; i <= m; i++) { c = channel[i]; gsub(/^ +| +$/, "", c); if (tolower(c) != "empty" && tolower(c) != "pool") { if (!(c in n)) conditions++; n[c]++ } } }`,
+          `  END { if (conditions < 2) { print "The channels need at least two conditions, separated by commas."; bad = 1 }`,
+          `    for (c in n) if (n[c] < 2) { print "At least two channels are needed for: " c; bad = 1 }`,
+        ]
+      : [
+          `  !($2 in n) { conditions++ } { n[$2]++ }`,
+          `  END { if (conditions != 2) { print "The sample sheet needs exactly two conditions."; bad = 1 }`,
+          `    for (c in n) if (n[c] < 2) { print "At least two samples are needed for: " c; bad = 1 }`,
+        ]),
     `    exit bad }' "$SAMPLES" >&2`,
   ];
 }
