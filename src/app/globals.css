@@ -112,3 +112,44 @@ a.chip:hover {
   outline: 2px solid var(--ac);
   outline-offset: 2px;
 }
+
+/* A card that is clickable as a whole, without wrapping its content in the link. */
+.card-link::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 1rem;
+}
+
+/* Easier to tap than the badge looks. */
+.badge-button {
+  position: relative;
+}
+.badge-button::after {
+  content: "";
+  position: absolute;
+  inset: -8px -2px;
+}
+
+.badge-popover {
+  width: min(320px, calc(100vw - 32px));
+  padding: 16px;
+  border: 1px solid var(--bd);
+  border-radius: 14px;
+  background: var(--sf);
+  color: var(--tx);
+  font-size: 14px;
+  white-space: normal;
+  box-shadow: 0 12px 32px rgb(0 0 0 / 0.18);
+}
+/* Browsers without anchor positioning show it in the middle of the screen. */
+.badge-popover:popover-open {
+  margin: auto;
+}
+@supports (position-area: bottom span-right) {
+  .badge-popover:popover-open {
+    margin: 8px 0;
+    position-area: bottom span-right;
+    position-try-fallbacks: flip-block, flip-inline, flip-block flip-inline;
+  }
+}

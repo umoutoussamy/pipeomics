@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { Suspense } from "react";
 import { PageHeader } from "@/components/ui";
 import { CatalogFilters } from "@/components/CatalogFilters";
@@ -19,7 +20,7 @@ export default function ToolsPage({ searchParams }: PageProps<"/tools">) {
             <CompleteBadge /> Install, license, input and output formats, and article are all documented ({complete.toLocaleString("en")} tools).
           </li>
           <li className="flex flex-wrap items-center gap-2">
-            <ReadyBadge /> We ran the tool successfully in a pipeline ({ready === 0 ? "none yet, testing has not started" : `${ready.toLocaleString("en")} tools`}).
+            <ReadyBadge /> We ran the tool ourselves and checked what came out ({ready === 0 ? "none yet, testing has not started" : `${ready.toLocaleString("en")} tools`}). <Link className="link" href="/how-we-test">How we test tools</Link>
           </li>
         </ul>
       </PageHeader>

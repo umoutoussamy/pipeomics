@@ -57,11 +57,11 @@ export async function CatalogResults({ searchParams }: { searchParams: Promise<P
 function ResultCard({ t }: { t: CatalogRow }) {
   const facts = [t.topics?.[0], t.languages?.slice(0, 2).join(", "), t.license].filter(Boolean).join(" · ");
   return (
-    <Link href={`/tools/${encodeURIComponent(t.id)}`} prefetch={false} className="bg-sf border border-bd rounded-2xl p-5 text-tx flex flex-col gap-2 hover:border-ac transition-colors">
+    <div className="relative bg-sf border border-bd rounded-2xl p-5 text-tx flex flex-col gap-2 hover:border-ac transition-colors">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <span className="flex flex-wrap items-center gap-2 min-w-0">
-          <span className="font-display text-lg font-semibold break-words min-w-0">{t.name}</span>
-          {isPipelineReady(t.id) && <ReadyBadge />}
+          <Link href={`/tools/${encodeURIComponent(t.id)}`} prefetch={false} className="card-link font-display text-lg font-semibold break-words min-w-0">{t.name}</Link>
+          {isPipelineReady(t.id) && <ReadyBadge id={t.id} />}
           {isComplete(t) && <CompleteBadge />}
           {t.warn && <WarningBadge />}
           {t.origin === "Publication" && <span className="text-xs text-mu border border-bd rounded-md px-2 py-0.5">Found in a publication</span>}
@@ -77,7 +77,7 @@ function ResultCard({ t }: { t: CatalogRow }) {
         </span>
       ) : null}
       {!isComplete(t) && <span className="text-xs text-mu">Not documented yet: {t.missing!.map((m) => MISSING_LABEL[m]).join(", ")}</span>}
-    </Link>
+    </div>
   );
 }
 

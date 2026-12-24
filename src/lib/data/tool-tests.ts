@@ -1,0 +1,181 @@
+/**
+ * What we ran to give each "Pipeline-ready" badge: the data and what came out.
+ * The version and the date stay in pipeline-ready.ts, which alone decides who has the badge.
+ * An entry for a tool without the badge is ignored; a badge without an entry shows its version and date only.
+ * Write only what was really measured, bad figures included.
+ */
+export type ToolTest = {
+  /** The data the tool was run on. */
+  data: string;
+  /** What came out, compared with the known answer when there is one. */
+  result: string;
+  /** What the test does not cover, or what to watch out for. */
+  note?: string;
+};
+
+const ECOLI = "Real E. coli K-12 Illumina reads (DRR171216)";
+const ECOLI_ASSEMBLY = `${ECOLI}, compared with the known genome (NC_000913.3)`;
+const ECOLI_VARIANTS = `${ECOLI}, against a genome where we planted 400 known mutations`;
+const ECOLI_NANOPORE = "Real E. coli Nanopore reads (SRR26661812), compared with the known genome";
+const ECOLI_60 = "Real E. coli Nanopore reads (SRR26661812), against a genome where we planted 60 large differences";
+const YEAST_SFP1 = "Real yeast RNA-seq (PRJNA488590): 3 normal samples and 3 without the SFP1 gene";
+const YEAST_GIR2 = "Real yeast RNA-seq: normal samples and samples without the GIR2 gene";
+const REB1 = "Real yeast ChIP-seq of the Reb1 protein (SRR26071359)";
+const VERTEBRATES = "Mitochondrial proteins of 9 vertebrates";
+const COUNTS = "6 simulated samples in two conditions, where 300 of 4,000 genes really change";
+const BATCH = "12 simulated samples with a hidden batch, where 300 genes really change";
+const SETS = "Simulated expression data with 100 gene sets, 6 of them planted as changed";
+const SWITCHES = "Simulated RNA-seq reads with 60 planted exon switches";
+const COPY = "An E. coli assembly in which we planted a 300 kb second copy";
+const MIXTURE = "E. coli reads mixed with reads of a yeast chromosome";
+const FOUR_GENOMES = "Four genomes: two E. coli, a yeast and HIV";
+
+const GATK_CHAIN = "Step of a pipeline ending with GATK and SnpEff that found all 400 mutations, plus 7 others.";
+const BOWTIE2_CHAIN = "Step of a pipeline ending with bcftools that found 397 of the 400 mutations, plus 14 others.";
+const SFP1_CHAIN = "Step of a pipeline ending with DESeq2: SFP1 came out as switched off, and 122 of the 132 ribosomal protein genes went down, as expected.";
+
+export const TOOL_TESTS: Record<string, ToolTest> = {
+  // Genome assembly and DNA variants
+  fastp: { data: ECOLI_ASSEMBLY, result: "First step of a pipeline whose SPAdes assembly covers 98.6% of the genome." },
+  spades: { data: ECOLI_ASSEMBLY, result: "The assembly covers 98.6% of the genome." },
+  prokka: { data: "Our own assembly of real E. coli K-12 reads (DRR171216)", result: "4,265 protein-coding genes and 85 tRNAs annotated.", note: "The annotation was not compared gene by gene with the reference." },
+  "bwa-mem2": { data: ECOLI_VARIANTS, result: GATK_CHAIN },
+  samtools: { data: ECOLI_VARIANTS, result: GATK_CHAIN },
+  "picard-markdup": { data: ECOLI_VARIANTS, result: GATK_CHAIN, note: "Its input must be sorted first, for example with SAMtools." },
+  "gatk-hc": { data: ECOLI_VARIANTS, result: "All 400 mutations found, plus 7 others. 5 of those 7 also appear in a separate assembly of the same reads." },
+  snpeff: { data: ECOLI_VARIANTS, result: "All 407 variants of the pipeline were annotated, with a database built from the genome and its GTF annotation.", note: "The predicted effects were not compared with a reference." },
+  trimmomatic: { data: ECOLI_VARIANTS, result: BOWTIE2_CHAIN },
+  bowtie2: { data: ECOLI_VARIANTS, result: BOWTIE2_CHAIN, note: "Followed by bcftools, it misses 3 mutations in repeated regions." },
+  minimap2: { data: ECOLI_VARIANTS, result: "Followed by FreeBayes, all 400 mutations found, plus 6 others." },
+  "bcftools-call": { data: ECOLI_VARIANTS, result: "397 of the 400 mutations found, plus 14 others." },
+  freebayes: { data: ECOLI_VARIANTS, result: "All 400 mutations found, plus 6 others, keeping calls of quality 20 or more." },
+  bedtools: { data: ECOLI_VARIANTS, result: "Last step of two variant pipelines, which found 400 and 397 of the 400 mutations." },
+  fastqc: { data: ECOLI, result: "Quality report written, and gathered by MultiQC." },
+  megahit: { data: ECOLI_ASSEMBLY, result: "The assembly covers 98.6% of the genome, with 7 misassemblies." },
+  seqkit: { data: "Our own MEGAHIT assembly of real E. coli reads (DRR171216)", result: "Step of an assembly pipeline that covers 98.6% of the genome." },
+  quast: { data: "Our own MEGAHIT assembly of real E. coli reads (DRR171216), compared with the known genome", result: "Reported 98.6% of the genome covered and 7 misassemblies." },
+  multiqc: { data: "The reports of an E. coli assembly pipeline and of a yeast RNA-seq pipeline", result: "Reports gathered into one page." },
+  sequali: { data: "522,802 real E. coli read pairs", result: "Report written, and read by MultiQC." },
+  rastqc: { data: "Real E. coli reads", result: "Same measures as FastQC.", note: "Some pass or fail verdicts differ from FastQC, and MultiQC cannot read its report." },
+  "vardict-java": { data: ECOLI_VARIANTS, result: "All 400 mutations found, plus 15 others." },
+  vardictrust: { data: ECOLI_VARIANTS, result: "All 400 mutations found, plus 15 others." },
+  delly2: { data: "Real E. coli Illumina reads, against a genome with 60 planted large differences", result: "30 of 30 deletions found, and the 5 insertions under 300 bases.", note: "None of the 25 longer insertions was found: this is a limit of short reads." },
+  abyss: { data: "Real E. coli Illumina reads, compared with the known genome", result: "The assembly covers 99.1% of the genome, with an N50 of 176 kb." },
+  minia: { data: "Real E. coli Illumina reads, compared with the known genome", result: "The assembly covers 97.8% of the genome, with an N50 of 64 kb." },
+  plass: { data: "Real E. coli reads, checked on a sample of 540 known proteins", result: "83% of the proteins recovered at full length or nearly." },
+  fraggenescan: { data: "E. coli, compared with its known genes", result: "95.6% of the known genes end at the right place." },
+  kma: { data: "Real E. coli reads, against the genes of E. coli and of S. aureus", result: "4,252 of the 4,318 E. coli genes found, against 24 of the 2,767 S. aureus genes.", note: "Tested with ordinary bacterial genes, not with a resistance database." },
+  metaeuk: { data: "Yeast chromosome II, using the proteins of another yeast, Candida glabrata", result: "279 of the 416 proteins of the chromosome found. 289 have a clear relative in the other species." },
+  integron_finder: { data: "Plasmid R388, whose integron is already described", result: "The integrase and both attC sites found." },
+  "bwa-meth": { data: "200,000 simulated bisulfite reads", result: "198,726 reads placed within 2 bases of their true position, 1,274 misplaced." },
+  hipstr: { data: "Human chromosome 22 of the reference sample HG002, compared with the GIAB truth", result: "124 of 124 repeats show the same size change as the truth." },
+  longtr: { data: "PacBio HiFi reads of human chromosome 22 (sample HG002), compared with the GIAB truth", result: "185 of 195 repeats match the truth. The other 10 are absent from it." },
+  gridss: { data: "E. coli reads, against a genome with 60 planted rearrangements", result: "A breakend found for 57 of the 60, plus 14 breakends elsewhere.", note: "It writes breakends, not deletions and insertions." },
+  shorah: { data: "A mixture of HIV genomes with 30 mutations present at 10%", result: "All 30 mutations found, plus 1 other." },
+  khmer: { data: "Real E. coli Illumina reads", result: "Wrong bases went down from 0.634% to 0.001%, and read pairs were kept.", note: "17% of the bases were trimmed on the way." },
+  quickmerge: { data: "Two broken assemblies of E. coli", result: "Merged into one contig of 4,641,652 bases, the exact length of the genome." },
+  pathotypr: { data: "Real E. coli K-12 reads, with 150 true markers and 150 decoys", result: "149 of the 150 true markers found, and none of the decoys." },
+  breseq_bam2cov: { data: "An alignment of real E. coli reads", result: "Mean coverage of 49.0, where SAMtools gives 48.3." },
+  breseq_bam2aln: { data: "An alignment of E. coli reads with planted variants", result: "The planted variant shows in the reads, at its place." },
+  rbowtie: { data: "Real E. coli reads", result: "89.6% of the reads aligned.", note: "It allows no gaps, so it loses more long reads than BWA." },
+  visor: { data: "A planted deletion, inversion, substitution and triplication", result: "All four are present in the genome it wrote." },
+
+  // Long reads
+  sniffles: { data: ECOLI_60, result: "All 60 found, after minimap2 or NGMLR, plus 9 to 10 others that we did not verify." },
+  ngmlr: { data: ECOLI_60, result: "Followed by Sniffles, all 60 found.", note: "Run on a quarter of the reads, because it is slow." },
+  chopper: { data: ECOLI_NANOPORE, result: "First step of a pipeline whose Flye assembly covers 99.93% of the genome." },
+  flye: { data: ECOLI_NANOPORE, result: "99.93% of the genome in one circular piece, plus a plasmid." },
+  dnaapler: { data: "Our own Flye assembly of real E. coli Nanopore reads", result: "The chromosome starts at the dnaA gene and the plasmid at repA, as expected." },
+  wtdbg2: { data: ECOLI_NANOPORE, result: "4 contigs covering 99.7% of the genome, with an N50 of 3.88 Mb." },
+  racon: { data: "Our own wtdbg2 assembly of real E. coli Nanopore reads, compared with the known genome", result: "Wrong bases went down from 5.94 to 0.52 per 100 kb." },
+  shasta: { data: ECOLI_NANOPORE, result: "4 contigs covering 99.93% of the genome, with an N50 of 4.64 Mb.", note: "Its settings must match the Nanopore chemistry: with the wrong ones, the assembly was empty." },
+  nextdenovo: { data: "Real Nanopore R10 reads of an E. coli isolate, compared with Illumina reads of the same isolate", result: "One contig, with 35 errors: 3 wrong bases and 32 small insertions or deletions." },
+  purge_dups: { data: COPY, result: "Exactly that copy removed, and the four real contigs kept." },
+  redundans: { data: COPY, result: "The copy removed, the four real contigs kept, and the gaps between them closed." },
+
+  // RNA-seq
+  star: { data: YEAST_SFP1, result: SFP1_CHAIN },
+  featurecounts: { data: YEAST_SFP1, result: SFP1_CHAIN },
+  deseq2: { data: YEAST_SFP1, result: "SFP1 came out as switched off, and 122 of the 132 ribosomal protein genes went down, as expected." },
+  hisat2: { data: YEAST_GIR2, result: "Followed by featureCounts and DESeq2, GIR2 comes first in the list of changed genes." },
+  salmon: { data: YEAST_GIR2, result: "Followed by DESeq2, GIR2 comes first in the list of changed genes. The changes agree with those of HISAT2 (r = 0.97).", note: "Its default index refuses reads shorter than 31 bases." },
+  gsnap: { data: "Real yeast RNA-seq reads", result: "The gene counts match those of HISAT2 (r = 0.9998 over 6,027 genes)." },
+  shark: { data: "Real yeast reads and 3 chosen transcripts", result: "Every read that minimap2 maps to these genes was kept, plus 52 others." },
+  rsubread: { data: "Real yeast RNA-seq reads", result: "Same counts as featureCounts for 5,567 of 6,027 genes (r = 0.98).", note: "It counts more fragments than featureCounts, because of pairs in which only one read is aligned." },
+  tximport: { data: "The Salmon counts of a real yeast sample", result: "The gene counts follow those of Rsubread (r = 0.98 over 5,994 genes)." },
+  edger: { data: COUNTS, result: "213 of the 300 genes found, plus 8 false ones." },
+  limma: { data: COUNTS, result: "188 of the 300 genes found, plus 4 false ones." },
+  rots: { data: COUNTS, result: "208 of the 300 genes found, plus 9 false ones." },
+  ebseq: { data: COUNTS, result: "219 of the 300 genes found, plus 32 false ones." },
+  noiseq: { data: COUNTS, result: "178 of the 300 genes found, plus 10 false ones.", note: "The package gave the direction of change the wrong way round, so our step computes it from the means." },
+  aldex2: { data: COUNTS, result: "61 of the 300 genes found, and no false one.", note: "It is cautious by design and misses many real changes." },
+  pheatmap: { data: COUNTS, result: "47 of the 50 genes drawn are among the 300." },
+  complexheatmap: { data: COUNTS, result: "49 of the 50 genes drawn are among the 300." },
+  "bioconductor-pcatools": { data: COUNTS, result: "The first axis separates the two conditions." },
+  "bioconductor-enhancedvolcano": { data: `${COUNTS}, tested with DESeq2 and edgeR`, result: "The figure was checked by eye." },
+  sva: { data: BATCH, result: "292 of the 300 genes found, plus 12 false ones. Without the correction: 253, plus 5 false ones." },
+  consensusclusterplus: { data: BATCH, result: "The two groups it finds are exactly the two batches.", note: "It needs at least 5 samples." },
+  dexseq: { data: SWITCHES, result: "58 of the 60 found at the right exon and in the right direction, plus 7 other genes." },
+  sgseq: { data: SWITCHES, result: "44 of the 60 switches were measured, and the expected drop is seen in 42 of them." },
+  derfinder: { data: SWITCHES, result: "58 of the 60 genes found without using the annotation. 26 of the 524 regions it reports are elsewhere." },
+
+  // Pathways and gene functions
+  fgsea: { data: SETS, result: "5 of the 6 sets found after DESeq2 and all 6 after limma, with no false one." },
+  clusterprofiler: { data: SETS, result: "All 6 sets found after edgeR, with no false one." },
+  topgo: { data: "Lists of human, mouse and yeast genes with planted functions", result: "The planted functions were found, and nothing on a random list." },
+  reactomepa: { data: "Lists of human, mouse and yeast genes with planted pathways", result: "The planted pathways were found, and nothing on a random list." },
+  gosemsim: { data: "Genes planted in the same functions", result: "Genes with the same function were grouped together." },
+  goseq: { data: "Simulated data with 4 planted gene sets", result: "Exactly those 4 sets found. A plain test adds 5 sets of long genes." },
+  dose: { data: "A list of human genes with 3 planted diseases out of 906", result: "The 3 diseases were ranked first, second and third, and nothing came out of a random list.", note: "We tested an older version on purpose: newer ones download data from a site our test machine cannot reach." },
+
+  // ChIP-seq and signal along the genome
+  bamcoverage: { data: REB1, result: "The signal on the known Reb1 motif is 5.9 times the average, and 1.0 times on a motif with one letter changed." },
+  cutadapt: { data: REB1, result: "Followed by BWA and MACS2, 57% of the 500 strongest peaks sit on the known motif (1.3% expected by chance)." },
+  bwa: { data: REB1, result: "Followed by MACS2, 57% of the 500 strongest peaks sit on the known motif (1.3% expected by chance)." },
+  macs: { data: REB1, result: "57% of the 500 strongest peaks sit on the known motif (1.3% expected by chance)." },
+  bowtie: { data: REB1, result: "Followed by MACS2, 56% of the 500 strongest peaks sit on the known motif (1.3% expected by chance)." },
+  covtobed: { data: `${REB1}, aligned with Bowtie`, result: "Same coverage as SAMtools on all 12,157,105 bases." },
+  greylistchip: { data: "An alignment with a pile of reads planted in one region", result: "That region was flagged, among 6 in all covering 0.19% of the genome." },
+  chipseeker: { data: "500 random peaks", result: "Nearest gene, distance and promoter right for all 500." },
+  csaw: { data: "Real yeast ChIP-seq of two proteins, Reb1 against Abf1", result: "551 of 882 regions differ, and each side is rich in the motif of its own protein." },
+  genomation: { data: "Simulated signal planted 100 bases after the start of each gene", result: "The profile peaks at +100 bases, on both strands." },
+  coverageview: { data: "Simulated signal planted 100 bases after the start of each gene", result: "The profile peaks between +95 and +105 bases." },
+  enrichedheatmap: { data: "Simulated signal planted 100 bases after the start of each gene, and real yeast Reb1 reads", result: "The signal is drawn where it is, just before the genes for Reb1." },
+  copynumber: { data: "6 simulated gains and losses", result: "All 6 found with the right limits, and no false one." },
+
+  // Proteins, RNA structure and trees
+  blast: { data: "E. coli proteins with known counterparts in S. aureus", result: "All the known counterparts were found." },
+  hmmer: { data: "E. coli proteins with known Pfam families", result: "All the known families were found." },
+  "cd-hit": { data: "4,920 proteins of an E. coli genome", result: "Sorted into 4,849 groups, all at least 90% identical." },
+  clustalo: { data: VERTEBRATES, result: "In the tree IQ-TREE built from it, the known close pairs come out with 100% support." },
+  mafft: { data: VERTEBRATES, result: "In the tree IQ-TREE built from it, the known close pairs come out with 100% support." },
+  muscle: { data: VERTEBRATES, result: "IQ-TREE gives the same tree as with MAFFT." },
+  iqtree: { data: VERTEBRATES, result: "The known close pairs come out with 100% support.", note: "The group of mammals is weakly supported (71 to 74%)." },
+  msa: { data: "A simulated protein family whose alignment is known", result: "All 48,000 aligned pairs of the true alignment were found." },
+  decipher: { data: "A simulated protein family whose alignment is known", result: "All 48,000 aligned pairs of the true alignment were found." },
+  clustalw_biolib: { data: "A protein family", result: "The alignment was produced.", note: "It was not compared with a reference." },
+  ancseq: { data: "A simulated protein family whose ancestors are known", result: "The known ancestors were reconstructed." },
+  macsyfinder: { data: "The proteins of Salmonella LT2", result: "15 systems found, including its type 3 and type 6 secretion systems and its flagellum." },
+  proteinortho: { data: "The proteins of four species, two bacteria and two fungi", result: "2,827 groups shared by the two bacteria, 228 by the two fungi and 36 by all four.", note: "The groups were not compared with a reference." },
+  locarna: { data: "12 tRNAs", result: "Aligned together with their structure." },
+  intarna: { data: "Small RNAs of E. coli and their targets", result: "The known pair micC and ompC comes out as the strongest." },
+  mashtree: { data: FOUR_GENOMES, result: "The two E. coli come out together, with yeast and HIV far apart." },
+  sourmash: { data: FOUR_GENOMES, result: "Similarity of 0.986 between the two E. coli, and 0 between all the others." },
+  ggtree: { data: "The tree Mashtree built from four genomes", result: "A PDF with the four names, the branches and the scale." },
+
+  // Metagenomics
+  kraken2: { data: "A mixture of two bacteria, 70% and 30%", result: "64.7% and 31.3% of the reads assigned to them, and 4% unclassified.", note: "Tested with a small database of 4 bacteria made for the test, not with a full public one." },
+  kaiju: { data: "A mixture of three bacteria, mostly E. coli", result: "90.6% of the reads assigned to E. coli, and 0.43% and 0.13% to the two others." },
+  focus: { data: "Real E. coli reads", result: "92.5% of the profile falls on E. coli strains." },
+  centrifuger: { data: "500,000 E. coli read pairs mixed with 150,000 from a yeast chromosome", result: "76.92% and 23.08% of the reads, the exact shares, with 5 reads unclassified." },
+  metaplatanus: { data: MIXTURE, result: "4,602 of the 4,642 kb of the bacterium assembled, and 810 of the 813 kb of the chromosome." },
+  remag: { data: `The contigs assembled from ${MIXTURE}`, result: "One group of 811,694 bases, in which 6 of the 7 contigs come from the yeast." },
+  metagenomeseq: { data: "Simulated samples where 12 of 120 species change", result: "8 of the 12 found with 6 samples per group, and no false one.", note: "With 3 samples per group, it found only 4 of the 12." },
+};
+
+/** Tools of the builder that do not have the badge, and why. Ignored once the tool has the badge. */
+export const NOT_READY: Record<string, string> = {
+  metaphlan: "Not run yet: it needs a large database.",
+  alphafold: "Not run yet: it needs large databases and a graphics card.",
+  effectivet3: "Run on 4,452 Salmonella proteins, but it recovered only 4 of the 18 known effectors.",
+};
