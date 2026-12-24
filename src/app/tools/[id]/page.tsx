@@ -6,6 +6,7 @@ import { curatedArticles, getRecord, isComplete, missingOf } from "@/lib/full-ca
 import { isPipelineReady } from "@/lib/data/pipeline-ready";
 import { CompleteBadge, ReadyBadge } from "@/components/badges";
 import { ArticleList, RecordPage } from "@/components/RecordPage";
+import { ToolTestCard } from "@/components/ToolTestCard";
 import { ReportLink } from "@/components/ReportLink";
 import { correctRecord, correctTool, getCorrection } from "@/lib/server/corrections";
 import { Card, Container, FormatChip } from "@/components/ui";
@@ -48,7 +49,7 @@ export default async function ToolPage({ params }: PageProps<"/tools/[id]">) {
           </nav>
           <div className="flex flex-wrap items-center gap-3">
             <h1 className="font-display text-4xl sm:text-[44px] leading-tight font-bold m-0">{tool.name}</h1>
-            {isPipelineReady(tool.id) && <ReadyBadge />}
+            {isPipelineReady(tool.id) && <ReadyBadge id={tool.id} />}
             {isComplete({ missing: missingOf(tool) }) && <CompleteBadge />}
             {tool.dataTypes.map((d) => (
               <Link key={d} href={`/tools?type=${d}`} className="text-xs font-semibold text-mu uppercase tracking-wider border border-bd rounded-md px-2 py-0.5 hover:text-ac">
@@ -148,6 +149,8 @@ export default async function ToolPage({ params }: PageProps<"/tools/[id]">) {
             )}
             <p className="m-0 text-xs text-mu">A minimal example. Check the official documentation for the options that fit your data.</p>
           </Card>
+
+          <ToolTestCard id={tool.id} />
 
           <Card className="flex flex-col gap-4">
             <h2 className="font-display text-xl font-semibold m-0">Compatible tools</h2>

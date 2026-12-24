@@ -90,13 +90,13 @@ export default function Home() {
         </div>
         <div className="grid gap-4 grid-cols-[repeat(auto-fit,minmax(280px,1fr))]">
           {featured.map((t) => (
-            <Link key={t.id} href={`/tools/${t.id}`} className="bg-sf border border-bd rounded-2xl p-5 text-tx flex flex-col gap-2 hover:border-ac transition-colors">
+            <div key={t.id} className="relative bg-sf border border-bd rounded-2xl p-5 text-tx flex flex-col gap-2 hover:border-ac transition-colors">
               <span className="flex flex-wrap items-center gap-2">
-                <span className="font-display text-lg font-semibold">{t.name}</span>
+                <Link href={`/tools/${t.id}`} className="card-link font-display text-lg font-semibold">{t.name}</Link>
                 <CompleteBadge />
               </span>
               <span className="text-mu text-sm">{t.summary}</span>
-            </Link>
+            </div>
           ))}
         </div>
       </Container>

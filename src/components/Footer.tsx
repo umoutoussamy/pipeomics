@@ -11,6 +11,7 @@ export function Footer() {
           <Link className="link" href="/tools">Tool catalog</Link>
           <Link className="link" href="/formats">Formats</Link>
           <Link className="link" href="/pipelines">Ready-made pipelines</Link>
+          <Link className="link" href="/how-we-test">How we test tools</Link>
           <Link className="link" href="/pricing">Pricing</Link>
           <Link className="link" href="/terms">Terms</Link>
           <Link className="link" href="/privacy">Privacy</Link>
