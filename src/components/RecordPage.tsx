@@ -2,6 +2,7 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { getFormat } from "@/lib/catalog";
 import { isComplete, type Article, type CatalogRecord } from "@/lib/full-catalog";
+import { testDate } from "@/lib/format-date";
 import { isPipelineReady } from "@/lib/data/pipeline-ready";
 import { CompleteBadge, MISSING_LABEL, ReadyBadge, WarningBadge } from "./badges";
 import { ReportLink } from "./ReportLink";
@@ -68,17 +69,28 @@ export function RecordPage({ r }: { r: CatalogRecord }) {
 
           <Section title="Input and output formats">
             <div className="grid gap-4 sm:grid-cols-2">
-              <FormatList title="Reads" list={r.inputs} />
-              <FormatList title="Writes" list={r.outputs} on />
+              <div className="flex flex-col gap-2">
+                <FormatList title="Reads" list={r.inputs} />
+                <OfficialSource source={r.sources?.input} />
+              </div>
+              <div className="flex flex-col gap-2">
+                <FormatList title="Writes" list={r.outputs} on />
+                <OfficialSource source={r.sources?.output} />
+              </div>
             </div>
           </Section>
 
           <Section title="Install">
-            {r.conda ? (
-              <CodeBlock label="Conda (Bioconda)" code={`conda install -c conda-forge -c bioconda ${r.conda}`} />
-            ) : (
-              <p className="m-0 text-sm text-mu">No Bioconda package known. See the {fromArticle ? "source code" : "official website"} for instructions.</p>
-            )}
+            <div className="flex flex-col gap-2">
+              {r.conda ? (
+                <CodeBlock label={r.condaForge ? "Conda (conda-forge)" : "Conda (Bioconda)"} code={`conda install -c conda-forge -c bioconda ${r.conda}`} />
+              ) : r.installText ? (
+                <p className="m-0">{r.installText}</p>
+              ) : (
+                <p className="m-0 text-sm text-mu">No Bioconda package known. See the {fromArticle ? "source code" : "official website"} for instructions.</p>
+              )}
+              <OfficialSource source={r.sources?.install} />
+            </div>
           </Section>
 
           {!!r.pubs?.length && (
@@ -91,6 +103,7 @@ export function RecordPage({ r }: { r: CatalogRecord }) {
         <aside className="flex flex-col gap-4 min-w-0">
           <Card className="flex flex-col gap-3 text-sm">
             <Info label="License" value={r.license ?? "Unknown"} />
+            <OfficialSource source={r.sources?.license} />
             {r.licenseNote && <span className="text-xs text-or">Sources disagree: {r.licenseNote}.</span>}
             {r.languages && <Info label="Language" value={r.languages.join(", ")} />}
             {r.version && <Info label="Bioconda version" value={r.version} />}
@@ -113,6 +126,9 @@ export function RecordPage({ r }: { r: CatalogRecord }) {
           <Card className="flex flex-col gap-2 text-sm">
             <span className="font-semibold">Where this comes from</span>
             <Source r={r} />
+            {r.checkedOn && !!Object.keys(r.sources ?? {}).length && (
+              <span className="text-mu">Fields with a source link were read in the official documentation on {testDate(r.checkedOn)}.{!isPipelineReady(r.id) && " We have not run the tool."}</span>
+            )}
           </Card>
           <ReportLink id={r.id} />
         </aside>
@@ -132,6 +148,17 @@ function Source({ r }: { r: CatalogRecord }) {
       Adapted from the {link("bio.tools record")}, licensed under{" "}
       <a className="link" href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer">CC BY 4.0</a>
       {r.origin === "bio.tools+Bioconda" && ", with package data from Bioconda"}.
+    </span>
+  );
+}
+
+/** The official page a fact was read in. */
+function OfficialSource({ source }: { source?: { url: string; note?: string } }) {
+  if (!source) return null;
+  return (
+    <span className="text-xs text-mu">
+      <a className="link" href={source.url} target="_blank" rel="noopener noreferrer">Official source</a>
+      {source.note && <>. {source.note}</>}
     </span>
   );
 }

@@ -20,6 +20,7 @@ Until the official launch, every page is sent with `noindex, nofollow` (meta tag
 - `src/lib/data/` holds the catalog: `tools.ts`, `formats.ts`, `converters.ts` (format converters, with what each one loses) and `templates.ts` (ready-made pipelines). Adding a tool means adding an entry to `tools.ts`.
 - `src/lib/data/pipeline-topics.ts` sorts the ready-made pipelines by research topic and by result. Add an entry there for each new template.
 - `data/catalog/` holds the full catalog (more than 45,000 records from bio.tools, Bioconda and publications), as compressed files read on the server by `src/lib/full-catalog.ts`. Do not edit them by hand: `scripts/build-catalog.py` regenerates them from the tool database. A tool of `tools.ts` always replaces the imported record.
+- `data/official-facts.json` holds facts read in the official documentation of imported tools (each with its source and the sentence that supports it) and corrections of wrong imported values. `scripts/build-catalog.py` applies it last. To complete a record, add it there and run the script again.
 - `src/lib/data/pipeline-ready.ts` lists the tools with the "Pipeline-ready" badge. Add a tool only after a real, successful run.
 - `src/lib/pipeline.ts` is the builder engine: it checks each link of a pipeline, finds the cheapest chain of converters when formats do not match (lossless conversions are preferred), and exports a pipeline as a shell script.
 - `src/components/builder/` is the builder UI. Any conversion that loses information opens a warning, and the user decides whether to continue.

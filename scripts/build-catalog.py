@@ -5,6 +5,8 @@ Usage: python3 scripts/build-catalog.py path/to/pipeomics-tools.sqlite
 Writes data/catalog/index.json.gz (one short row per tool, best documented first)
 and data/catalog/records/<shard>.json.gz (the full records, see shardOf in src/lib/full-catalog.ts).
 Nothing is guessed here: a field the sources do not give stays empty and is listed in "missing".
+data/official-facts.json is applied last: facts read in the official documentation, each with its source,
+and corrections of imported values that were wrong.
 """
 import collections, gzip, json, os, re, shutil, sqlite3, sys
 
@@ -138,6 +140,9 @@ def main(path):
             "sourceUrl": f"https://doi.org/{c['doi']}" if c["doi"] else f"https://pubmed.ncbi.nlm.nih.gov/{c['pmid']}/",
         }))
 
+    apply_official({r["id"]: r for r in records}, {r["conda_package"]: r for r in rows.values() if r["conda_package"]})
+    records = [compact(r) for r in records]
+
     # Best documented first; a warning always ranks below the same tool without one.
     records.sort(key=lambda r: (bool(r.get("warnings")), len(r.get("missing", [])), -r.get("citations", 0), r["name"].lower()))
     index = [compact({
@@ -157,6 +162,49 @@ def main(path):
         dump(f"records/{i}.json.gz", shards[i])
     n = collections.Counter(len(r.get("missing", [])) for r in records)
     print(f"{len(records)} records, {n[0]} complete, {sum(bool(r.get('warnings')) for r in records)} with a warning; missing fields: {sorted(n.items())}")
+
+
+def apply_official(records, packages):
+    """Official documentation wins over the imported values. An unknown id stops the build."""
+    official = json.load(open(os.path.join(ROOT, "data", "official-facts.json")))
+    for tid, fix in official["fixes"].items():
+        r = records[tid]
+        for k in ("homepage", "description"):
+            r[k] = fix.get(k) or r.get(k)
+        if "warning" in fix:
+            r["warnings"] = r.get("warnings", []) + [fix["warning"]]
+        if "dropFormats" in fix:
+            for k in ("inputs", "outputs"):
+                r[k] = [f for f in r.get(k, []) if f not in fix["dropFormats"]]
+        if "dropPubs" in fix:
+            # The citation count came from the article of another tool.
+            r["pubs"] = [p for p in r["pubs"] if p.get("doi") not in fix["dropPubs"]]
+            r["citations"] = None
+            if not r["pubs"]:
+                r["missing"] = r.get("missing", []) + ["article"]
+    for tid, facts in official["records"].items():
+        r = records[tid]
+        for field, fact in facts.items():
+            if field == "install":
+                stale = WARNINGS["package not rebuilt for 5 years"]
+                if r.get("conda"):
+                    # The imported package was the wrong one: what we said about it goes too.
+                    r["warnings"] = [w for w in r.get("warnings", []) if w != stale]
+                    if not fact.get("conda"):
+                        r["origin"] = "bio.tools"
+                r["conda"], r["installText"] = fact.get("conda"), fact.get("text")
+                r["condaForge"] = fact.get("channel") == "conda-forge"
+                package = {} if r["condaForge"] else packages.get(r["conda"], {})
+                r["version"] = package.get("conda_version")
+                if "package not rebuilt for 5 years" in split(package.get("reliability_issue")):
+                    r["warnings"] = uniq(r.get("warnings", []) + [stale])
+            elif field == "license":
+                r["license"], r["licenseNote"] = fact["text"], None
+            else:
+                r[field + "s"] = uniq(fact["formats"])
+        r["missing"] = [m for m in r.get("missing", []) if m not in facts]
+        r["sources"] = {f: compact({"url": x["url"], "note": x.get("note")}) for f, x in facts.items()}
+        r["checkedOn"] = official["checkedOn"]
 
 
 def dump(name, data):
