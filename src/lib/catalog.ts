@@ -60,7 +60,7 @@ export function detectFormat(fileName: string): Format | undefined {
   let best: { f: Format; len: number } | undefined;
   for (const f of formats) {
     for (const ext of f.extensions) {
-      if (lower.endsWith(ext) && (!best || ext.length > best.len)) best = { f, len: ext.length };
+      if (lower.endsWith(ext.toLowerCase()) && (!best || ext.length > best.len)) best = { f, len: ext.length };
     }
   }
   return best?.f;
