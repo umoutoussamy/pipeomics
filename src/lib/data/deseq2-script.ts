@@ -19,8 +19,11 @@ read_counts <- function(file) {
   } else if (startsWith(first, "# Program:featureCounts")) {
     x <- read.delim(file, comment.char = "#")
     setNames(x[[ncol(x)]], x$Geneid)
+  } else if (startsWith(first, "Geneid\t") || startsWith(first, "gene\t")) { # featureCounts, Rsubread or any two-column table
+    x <- read.delim(file, comment.char = "#")
+    setNames(round(as.numeric(x[[ncol(x)]])), x[[1]])
   } else {
-    stop("Not a table of counts from featureCounts, STAR or Salmon: ", file)
+    stop("Not a table of counts from featureCounts, Rsubread, STAR or Salmon: ", file)
   }
 }
 

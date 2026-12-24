@@ -1,0 +1,208 @@
+import type { Setting } from "../types";
+
+/** Settings that several tools share. Each tool says what a value becomes in its own command. */
+
+export const LONG_READS: Setting = {
+  id: "longReads",
+  kind: "choice",
+  label: "Long reads",
+  help: "The sequencer and its chemistry decide how many errors the reads hold. The wrong choice can give an empty or a broken result.",
+  shared: true,
+  options: [
+    { value: "nanopore-r9", label: "Nanopore, R9 flow cell (most runs before 2023)" },
+    { value: "nanopore-r10", label: "Nanopore, R10.4 flow cell (recent runs)" },
+    { value: "hifi", label: "PacBio HiFi" },
+  ],
+  default: "nanopore-r9",
+};
+
+export const STRAND: Setting = {
+  id: "strand",
+  kind: "choice",
+  label: "RNA library",
+  help: "A stranded library remembers which strand each RNA came from. If you do not know, ask the sequencing platform, or keep the first choice.",
+  shared: true,
+  options: [
+    { value: "none", label: "Not stranded, or unknown" },
+    { value: "forward", label: "Stranded, forward (read 1 follows the gene)" },
+    { value: "reverse", label: "Stranded, reverse (read 1 is opposite to the gene, as with dUTP kits)" },
+  ],
+  default: "none",
+};
+
+const genomeSize = {
+  id: "genomeSize",
+  kind: "size" as const,
+  label: "Genome size",
+  help: "Roughly how many bases the genome holds: 4.6m for E. coli, 3.1g for a human.",
+  default: "",
+};
+
+export const GENOME_SIZE: Setting = genomeSize;
+
+/** For the tools that cannot start without it. */
+export const REQUIRED_GENOME_SIZE: Setting = { ...genomeSize, required: true };
+
+export const PLOIDY: Setting = {
+  id: "ploidy",
+  kind: "number",
+  label: "Copies of the genome (ploidy)",
+  help: "1 for bacteria and viruses, 2 for humans and most animals, 6 for bread wheat.",
+  min: 1,
+  max: 12,
+  default: "2",
+};
+
+/** For the tools that only know one or two copies. */
+export const PLOIDY_1_OR_2: Setting = {
+  id: "ploidy",
+  kind: "choice",
+  label: PLOIDY.label,
+  help: "1 for bacteria and viruses, 2 for humans and most animals. For more copies, use GATK or FreeBayes.",
+  options: [
+    { value: "1", label: "1" },
+    { value: "2", label: "2" },
+  ],
+  default: "2",
+};
+
+export const CONTROL: Setting = {
+  id: "control",
+  kind: "control",
+  label: "Compare with a control sample",
+  help: "The control (input DNA, or a mock antibody) goes through the same steps as your sample. Regions that pile up in both are then left out.",
+  default: "",
+};
+
+/** Each tool judges the quality its own way, so each gives its own help. */
+export const minQuality = (value: string, help: string): Setting => ({
+  id: "minQuality",
+  kind: "number",
+  label: "Minimum quality",
+  help: `${help} 10 means one error in 10 bases, 20 one in 100, 30 one in 1,000.`,
+  min: 0,
+  max: 60,
+  default: value,
+});
+
+export const minLength = (value: string): Setting => ({
+  id: "minLength",
+  kind: "number",
+  label: "Minimum length",
+  help: "Reads that are shorter, once cut, are left out. In bases.",
+  min: 1,
+  max: 1000000,
+  default: value,
+});
+
+export const ADAPTER: Setting = {
+  id: "adapter",
+  kind: "text",
+  label: "Adapter",
+  help: "The sequence to cut off the end of the reads. The default suits Illumina TruSeq kits; Nextera kits use CTGTCTCTTATACACATCT.",
+  pattern: "[ACGTNacgtn]{3,80}",
+  format: "3 to 80 letters among A, C, G, T and N, such as CTGTCTCTTATACACATCT",
+  required: true,
+  default: "AGATCGGAAGAGC",
+};
+
+export const VARIANT_QUALITY: Setting = {
+  id: "variantQuality",
+  kind: "number",
+  label: "Minimum variant quality",
+  help: "Variants with a lower score are left out. 20 means one chance in 100 that the variant is wrong, 30 one in 1,000.",
+  min: 0,
+  max: 10000,
+  default: "20",
+};
+
+export const VARIANT_FREQUENCY: Setting = {
+  id: "variantFrequency",
+  kind: "number",
+  label: "Minimum share of the reads (%)",
+  help: "A variant must be carried by at least this share of the reads. Lower it to look for rare variants, at the price of more errors.",
+  min: 0.1,
+  max: 100,
+  decimals: true,
+  default: "5",
+};
+
+export const MAX_P: Setting = {
+  id: "maxP",
+  kind: "number",
+  label: "Adjusted p-value under",
+  help: "With 0.05, about 5 % of the genes that pass are expected to be false. Lower it to be stricter.",
+  min: 0.000001,
+  max: 1,
+  decimals: true,
+  default: "0.05",
+};
+
+export const minFold = (value: string, help: string): Setting => ({
+  id: "minFold",
+  kind: "number",
+  label: "Smallest change (fold)",
+  help: `2 keeps the genes that at least double or halve. ${help}`.trim(),
+  min: 1,
+  max: 1000,
+  decimals: true,
+  default: value,
+});
+
+export const REGION: Setting = {
+  id: "region",
+  kind: "text",
+  label: "Region to show",
+  help: "The name of the sequence, as in the reference file, then the first and last positions. Keep it under a few hundred bases.",
+  pattern: "[A-Za-z0-9_.|-]{1,60}:[0-9]{1,10}-[0-9]{1,10}",
+  format: "a region, such as chr1:1200-1260",
+  required: true,
+  default: "",
+};
+
+/** Each organism has its own package of gene names and functions. */
+export const ORGANISM: Setting = {
+  id: "organism",
+  kind: "choice",
+  label: "Organism",
+  help: "The species of the genes. Their names can be symbols, Ensembl or Entrez identifiers, or the systematic names of yeast.",
+  shared: true,
+  options: [
+    { value: "human", label: "Human" },
+    { value: "mouse", label: "Mouse" },
+    { value: "yeast", label: "Yeast (Saccharomyces cerevisiae)" },
+  ],
+  default: "human",
+};
+
+export const GO_BRANCH: Setting = {
+  id: "goBranch",
+  kind: "choice",
+  label: "Part of the Gene Ontology",
+  help: "What the genes take part in, what each protein does, or where in the cell it works.",
+  options: [
+    { value: "BP", label: "Biological process" },
+    { value: "MF", label: "Molecular function" },
+    { value: "CC", label: "Cellular component" },
+  ],
+  default: "BP",
+};
+
+export const WINDOW: Setting = {
+  id: "window",
+  kind: "size",
+  label: "Window size",
+  help: "The depth is averaged over windows of this many bases. Take 10k for a small genome or many reads, 100k for a human genome read a few times.",
+  required: true,
+  default: "10k",
+};
+
+export const READ_LENGTH: Setting = {
+  id: "readLength",
+  kind: "number",
+  label: "Read length",
+  help: "The length of your reads, in bases. Bracken uses it to share the reads that stop at a genus between its species.",
+  min: 30,
+  max: 1000,
+  default: "150",
+};

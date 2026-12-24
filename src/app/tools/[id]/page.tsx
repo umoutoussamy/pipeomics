@@ -10,6 +10,7 @@ import { ToolTestCard } from "@/components/ToolTestCard";
 import { ReportLink } from "@/components/ReportLink";
 import { correctRecord, correctTool, getCorrection } from "@/lib/server/corrections";
 import { Card, Container, FormatChip } from "@/components/ui";
+import { exampleCommand } from "@/lib/settings";
 import { CodeBlock } from "@/components/CodeBlock";
 
 /** Hand-checked tools are built ahead; the other pages are built on their first visit. */
@@ -125,20 +126,27 @@ export default async function ToolPage({ params }: PageProps<"/tools/[id]">) {
           <Card className="flex flex-col gap-3">
             <h2 className="font-display text-xl font-semibold m-0">Example command</h2>
             <CodeBlock
-              code={[...(tool.prepare?.split(" && ") ?? []), tool.command]
-                .join("\n")
+              code={exampleCommand(tool, [...(tool.prepare?.split(" && ") ?? []), tool.command].join("\n"))
                 .replaceAll("{format}", tool.formatOptions?.[tool.outputs[0]] ?? "")
                 .replaceAll(" && ", "\n")
                 .replaceAll("{in}", `input${tool.inputs[0] ? "." + tool.inputs[0] : ""}`)
                 .replaceAll("{out}", `output.${tool.outputs[0]}`)
                 .replaceAll("{ref}", "reference.fasta")
                 .replaceAll("{annot}", "annotation.gtf")
+                .replaceAll("{sets}", "gene_sets.gmt")
                 .replaceAll("{refbase}", "reference")
                 .replaceAll("{sample}", "sample1")
+                .replaceAll("{threads}", "4")
                 .replaceAll("{shared}", "")
                 .replaceAll("{outdir}", "results/")}
             />
             {tool.script && <CodeBlock label={tool.script.name} code={tool.script.code} />}
+            {tool.settings && (
+              <p className="m-0 text-sm">
+                <span className="font-medium">You can set in the builder: </span>
+                {tool.settings.map((s) => s.setting.label.toLowerCase()).join(", ")}.
+              </p>
+            )}
             <p className="m-0 text-xs text-mu">A minimal example. Check the official documentation for the options that fit your data.</p>
           </Card>
 

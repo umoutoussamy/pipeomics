@@ -43,6 +43,196 @@ export const PIPELINE_READY: Record<string, { testedOn: string; version: string 
   iqtree: { testedOn: "2026-12-23", version: "3.1.4" },
   // Mix of two bacteria in known proportions, with a small database made for the test.
   kraken2: { testedOn: "2026-12-23", version: "2.17.2" },
+  // Nanopore reads of E. coli (SRR26661812), against a genome where 60 large differences were planted: all found.
+  sniffles: { testedOn: "2026-12-23", version: "2.8.1" },
+  ngmlr: { testedOn: "2026-12-23", version: "0.2.7" },
+  // Same reads, assembled into a genome.
+  chopper: { testedOn: "2026-12-23", version: "0.15.0" },
+  flye: { testedOn: "2026-12-23", version: "2.9.7" },
+  dnaapler: { testedOn: "2026-12-23", version: "1.4.0" },
+  "cd-hit": { testedOn: "2026-12-23", version: "4.8.1" },
+  // Reb1 ChIP-seq again (SRR26071359): the strongest peaks sit on the known motif.
+  cutadapt: { testedOn: "2026-12-23", version: "5.2" },
+  bwa: { testedOn: "2026-12-23", version: "0.7.19" },
+  bowtie: { testedOn: "2026-12-23", version: "1.3.1" },
+  macs: { testedOn: "2026-12-23", version: "2.2.9.1" },
+  covtobed: { testedOn: "2026-12-23", version: "1.4.0" },
+  // Same vertebrate tree as with MAFFT.
+  muscle: { testedOn: "2026-12-23", version: "5.3" },
+  // E. coli reads again (DRR171216): quality, planted variants, assemblies checked with QUAST, proteins and known genes.
+  sequali: { testedOn: "2026-12-23", version: "1.0.2" },
+  rastqc: { testedOn: "2026-12-23", version: "0.2.1" },
+  "vardict-java": { testedOn: "2026-12-23", version: "1.8.4" },
+  delly2: { testedOn: "2026-12-23", version: "2.8.5" },
+  abyss: { testedOn: "2026-12-23", version: "2.3.7" },
+  minia: { testedOn: "2026-12-23", version: "3.2.6" },
+  plass: { testedOn: "2026-12-23", version: "5.cf8933" },
+  fraggenescan: { testedOn: "2026-12-23", version: "1.32" },
+  kma: { testedOn: "2026-12-23", version: "1.7.2" },
+  // Yeast chromosome II, with the proteins of Candida glabrata.
+  metaeuk: { testedOn: "2026-12-23", version: "7.bba0d80" },
+  // Plasmid R388, whose integron is described.
+  integron_finder: { testedOn: "2026-12-23", version: "2.0.6" },
+  // Yeast RNA-seq: the gene counts match HISAT2 (r = 0.9998 over 6027 genes).
+  gsnap: { testedOn: "2026-12-23", version: "2025.07.31" },
+  // Simulated bisulfite reads: 198 726 of 200 000 placed within 2 bp.
+  "bwa-meth": { testedOn: "2026-12-23", version: "0.2.10" },
+  // E. coli with 400 planted variants: all 400 found, 15 extra.
+  vardictrust: { testedOn: "2026-12-23", version: "1.3.0" },
+  // HG002 chromosome 22: 124 of 124 repeats the same size as the GIAB truth.
+  hipstr: { testedOn: "2026-12-23", version: "0.7" },
+  // HG002 chromosome 22 HiFi reads: 185 of 195 repeats matching the truth.
+  longtr: { testedOn: "2026-12-23", version: "1.2" },
+  // E. coli with 60 planted rearrangements: a breakend for 57 of them.
+  gridss: { testedOn: "2026-12-23", version: "2.13.2" },
+  // E. coli reads: wrong bases down from 0.634 % to 0.001 %, pairs kept.
+  khmer: { testedOn: "2026-12-23", version: "3.0.0a3" },
+  // Yeast transcripts: every read that minimap2 maps to the genes was kept.
+  shark: { testedOn: "2026-12-23", version: "1.2.0" },
+  // Mixture of three bacteria: 90.6 % of the reads given to the right species.
+  kaiju: { testedOn: "2026-12-23", version: "1.10.1" },
+  // E. coli reads: 92.5 % of the profile given to E. coli strains.
+  focus: { testedOn: "2026-12-23", version: "2.0.0" },
+  // Two broken E. coli assemblies merged into one contig of the exact length.
+  quickmerge: { testedOn: "2026-12-23", version: "0.3" },
+  // 12 tRNAs aligned with their structure.
+  locarna: { testedOn: "2026-12-23", version: "1.9.2" },
+  // E. coli sRNAs: the known micC-ompC pair comes out strongest.
+  intarna: { testedOn: "2026-12-23", version: "2.3.1" },
+  clustalw_biolib: { testedOn: "2026-12-23", version: "2.1" },
+  // Simulated protein family: the ancestors are reconstructed.
+  ancseq: { testedOn: "2026-12-23", version: "1.5.0" },
+  // E. coli K-12 reads: 149 of 150 true markers, none of 150 decoys.
+  pathotypr: { testedOn: "2026-12-23", version: "1.0.3" },
+  // Salmonella LT2 proteins: 15 systems found, T3SS and flagellum included.
+  macsyfinder: { testedOn: "2026-12-23", version: "2.1.6" },
+  bioprofilekit: { testedOn: "2026-12-23", version: "1.0.3" },
+  // E. coli Nanopore reads: 4 contigs, 99.7 % of the genome, N50 3.88 Mb.
+  wtdbg2: { testedOn: "2026-12-23", version: "2.5" },
+  // Same assembly polished: wrong bases down from 5.94 to 0.52 per 100 kb.
+  racon: { testedOn: "2026-12-23", version: "1.5.0" },
+  // HIV mixture: all 30 mutations present at 10 % found, 1 extra.
+  shorah: { testedOn: "2026-12-23", version: "1.99.2" },
+  // E. coli Nanopore reads: 4 contigs, 99.93 % of the genome, N50 4.64 Mb.
+  shasta: { testedOn: "2026-12-23", version: "0.14.0" },
+  // A planted variant shows in the reads at its place.
+  breseq_bam2aln: { testedOn: "2026-12-23", version: "0.40.4" },
+  // E. coli, R10 reads: the chromosome in one piece, 3 wrong bases and 32 indels against Illumina reads.
+  nextdenovo: { testedOn: "2026-12-23", version: "2.5.2" },
+  // An assembly with a planted 300 kb second copy: only that copy removed.
+  purge_dups: { testedOn: "2026-12-23", version: "1.2.6" },
+  // Same assembly: the second copy removed, the four real contigs kept.
+  redundans: { testedOn: "2026-12-23", version: "2.01" },
+  // Mixture of E. coli and a yeast chromosome: 99 % of both assembled.
+  metaplatanus: { testedOn: "2026-12-23", version: "1.3.1" },
+  // Four species: 2 827 groups shared by the two bacteria, 36 by all four.
+  proteinortho: { testedOn: "2026-12-23", version: "6.3.9" },
+  // Four genomes: the two E. coli together, yeast and HIV far apart.
+  mashtree: { testedOn: "2026-12-23", version: "1.4.6" },
+  // Planted deletion, inversion, substitution and triplication all present.
+  visor: { testedOn: "2026-12-23", version: "1.1.2.1" },
+  // Yeast RNA-seq: same counts as featureCounts for 5 567 of 6 027 genes.
+  rsubread: { testedOn: "2026-12-23", version: "2.24.0" },
+  // Simulated protein family: all 48 000 aligned residue pairs of the truth.
+  msa: { testedOn: "2026-12-23", version: "1.44.1" },
+  // A pile of reads planted in one region: that region flagged, 6 in all.
+  greylistchip: { testedOn: "2026-12-23", version: "1.42.0" },
+  // Mixture of a bacterium and a yeast: the yeast chromosome pulled out whole.
+  remag: { testedOn: "2026-12-23", version: "0.6.2" },
+  // E. coli alignment: mean coverage 49.0, as samtools depth gives.
+  breseq_bam2cov: { testedOn: "2026-12-23", version: "0.40.4" },
+  // E. coli reads: 89.6 % aligned, without gaps.
+  rbowtie: { testedOn: "2026-12-23", version: "1.46.0" },
+  // Mixture of a bacterium and a yeast: 76.92 % and 23.08 %, the exact shares.
+  centrifuger: { testedOn: "2026-12-23", version: "1.2.1" },
+  // Four genomes: 0.986 between the two E. coli, 0 between the others.
+  sourmash: { testedOn: "2026-12-23", version: "4.9.4" },
+  // Tree of four genomes: a PDF holding the four names and the scale.
+  ggtree: { testedOn: "2026-12-23", version: "4.0.5" },
+  // 300 genes planted as different out of 4 000: 213 found, 8 extra.
+  edger: { testedOn: "2026-12-23", version: "4.10.7" },
+  // Same data: 188 of the 300 found, 4 extra.
+  limma: { testedOn: "2026-12-23", version: "3.68.5" },
+  // Same data: 47 of the 50 genes drawn are among the 300.
+  pheatmap: { testedOn: "2026-12-23", version: "1.0.13" },
+  // Salmon counts of a yeast sample: gene counts follow Rsubread, r = 0.98.
+  tximport: { testedOn: "2026-12-23", version: "1.38.2" },
+  // Six simulated samples, 300 of 4 000 genes changed: 208 found, 9 extra, all in the right direction.
+  rots: { testedOn: "2026-12-23", version: "2.2.0" },
+  // Same data: 219 found, 32 extra.
+  ebseq: { testedOn: "2026-12-23", version: "2.8.0" },
+  // Same data: 178 found, 10 extra; the package's own log2FC had the wrong sign, so the step computes it.
+  noiseq: { testedOn: "2026-12-23", version: "2.54.0" },
+  // Same data: 61 found, none extra.
+  aldex2: { testedOn: "2026-12-23", version: "1.42.0" },
+  // Twelve samples with a hidden batch: 292 of 300 found with 12 extra, against 253 and 5 without the correction.
+  sva: { testedOn: "2026-12-23", version: "3.58.0" },
+  // Same twelve samples: the two groups are exactly the two batches; on the first data, the two conditions.
+  consensusclusterplus: { testedOn: "2026-12-23", version: "1.74.0" },
+  // 49 of the 50 genes drawn are among the 300 changed.
+  complexheatmap: { testedOn: "2026-12-23", version: "2.26.1" },
+  // The first axis separates the two conditions.
+  "bioconductor-pcatools": { testedOn: "2026-12-23", version: "2.22.4" },
+  // Figure checked by eye, from the tables of DESeq2 and edgeR.
+  "bioconductor-enhancedvolcano": { testedOn: "2026-12-23", version: "1.28.2" },
+  // 100 gene sets, 6 of them planted: 5 found after DESeq2, 6 after limma, none of the random ones.
+  fgsea: { testedOn: "2026-12-23", version: "1.36.2" },
+  // 16 proteins of known alignment: 48 000 of 48 000 aligned pairs.
+  decipher: { testedOn: "2026-12-23", version: "3.6.0" },
+  // Simulated signal 100 bases after each start: the profile peaks at +100, on both strands.
+  genomation: { testedOn: "2026-12-23", version: "1.42.0" },
+  // 100 gene sets, 6 of them planted: all 6 found after edgeR, none of the random ones.
+  clusterprofiler: { testedOn: "2026-12-23", version: "4.18.4" },
+  // 500 random peaks: nearest gene, distance and promoter right for all of them.
+  chipseeker: { testedOn: "2026-12-23", version: "1.46.1" },
+  // Real yeast ChIP-seq, Reb1 against Abf1: 551 of 882 regions differ, and each side carries the motif of its own protein.
+  csaw: { testedOn: "2026-12-24", version: "1.44.0" },
+  // 60 simulated exon switches: 58 found at the right exon and in the right direction, 7 other genes called.
+  dexseq: { testedOn: "2026-12-24", version: "1.56.0" },
+  // Same 60 switches: 44 measured, the drop is seen in 42 of them.
+  sgseq: { testedOn: "2026-12-24", version: "1.44.0" },
+  // Same 60 genes: 58 found without the annotation, 26 of 524 regions elsewhere.
+  derfinder: { testedOn: "2026-12-24", version: "1.44.0" },
+  // Simulated signal 100 bases after each start: the peak comes out at +95 to +105.
+  coverageview: { testedOn: "2026-12-24", version: "1.48.0" },
+  // Same simulated signal, and real Reb1 reads: the signal is drawn where it is, just before the genes for Reb1.
+  enrichedheatmap: { testedOn: "2026-12-24", version: "1.40.1" },
+  // 6 simulated gains and losses: all found with the right limits, no false one.
+  copynumber: { testedOn: "2026-12-24", version: "1.38.0" },
+  // 12 species changed out of 120: 8 found with 6 samples per group, 4 with 3, no false one.
+  metagenomeseq: { testedOn: "2026-12-24", version: "1.52.0" },
+  // Planted functions found in human, mouse and yeast; none in a random list.
+  topgo: { testedOn: "2026-12-24", version: "2.62.0" },
+  // Planted pathways found in human, mouse and yeast; none in a random list.
+  reactomepa: { testedOn: "2026-12-24", version: "1.54.0" },
+  // Genes planted in the same functions are grouped together.
+  gosemsim: { testedOn: "2026-12-24", version: "2.36.0" },
+  // 4 planted gene sets: exactly those 4 found, where a plain test adds 5 sets of long genes.
+  goseq: { testedOn: "2026-12-24", version: "1.62.0" },
+  // 3 planted diseases of 906: ranked first, second and third; none in a random list.
+  dose: { testedOn: "2026-12-24", version: "3.28.1" },
+  // Simulated mixture of 6 viruses: every species found, with shares close to the planted ones.
+  bracken: { testedOn: "2026-12-24", version: "3.0.1" },
+  // Chart drawn from the same report: every organism of the mixture is in it.
+  krona: { testedOn: "2026-12-24", version: "2.8.1" },
+  // Simulated mixture of 6 bacteria and archaea: all 6 found, in the right order of abundance.
+  sylph: { testedOn: "2026-12-24", version: "1.1.0" },
+  // 200 yeast proteins searched in Swiss-Prot: each one found, its own protein first.
+  diamond: { testedOn: "2026-12-24", version: "2.2.9" },
+  // 40,000 pairs of reads, a quarter of them ribosomal: every rRNA read set aside, 0.6 % of the others wrongly taken.
+  sortmerna: { testedOn: "2026-12-24", version: "4.3.7" },
+  // Klebsiella pneumoniae HS11286 and Staphylococcus aureus N315: the resistance genes of their published descriptions, KPC-2 and mecA included.
+  abricate: { testedOn: "2026-12-24", version: "1.4.0" },
+  // Five genomes with a published sequence type, E. coli K-12, Sakai, Salmonella LT2, K. pneumoniae HS11286 and S. aureus N315: the five right types.
+  mlst: { testedOn: "2026-12-24", version: "2.35.0" },
+  // E. coli Sakai: O157:H7, EHEC-STEC. E. coli K-12: O16:H48, no pathotype. Both as published.
+  ectyper: { testedOn: "2026-12-24", version: "2.0.0" },
+  // K. pneumoniae HS11286: ST11, KPC-2, CTX-M-14, capsule KL103, as published.
+  kleborate: { testedOn: "2026-12-24", version: "3.2.0" },
+  // Salmonella LT2, which carries no acquired resistance: reported susceptible, no gene found.
+  staramr: { testedOn: "2026-12-24", version: "0.12.3" },
+  // Wuhan-Hu-1 given clade 19A, lineage B, with no mutation; an Omicron BA.1 genome given clade 21K, BA.1.19.
+  nextclade: { testedOn: "2026-12-24", version: "3.30.0" },
 };
 
 export function isPipelineReady(id: string): boolean {

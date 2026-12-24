@@ -21,6 +21,36 @@ export interface ToolInput {
   label: string;
 }
 
+interface SettingBase {
+  id: string;
+  label: string;
+  help: string;
+  /** What the command uses when the user changes nothing. Empty: the option is left out. */
+  default: string;
+  /** It describes the data, not the step: asked once, for all the steps of the pipeline that use it. */
+  shared?: boolean;
+}
+
+export type Setting = SettingBase &
+  (
+    | { kind: "choice"; options: { value: string; label: string }[] }
+    | { kind: "number"; min: number; max: number; decimals?: boolean }
+    /** A short text that must match the pattern. The pattern must refuse quotes, spaces and line breaks. */
+    | { kind: "text"; pattern: string; format: string; required?: boolean }
+    /** A number of bases, with an optional k, m or g. */
+    | { kind: "size"; required?: boolean }
+    /** Whether a control sample goes through the same steps as the sample. */
+    | { kind: "control" }
+  );
+
+export interface ToolSetting {
+  setting: Setting;
+  /** What {set.<id>} becomes in the command: a text for each choice, or one text where {value} is the value and {fraction} is the value divided by 100. */
+  text: string | Record<string, string>;
+  /** The setting only matters when the step passes on one of these formats. */
+  outputs?: string[];
+}
+
 export interface Tool {
   id: string;
   name: string;
@@ -45,7 +75,8 @@ export interface Tool {
     source?: string;
   };
   /**
-   * Shell template. {in} = main input, {out} = main output, {ref}/{annot} = extra inputs, {sample} = sample name.
+   * Shell template. {in} = main input, {out} = main output, {ref}/{annot} = extra inputs, {sample} = sample name,
+   * {threads} = number of cores to use.
    * {shared} goes before a file or folder that all samples share, such as an index.
    */
   command: string;
@@ -57,6 +88,8 @@ export interface Tool {
   prepare?: string;
   /** Compares several samples: {in} is then a table with the columns sample, condition and file. */
   comparesSamples?: boolean;
+  /** What the user can set for this tool, used as {set.<id>} in the commands. {control} = the file of the control sample. */
+  settings?: ToolSetting[];
   /** Script that the command calls, written by the exported pipeline. */
   script?: { name: string; code: string };
   /**
