@@ -334,4 +334,28 @@ export const formats: Format[] = [
     example: '<svg xmlns="http://www.w3.org/2000/svg" width="200" height="60">\n  <line x1="10" y1="30" x2="90" y2="30" stroke="black"/>\n  <text x="95" y="34">Escherichia coli</text>\n</svg>',
     specUrl: "https://www.w3.org/TR/SVG2/",
   },
+  {
+    id: "cell-reads",
+    name: "Single-cell reads",
+    fullName: "Single-cell FASTQ reads (10x Genomics)",
+    extensions: [".fastq", ".fastq.gz"],
+    binary: false,
+    summary: "Two FASTQ files: one holds the barcode of the cell, the other the RNA.",
+    description:
+      "A 10x Genomics run gives two FASTQ files with the reads in the same order. Read 1 (R1) is short and holds no gene: its first 16 bases are the barcode of the cell, the next 10 or 12 are the UMI, a tag that tells copies of one molecule from different molecules. Read 2 (R2) is the piece of RNA. Tools made for ordinary paired reads would trim or align the barcode as if it were RNA, so this data has its own format here and only goes to tools that know it. When a sample was sequenced on several lanes, join the R1 files, then the R2 files in the same order, with cat.",
+    example: "R1: @A00228:279:HFWFVDMXX:1:1101:8486:1000\nNGTGATTAGCTGTACTCGTATGTAAGGT   (16 bases of barcode, 12 of UMI)\nR2: @A00228:279:HFWFVDMXX:1:1101:8486:1000\nNACAAAGTCCCCCCCATAATACAGGGGGAGCCACTTGGGCAGGAGGCAGGG...",
+    specUrl: "https://www.10xgenomics.com/support/software/cell-ranger/latest/analysis/inputs/cr-specifying-fastqs",
+  },
+  {
+    id: "h5ad",
+    name: "h5ad",
+    fullName: "AnnData, annotated table of cells and genes",
+    extensions: [".h5ad"],
+    binary: true,
+    summary: "One row per cell, one column per gene, with everything known about both.",
+    description:
+      "An h5ad file holds the counts of a single-cell experiment, in the HDF5 container. Most cells use few genes, so only the values above zero are stored. Around the table it keeps what is known of each cell (its group, its quality), of each gene, and the results computed on the way, such as the map of the cells. Scanpy and the Python tools around it read and write it; Seurat, in R, needs a conversion.",
+    example: "(binary: X = cells x genes, obs = one row per cell, var = one row per gene)",
+    specUrl: "https://anndata.readthedocs.io/en/stable/fileformat-prose.html",
+  },
 ];
