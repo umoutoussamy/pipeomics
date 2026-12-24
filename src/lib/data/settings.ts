@@ -396,3 +396,82 @@ export const KINASE_ORGANISM: Setting = {
   ],
   default: "human",
 };
+
+export const KMER: Setting = {
+  id: "kmer",
+  kind: "number",
+  label: "Word length (k)",
+  help: "The number of bases in each k-mer. 21 suits most genomes. An odd number is best.",
+  min: 11,
+  max: 63,
+  default: "21",
+};
+
+export const MIN_BLOCK: Setting = {
+  id: "minBlock",
+  kind: "number",
+  label: "Smallest block",
+  help: "Shared stretches shorter than this many bases are left out.",
+  min: 500,
+  max: 100000,
+  default: "5000",
+};
+
+export const OUTGROUP: Setting = {
+  id: "outgroup",
+  kind: "text",
+  label: "Outgroup",
+  help: "The name of the sequence that split off first, exactly as in the tree. For several sequences, put a comma between them.",
+  pattern: "[A-Za-z0-9_.|,-]{1,200}",
+  format: "a name of the tree, such as Zebrafish",
+  required: true,
+  default: "",
+};
+
+export const TRNA_ORGANISM: Setting = {
+  id: "trnaOrganism",
+  kind: "choice",
+  label: "Kind of organism",
+  help: "Transfer RNA genes differ between the three branches of life, so each has its own models.",
+  options: [
+    { value: "bacteria", label: "Bacteria" },
+    { value: "archaea", label: "Archaea" },
+    { value: "eukaryote", label: "Eukaryote (animal, plant, fungus)" },
+  ],
+  default: "bacteria",
+};
+
+export const GENETIC_CODE: Setting = {
+  id: "geneticCode",
+  kind: "choice",
+  label: "Genetic code",
+  help: "Most genes use the standard code. Mitochondria have their own.",
+  options: [
+    { value: "0", label: "Standard" },
+    { value: "11", label: "Bacteria, archaea and plastids" },
+    { value: "2", label: "Mitochondria of vertebrates" },
+    { value: "5", label: "Mitochondria of invertebrates" },
+    { value: "4", label: "Mitochondria of moulds, and Mycoplasma" },
+  ],
+  default: "0",
+};
+
+export const AUGUSTUS_SPECIES: Setting = {
+  id: "augustusSpecies",
+  kind: "choice",
+  label: "Closest trained species",
+  help: "AUGUSTUS knows the genes of these species. Take the closest to yours.",
+  options: [
+    { value: "human", label: "Human (mammals)" },
+    { value: "chicken", label: "Chicken (birds)" },
+    { value: "zebrafish", label: "Zebrafish (fish)" },
+    { value: "fly", label: "Fruit fly (insects)" },
+    { value: "caenorhabditis", label: "C. elegans (worms)" },
+    { value: "arabidopsis", label: "Arabidopsis (broad-leaved plants)" },
+    { value: "maize", label: "Maize (cereals)" },
+    { value: "saccharomyces_cerevisiae_S288C", label: "Baker's yeast" },
+    { value: "aspergillus_nidulans", label: "Aspergillus (moulds)" },
+    { value: "neurospora_crassa", label: "Neurospora (moulds)" },
+  ],
+  default: "human",
+};

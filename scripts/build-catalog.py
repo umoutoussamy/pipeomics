@@ -165,9 +165,14 @@ def main(path):
 
 
 def apply_official(records, packages):
-    """Official documentation wins over the imported values. An unknown id stops the build."""
+    """Official documentation wins over the imported values. An unknown id stops the build.
+
+    Tools that have since entered the builder have a hand-checked page, which replaces their record.
+    """
     official = json.load(open(os.path.join(ROOT, "data", "official-facts.json")))
     for tid, fix in official["fixes"].items():
+        if tid in CURATED:
+            continue
         r = records[tid]
         for k in ("homepage", "description"):
             r[k] = fix.get(k) or r.get(k)
@@ -188,6 +193,8 @@ def apply_official(records, packages):
             if not r["pubs"]:
                 r["missing"] = r.get("missing", []) + ["article"]
     for tid, facts in official["records"].items():
+        if tid in CURATED:
+            continue
         r = records[tid]
         for field, fact in facts.items():
             if field == "install":
