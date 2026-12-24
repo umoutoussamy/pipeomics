@@ -148,7 +148,7 @@ a.chip:hover {
 }
 @supports (position-area: bottom span-right) {
   .badge-popover:popover-open {
-    margin: 8px 0;
+    margin: 8px;
     position-area: bottom span-right;
     position-try-fallbacks: flip-block, flip-inline, flip-block flip-inline;
   }
