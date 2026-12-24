@@ -343,7 +343,7 @@ export const templates: PipelineTemplate[] = [
     id: "proteomics-dia",
     name: "Proteomics: DIA, without a library",
     dataType: "Proteins",
-    summary: "From DIA spectra to the proteins that change between two conditions, with only the protein sequences of the species.",
+    summary: "From DIA spectra to the proteins that change between two conditions, with only the protein sequences of the species. Needs a lot of memory.",
     input: "mzml",
     steps: ["alphadia", "limpa"],
   },

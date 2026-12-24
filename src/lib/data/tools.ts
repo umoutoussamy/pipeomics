@@ -3782,7 +3782,7 @@ export const tools: Tool[] = [
     category: "Peptide identification",
     summary: "Finds and measures the peptides of DIA runs, from the protein sequences alone.",
     description:
-      "In data-independent acquisition (DIA), each spectrum mixes the fragments of many peptides. AlphaDIA predicts what every peptide of the species should look like, its fragments and its time, then looks for those signals in the runs, keeps at most 1% of errors on peptides and proteins, and measures them in every sample. No library is needed: give it the proteins of the species (FASTA from UniProt), with the usual contaminants added. The search allows one change per peptide, oxidised methionine or an acetylated protein start, with cysteines blocked by iodoacetamide. The prediction is the long part without a graphics card, and it is done once for all the samples. Peptides shared by several proteins are left out.",
+      "In data-independent acquisition (DIA), each spectrum mixes the fragments of many peptides. AlphaDIA predicts what every peptide of the species should look like, its fragments and its time, then looks for those signals in the runs, keeps at most 1% of errors on peptides and proteins, and measures them in every sample. No library is needed: give it the proteins of the species (FASTA from UniProt), with the usual contaminants added. Cysteines are taken as blocked by iodoacetamide, and no other change is searched, to spare the memory, which grows with the number of proteins. The prediction is the long part without a graphics card; it is done once, and kept for the next run. Peptides shared by several proteins are left out.",
     inputs: ["mzml"],
     outputs: ["peptide-table"],
     extraInputs: [

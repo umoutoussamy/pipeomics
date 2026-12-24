@@ -948,6 +948,7 @@ export const ALPHADIA_SCRIPT = String.raw`# Usage: python run_alphadia.py <sampl
 # AlphaDIA predicts the spectra of every peptide of the species, then looks for them in all the samples together.
 # Writes alphadia_out (everything AlphaDIA found) and the table of peptides, in the layout that MSstats reads.
 import csv
+import hashlib
 import json
 import os
 import re
@@ -982,6 +983,7 @@ for s in samples:
     os.symlink(os.path.abspath(s["file"]), link)
     links.append(link)
 
+# Each change allowed on the peptides would multiply the memory needed: only the fixed one of cysteine is searched.
 # Only the masses that the instrument looked at are worth predicting: they are read from the first spectra.
 low, high = [], []
 with open(samples[0]["file"], errors="replace") as f:
@@ -1002,21 +1004,36 @@ if not high:
 
 settings = {
     "general": {"thread_count": os.cpu_count(), "use_gpu": False, "random_state": 1, "save_figures": False,
-                "save_library": False, "save_mbr_library": False, "fail_fast": True},
+                "save_library": True, "save_mbr_library": False, "fail_fast": True},
     "library_prediction": {
-        "enabled": True, "missed_cleavages": missed, "max_var_mod_num": 1, "precursor_len": [7, 30],
+        "enabled": True, "missed_cleavages": missed, "max_var_mod_num": 0, "precursor_len": [7, 30],
         "precursor_charge": [2, 3], "precursor_mz": [int(min(low)), int(max(high)) + 1], "nce": 27.0 if instrument == "QE" else 30.0, "instrument": instrument},
-    "search": {"target_ms1_tolerance": precursor, "target_ms2_tolerance": fragment},
+    "search": {"target_ms1_tolerance": precursor, "target_ms2_tolerance": fragment, "optimized_peak_group_score": True},
 }
-with open("alphadia_in/settings.json", "w") as f:
-    json.dump(settings, f, indent=2)
 print("Peptides from", settings["library_prediction"]["precursor_mz"][0], "to", settings["library_prediction"]["precursor_mz"][1], "m/z.", flush=True)
 
-command = ["alphadia", "--output", "alphadia_out", "--fasta", fasta, "--config", "alphadia_in/settings.json"]
+# The predictions are the long part. They are kept, and serve again when the proteins and the settings are the same.
+with open(fasta, "rb") as f:
+    wanted = hashlib.md5(f.read() + json.dumps(settings["library_prediction"]).encode()).hexdigest()
+kept = os.path.join("alphadia_in", "predictions_" + wanted + ".hdf")
+if os.path.exists(kept):
+    print("The predictions of an earlier run serve again.", flush=True)
+    settings["library_prediction"]["enabled"] = False
+    settings["general"]["save_library"] = False
+    source = ["--library", kept]
+else:
+    source = ["--fasta", fasta]
+with open("alphadia_in/settings.json", "w") as f:
+    json.dump(settings, f, indent=2)
+
+command = ["alphadia", "--output", "alphadia_out", "--config", "alphadia_in/settings.json"] + source
 for link in links:
     command += ["--file", link]
-if subprocess.run(command).returncode != 0:
-    sys.exit("AlphaDIA stopped: its messages are above.")
+finished = subprocess.run(command).returncode == 0
+if os.path.exists("alphadia_out/speclib.hdf"):
+    os.replace("alphadia_out/speclib.hdf", kept)
+if not finished:
+    sys.exit("AlphaDIA stopped. Its messages are above; if there is none, the memory ran out: it needs more for more proteins.")
 
 # One line per peptide and per sample. A peptide that several proteins share says nothing about either of them.
 found = pd.read_parquet("alphadia_out/precursors.parquet")

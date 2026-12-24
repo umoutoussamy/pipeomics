@@ -258,6 +258,8 @@ export const PIPELINE_READY: Record<string, { testedOn: string; version: string 
   // It works, but finds fewer of the planted changes than FlashLFQ: it does not look for a peptide where it was not identified.
   openms: { testedOn: "2026-12-24", version: "3.6.0" },
   // DIA: a library from DDA peptides, then OpenSWATH, PyProphet and the statistics, on two known mixtures.
+  // AlphaDIA was tried with 8,816 proteins: 30,884 did not fit in 16 GB of memory.
+  alphadia: { testedOn: "2026-12-24", version: "2.8.0" },
   alphapeptdeep: { testedOn: "2026-12-24", version: "1.5.1" },
   openswath: { testedOn: "2026-12-24", version: "3.6.0" },
   pyprophet: { testedOn: "2026-12-24", version: "3.0.15" },
