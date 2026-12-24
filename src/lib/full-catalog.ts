@@ -55,6 +55,13 @@ export interface CatalogRecord extends Omit<CatalogRow, "summary" | "warn" | "to
   warnings?: string[];
   sameName?: string[];
   sourceUrl?: string;
+  /** How to install the tool when there is no conda package, from its official documentation. */
+  installText?: string;
+  /** The conda package is on conda-forge, not Bioconda. */
+  condaForge?: boolean;
+  /** Fields read in the official documentation (data/official-facts.json), with the page that says so. */
+  sources?: Partial<Record<MissingField, { url: string; note?: string }>>;
+  checkedOn?: string;
 }
 
 function read<T>(name: string): T {

@@ -43,7 +43,16 @@ export function correctTool(tool: Tool, c: Correction | null): Tool {
 export function correctRecord(r: CatalogRecord, c: Correction | null): CatalogRecord {
   if (!c) return r;
   const now: Partial<Record<MissingField, boolean>> = { install: !!c.conda, license: !!c.license, input: !!c.inputs, output: !!c.outputs };
-  return { ...r, ...c, licenseNote: c.license ? undefined : r.licenseNote, missing: r.missing?.filter((m) => !now[m]) };
+  // A corrected value no longer comes from the official page we cite.
+  const sources = Object.fromEntries(Object.entries(r.sources ?? {}).filter(([field]) => !now[field as MissingField]));
+  return {
+    ...r,
+    ...c,
+    licenseNote: c.license ? undefined : r.licenseNote,
+    condaForge: c.conda ? undefined : r.condaForge,
+    sources,
+    missing: r.missing?.filter((m) => !now[m]),
+  };
 }
 
 /** What the catalog says before any correction, and the fields that can be corrected. */
