@@ -50,7 +50,7 @@ function initialState(params: URLSearchParams, fromAccount: SavedPipeline | unde
   const add = params.get("add");
   if (templateId) {
     const t = getTemplate(templateId);
-    if (t) return { pipeline: { input: t.input, steps: t.steps.map((id) => toolStep(id)) }, name: t.name, savedId: null };
+    if (t) return { pipeline: { input: t.input, steps: t.steps.map((id) => toolStep(id, t.outputs?.[id])) }, name: t.name, savedId: null };
   } else if (fromAccount) {
     return { pipeline: fromAccount.pipeline, name: fromAccount.name, savedId: fromAccount.id };
   } else if (saved && typeof window !== "undefined") {

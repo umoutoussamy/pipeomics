@@ -254,8 +254,8 @@ export function analyse(p: Pipeline): Analysis {
 }
 
 /** A tool step, using the tool's main (first) output by default. */
-export function toolStep(toolId: string): Step {
-  return { uid: newUid(), kind: "tool", toolId, output: getTool(toolId)?.outputs[0] ?? "" };
+export function toolStep(toolId: string, output = getTool(toolId)?.outputs[0] ?? ""): Step {
+  return { uid: newUid(), kind: "tool", toolId, output };
 }
 
 export function converterStep(c: Converter, acceptedLoss = false): Step {

@@ -277,8 +277,9 @@ export const templates: PipelineTemplate[] = [
     id: "metagenome-differential",
     name: "Species that change between two groups",
     dataType: "Metagenomics",
-    summary: "Identifies the species of each sample, then finds those more abundant in one group than in the other.",
+    summary: "Identifies the species of each sample, estimates how abundant they are, then finds those more abundant in one group than in the other.",
     input: "fastq",
-    steps: ["fastp", "kraken2", "metagenomeseq"],
+    steps: ["fastp", "kraken2", "bracken", "metagenomeseq"],
+    outputs: { bracken: "kraken-report" },
   },
 ];
