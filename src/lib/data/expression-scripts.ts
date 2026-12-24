@@ -106,7 +106,7 @@ message(length(counts), " genes counted from ", nrow(tx2gene), " transcripts.")
 `;
 
 /** Opens the figure that the extension asks for, without needing the svglite package. */
-const OPEN_FIGURE = String.raw`open_figure <- function(file, width = 8, height = 7) {
+export const OPEN_FIGURE = String.raw`open_figure <- function(file, width = 8, height = 7) {
   switch(tolower(tools::file_ext(file)),
          pdf = pdf(file, width, height),
          svg = svg(file, width, height),
@@ -116,7 +116,7 @@ const OPEN_FIGURE = String.raw`open_figure <- function(file, width = 8, height =
 `;
 
 /** Reads the result table of DESeq2, edgeR, limma and the others, which do not name their columns alike. */
-const READ_RESULTS = String.raw`pick <- function(table, names) {
+export const READ_RESULTS = String.raw`pick <- function(table, names) {
   found <- intersect(names, colnames(table))
   if (length(found) == 0) stop("This is not a table of differential expression: no column named ", paste(names, collapse = ", "), ".")
   table[[found[1]]]

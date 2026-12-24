@@ -159,3 +159,40 @@ export const REGION: Setting = {
   required: true,
   default: "",
 };
+
+/** Each organism has its own package of gene names and functions. */
+export const ORGANISM: Setting = {
+  id: "organism",
+  kind: "choice",
+  label: "Organism",
+  help: "The species of the genes. Their names can be symbols, Ensembl or Entrez identifiers, or the systematic names of yeast.",
+  shared: true,
+  options: [
+    { value: "human", label: "Human" },
+    { value: "mouse", label: "Mouse" },
+    { value: "yeast", label: "Yeast (Saccharomyces cerevisiae)" },
+  ],
+  default: "human",
+};
+
+export const GO_BRANCH: Setting = {
+  id: "goBranch",
+  kind: "choice",
+  label: "Part of the Gene Ontology",
+  help: "What the genes take part in, what each protein does, or where in the cell it works.",
+  options: [
+    { value: "BP", label: "Biological process" },
+    { value: "MF", label: "Molecular function" },
+    { value: "CC", label: "Cellular component" },
+  ],
+  default: "BP",
+};
+
+export const WINDOW: Setting = {
+  id: "window",
+  kind: "size",
+  label: "Window size",
+  help: "The depth is averaged over windows of this many bases. Take 10k for a small genome or many reads, 100k for a human genome read a few times.",
+  required: true,
+  default: "10k",
+};

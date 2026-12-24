@@ -185,6 +185,32 @@ export const PIPELINE_READY: Record<string, { testedOn: string; version: string 
   clusterprofiler: { testedOn: "2026-12-23", version: "4.18.4" },
   // 500 random peaks: nearest gene, distance and promoter right for all of them.
   chipseeker: { testedOn: "2026-12-23", version: "1.46.1" },
+  // Real yeast ChIP-seq, Reb1 against Abf1: 551 of 882 regions differ, and each side carries the motif of its own protein.
+  csaw: { testedOn: "2026-12-24", version: "1.44.0" },
+  // 60 simulated exon switches: 58 found at the right exon and in the right direction, 7 other genes called.
+  dexseq: { testedOn: "2026-12-24", version: "1.56.0" },
+  // Same 60 switches: 44 measured, the drop is seen in 42 of them.
+  sgseq: { testedOn: "2026-12-24", version: "1.44.0" },
+  // Same 60 genes: 58 found without the annotation, 26 of 524 regions elsewhere.
+  derfinder: { testedOn: "2026-12-24", version: "1.44.0" },
+  // Simulated signal 100 bases after each start: the peak comes out at +95 to +105.
+  coverageview: { testedOn: "2026-12-24", version: "1.48.0" },
+  // Same simulated signal, and real Reb1 reads: the signal is drawn where it is, just before the genes for Reb1.
+  enrichedheatmap: { testedOn: "2026-12-24", version: "1.40.1" },
+  // 6 simulated gains and losses: all found with the right limits, no false one.
+  copynumber: { testedOn: "2026-12-24", version: "1.38.0" },
+  // 12 species changed out of 120: 8 found with 6 samples per group, 4 with 3, no false one.
+  metagenomeseq: { testedOn: "2026-12-24", version: "1.52.0" },
+  // Planted functions found in human, mouse and yeast; none in a random list.
+  topgo: { testedOn: "2026-12-24", version: "2.62.0" },
+  // Planted pathways found in human, mouse and yeast; none in a random list.
+  reactomepa: { testedOn: "2026-12-24", version: "1.54.0" },
+  // Genes planted in the same functions are grouped together.
+  gosemsim: { testedOn: "2026-12-24", version: "2.36.0" },
+  // 4 planted gene sets: exactly those 4 found, where a plain test adds 5 sets of long genes.
+  goseq: { testedOn: "2026-12-24", version: "1.62.0" },
+  // 3 planted diseases of 906: ranked first, second and third; none in a random list.
+  dose: { testedOn: "2026-12-24", version: "3.28.1" },
 };
 
 export function isPipelineReady(id: string): boolean {
