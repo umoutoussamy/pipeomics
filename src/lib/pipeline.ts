@@ -330,6 +330,8 @@ get_database() {
     echo "The folder $link is already here. Rename it, or choose your own database in the step." >&2
     exit 1
   fi
+  # A link left behind by a database that was deleted by hand.
+  if [ -L "$kept" ] && [ ! -e "$kept" ]; then rm "$kept"; fi
   if [ ! -e "$kept" ]; then
     echo "Downloading a database to $kept" >&2
     mkdir -p "$kept.part"
