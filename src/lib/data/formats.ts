@@ -354,8 +354,20 @@ export const formats: Format[] = [
     binary: true,
     summary: "One row per cell, one column per gene, with everything known about both.",
     description:
-      "An h5ad file holds the counts of a single-cell experiment, in the HDF5 container. Most cells use few genes, so only the values above zero are stored. Around the table it keeps what is known of each cell (its group, its quality), of each gene, and the results computed on the way, such as the map of the cells. Scanpy and the Python tools around it read and write it; Seurat, in R, needs a conversion.",
+      "An h5ad file holds the counts of a single-cell experiment, in the HDF5 container. Most cells use few genes, so only the values above zero are stored. Around the table it keeps what is known of each cell (its group, its quality), of each gene, and the results computed on the way, such as the map of the cells. Scanpy and the Python tools around it read and write it. Seurat, in R, does not open it by itself: the step of the builder reads the counts for it.",
     example: "(binary: X = cells x genes, obs = one row per cell, var = one row per gene)",
     specUrl: "https://anndata.readthedocs.io/en/stable/fileformat-prose.html",
+  },
+  {
+    id: "10x-matrix",
+    name: "10x matrix",
+    fullName: "10x Genomics feature-barcode matrix",
+    extensions: [".h5"],
+    binary: true,
+    summary: "The table of cells and genes that Cell Ranger writes.",
+    description:
+      "Cell Ranger, the program of 10x Genomics, ends with a table of the molecules counted for each gene in each cell. It writes the same table twice: as one file, filtered_feature_bc_matrix.h5, and as a folder of three files, matrix.mtx.gz, barcodes.tsv.gz and features.tsv.gz. Both are accepted here. Take the filtered table, which holds the cells; the raw one also holds the empty droplets, hundreds of thousands of them. When a run also measured proteins or guides, only the genes go on to the next step.",
+    example: "(binary: matrix/barcodes, matrix/features, and the counts above zero in matrix/data)",
+    specUrl: "https://www.10xgenomics.com/support/software/cell-ranger/latest/analysis/outputs/cr-outputs-h5-matrices",
   },
 ];

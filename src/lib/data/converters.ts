@@ -40,6 +40,15 @@ export const converters: Converter[] = [
     command: "cp {in} {out}",
     note: "Only correct if the table really has one row per gene and one column per sample, with the gene in the first column.",
   },
+  {
+    id: "10x-matrix-h5ad",
+    from: "10x-matrix",
+    to: "h5ad",
+    tool: "SCANPY",
+    command:
+      "python -c 'import os, sys, scanpy as sc; path = sys.argv[1]; data = (sc.read_10x_mtx if os.path.isdir(path) else sc.read_10x_h5)(path); data.var_names_make_unique(); data.write_h5ad(sys.argv[2])' {in} {out}",
+    note: "Reads the .h5 file or the folder of three files. Only the genes are kept when the run also measured proteins or guides.",
+  },
   { id: "sam-bam", from: "sam", to: "bam", tool: "SAMtools", command: "samtools view -b -o {out} {in}" },
   { id: "bam-sam", from: "bam", to: "sam", tool: "SAMtools", command: "samtools view -h -o {out} {in}" },
   {

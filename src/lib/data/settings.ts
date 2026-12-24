@@ -250,3 +250,14 @@ export const RESOLUTION: Setting = {
   decimals: true,
   default: "0.5",
 };
+/** Seurat counts the links between cells its own way: its groups are coarser than those of Scanpy at the same value. */
+export const SEURAT_RESOLUTION: Setting = {
+  id: "seuratResolution",
+  kind: "number",
+  label: "Fineness of the groups",
+  help: "Higher gives more, smaller groups. 0.8 is the default of Seurat; raise it if two known types of cells share a group.",
+  min: 0.05,
+  max: 5,
+  decimals: true,
+  default: "0.8",
+};

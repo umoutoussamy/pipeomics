@@ -31,6 +31,7 @@ function database(
 const KRAKEN = "https://genome-idx.s3.amazonaws.com/kraken";
 const KAIJU = "https://kaiju-idx.s3.eu-central-1.amazonaws.com/2026";
 const SYLPH = "https://storage.googleapis.com/sylph-stuff";
+const CELLTYPIST = "https://celltypist.cog.sanger.ac.uk/models";
 const SORTMERNA = "https://github.com/sortmerna/sortmerna/releases/download/v4.3.4";
 
 /** Shared: Bracken must read the database that Kraken2 used. */
@@ -185,3 +186,19 @@ export const POINTFINDER_ORGANISM: ToolSetting = {
   },
   text: "--pointfinder-organism {value}",
 };
+
+export const CELLTYPIST_MODEL = database(
+  {
+    id: "celltypistModel",
+    label: "Known cell types",
+    help: "Only the types of the model can be named, and these three know human cells. For another tissue or for mouse, take one of the other models of celltypist.org as your own.",
+    default: "immune",
+  },
+  "celltypist_model",
+  [
+    { value: "immune", label: "Human immune cells, 32 broad types", name: "celltypist_Immune_All_High_v2", get: `download ${CELLTYPIST}/Pan_Immune_CellTypist/v2/Immune_All_High.pkl` },
+    { value: "immune-fine", label: "Human immune cells, 98 detailed types", name: "celltypist_Immune_All_Low_v2", get: `download ${CELLTYPIST}/Pan_Immune_CellTypist/v2/Immune_All_Low.pkl` },
+    { value: "blood", label: "Human blood, 51 types", name: "celltypist_Healthy_COVID19_PBMC_v1", get: `download ${CELLTYPIST}/COVID19_PBMC_Haniffa/v1/Healthy_COVID19_PBMC.pkl` },
+  ],
+  "My own, one .pkl file in the folder celltypist_model",
+);
