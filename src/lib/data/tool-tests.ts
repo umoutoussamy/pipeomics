@@ -144,7 +144,7 @@ export const TOOL_TESTS: Record<string, ToolTest> = {
   copynumber: { data: "6 simulated gains and losses", result: "All 6 found with the right limits, and no false one." },
 
   // Tables
-  bioprofilekit: { data: "A table of gene expression results, with 12,000 rows and 5 columns", result: "The table was read and its report written in one second.", note: "The report is a folder named after the input file. Open the index.html inside it." },
+  bioprofilekit: { data: "A table of gene expression results, with 12,000 rows and 5 columns", result: "The table was read and its report written in one second.", note: "It writes a folder named after the input file; the step now copies the index.html out of it." },
 
   // Proteins, RNA structure and trees
   blast: { data: "E. coli proteins with known counterparts in S. aureus", result: "All the known counterparts were found." },
@@ -167,13 +167,26 @@ export const TOOL_TESTS: Record<string, ToolTest> = {
   ggtree: { data: "The tree Mashtree built from four genomes", result: "A PDF with the four names, the branches and the scale." },
 
   // Metagenomics
-  kraken2: { data: "A mixture of two bacteria, 70% and 30%", result: "64.7% and 31.3% of the reads assigned to them, and 4% unclassified.", note: "Tested with a small database of 4 bacteria made for the test, not with a full public one." },
+  kraken2: { data: "A mixture of two bacteria, 70% and 30%, then 12 simulated samples against the 8 GB public database", result: "64.7% and 31.3% of the reads assigned to the two bacteria, and 4% unclassified. On the 12 samples, 93% of the reads were classified and the species planted at a higher level came out higher.", note: "The 8 GB database holds the human genome, and a few reads land on it." },
   kaiju: { data: "A mixture of three bacteria, mostly E. coli", result: "90.6% of the reads assigned to E. coli, and 0.43% and 0.13% to the two others." },
   focus: { data: "Real E. coli reads", result: "92.5% of the profile falls on E. coli strains." },
   centrifuger: { data: "500,000 E. coli read pairs mixed with 150,000 from a yeast chromosome", result: "76.92% and 23.08% of the reads, the exact shares, with 5 reads unclassified." },
   metaplatanus: { data: MIXTURE, result: "4,602 of the 4,642 kb of the bacterium assembled, and 810 of the 813 kb of the chromosome." },
   remag: { data: `The contigs assembled from ${MIXTURE}`, result: "One group of 811,694 bases, in which 6 of the 7 contigs come from the yeast." },
-  metagenomeseq: { data: "Simulated samples where 12 of 120 species change", result: "8 of the 12 found with 6 samples per group, and no false one.", note: "With 3 samples per group, it found only 4 of the 12." },
+  metagenomeseq: { data: "Simulated samples where 12 of 120 species change", result: "8 of the 12 found with 6 samples per group, and no false one.", note: "With 3 samples per group, it found only 4 of the 12. Run after Kraken2 on 6 against 6 simulated samples, it found 2 of 3 planted changes and missed a twofold one. It also reported 7 species that were not there: 6 close relatives of the planted ones, and human from 8 stray reads." },
+
+  // Tools that download a database
+  bracken: { data: "A simulated mixture of 6 viruses in known shares, with some E. coli reads, after Kraken2 with the viral database", result: "All six within one point of their true share of the viral reads: lambda 31%, HSV-1 25%, adenovirus 18%, EBV 14%, SARS-CoV-2 7%, phiX 4%.", note: "It must read the same database that Kraken2 used; the builder shares that setting." },
+  krona: { data: "The report Bracken wrote for the mixture of 6 viruses", result: "A 234 kB web page where the six viruses can be clicked through from the root.", note: "The figure was looked at, not compared with a reference." },
+  sylph: { data: "A simulated mixture of 6 bacteria and archaea in known shares, with some yeast reads, against GTDB", result: "All six found, in the right order of abundance.", note: "E. coli came out at 40% where 25% was planted, because GTDB holds two representative genomes for it and both are counted." },
+  diamond: { data: "200 yeast proteins against Swiss-Prot", result: "A hit for all 200, and 19 seconds against 355 for BLAST+ on the same data and the same cores.", note: "It reads the BLAST+ database as it is, so the install line asks for BLAST+ too." },
+  sortmerna: { data: "10,000 ribosomal RNA read pairs mixed with 30,000 messenger RNA pairs", result: "All 10,000 ribosomal pairs set aside, and 179 of the 30,000 messenger pairs wrongly taken with them (0.6%)." },
+  abricate: { data: "K. pneumoniae HS11286 and S. aureus N315, whose resistance genes are published", result: "KPC-2, CTX-M-14, SHV and FosA6 on HS11286, and mecA on N315.", note: "It reads an assembly, not raw reads. The CARD database also lists ordinary genes of the species, such as efflux pumps." },
+  mlst: { data: "Five genomes with a published sequence type", result: "ST10, ST11, ST19, ST11 and ST5, the five published types." },
+  ectyper: { data: "E. coli K-12 and the Sakai strain, both with a published serotype", result: "O16:H48 for K-12, and O157:H7 with the EHEC-STEC pathotype for Sakai." },
+  kleborate: { data: "K. pneumoniae HS11286, whose type and genes are published", result: "ST11 with KPC-2, the KL103 capsule and the O2α antigen, as published." },
+  staramr: { data: "Salmonella LT2, which carries no acquired resistance gene", result: "Reported as susceptible to every class, with no gene found." },
+  nextclade: { data: "SARS-CoV-2 Wuhan-Hu-1 and an Omicron genome (OX315743)", result: "Clade 19A with no substitution for Wuhan-Hu-1, and clade 21K, lineage BA.1.19, for the Omicron genome." },
 };
 
 /** Tools of the builder that do not have the badge, and why. Ignored once the tool has the badge. */
