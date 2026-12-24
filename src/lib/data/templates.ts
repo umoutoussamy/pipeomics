@@ -290,4 +290,21 @@ export const templates: PipelineTemplate[] = [
     input: "cell-reads",
     steps: ["simpleaf", "scrublet", "scanpy"],
   },
+  {
+    id: "single-cell-types",
+    name: "Single-cell RNA-seq: name the types of cells",
+    dataType: "RNA",
+    summary: "From 10x Genomics reads to the name of the type of each cell, with a map of the cells coloured by type.",
+    input: "cell-reads",
+    steps: ["simpleaf", "scrublet", "scanpy", "celltypist"],
+    outputs: { scanpy: "h5ad" },
+  },
+  {
+    id: "single-cell-seurat",
+    name: "Single-cell RNA-seq in R, with Seurat",
+    dataType: "RNA",
+    summary: "From 10x Genomics reads to the groups of cells and their marker genes, with a Seurat object to go on in R.",
+    input: "cell-reads",
+    steps: ["simpleaf", "scrublet", "seurat"],
+  },
 ];

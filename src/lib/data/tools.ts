@@ -4,6 +4,7 @@ import {
   MAX_MITO,
   MIN_GENES,
   RESOLUTION,
+  SEURAT_RESOLUTION,
   READ_LENGTH,
   CONTROL,
   GENOME_SIZE,
@@ -26,6 +27,7 @@ import {
 import type { Tool } from "../types";
 import {
   ABRICATE_DATABASE,
+  CELLTYPIST_MODEL,
   KAIJU_DATABASE,
   KRAKEN_DATABASE,
   NEXTCLADE_DATASET,
@@ -45,7 +47,7 @@ import {
   SGSEQ_SCRIPT,
 } from "./signal-scripts";
 import { DOSE_SCRIPT, GOSEMSIM_SCRIPT, GOSEQ_SCRIPT, METAGENOMESEQ_SCRIPT, REACTOMEPA_SCRIPT, TOPGO_SCRIPT } from "./function-scripts";
-import { SCANPY_SCRIPT, SCRUBLET_SCRIPT } from "./cell-scripts";
+import { CELLTYPIST_SCRIPT, SCANPY_SCRIPT, SCRUBLET_SCRIPT, SEURAT_SCRIPT } from "./cell-scripts";
 import { DESEQ2_SCRIPT } from "./deseq2-script";
 import {
   ALDEX2_SCRIPT,
@@ -3453,5 +3455,70 @@ export const tools: Tool[] = [
     homepage: "https://scanpy.readthedocs.io/",
     citation: "Wolf F.A. et al. (2018) SCANPY: large-scale single-cell gene expression data analysis. Genome Biology 19:15.",
     popularity: 90,
+  },
+  {
+    id: "seurat",
+    name: "Seurat",
+    dataTypes: ["RNA"],
+    category: "Clustering",
+    summary: "Groups the cells by the genes they use, in R, and finds the genes that mark each group.",
+    description:
+      "Seurat does in R the work that Scanpy does in Python: it leaves out the poor cells, brings the others to the same scale, groups those that use the same genes and lists the genes that mark each group. Choose it when your team works in R. Every run also writes a map of the cells and the Seurat object (cells.rds), ready to be opened in R for further work: they stay in the folder seurat_out, whichever output you choose. A type with fewer than about 20 cells can be lost in a larger group. The groups are numbered, not named: compare their genes with the known markers of your tissue.",
+    inputs: ["h5ad"],
+    outputs: ["tsv", "pdf", "png", "svg"],
+    install: {
+      conda: 'conda install -c conda-forge "r-seurat>=5" r-hdf5r',
+      source: "https://github.com/satijalab/seurat",
+    },
+    settings: [
+      { setting: MIN_GENES, text: "{value}" },
+      { setting: MAX_MITO, text: "{value}" },
+      { setting: SEURAT_RESOLUTION, text: "{value}" },
+    ],
+    command: "Rscript run_seurat.R {in} {set.minGenes} {set.maxMito} {set.seuratResolution}",
+    outputFiles: {
+      tsv: "seurat_out/markers.tsv",
+      pdf: "seurat_out/groups.pdf",
+      png: "seurat_out/groups.png",
+      svg: "seurat_out/groups.svg",
+    },
+    script: { name: "run_seurat.R", code: SEURAT_SCRIPT },
+    license: "MIT",
+    language: "R",
+    homepage: "https://satijalab.org/seurat/",
+    citation: "Hao Y. et al. (2024) Dictionary learning for integrative, multimodal and scalable single-cell analysis. Nature Biotechnology 42:293-304.",
+    popularity: 95,
+  },
+  {
+    id: "celltypist",
+    name: "CellTypist",
+    dataTypes: ["RNA"],
+    category: "Annotation",
+    summary: "Gives each cell the name of its type.",
+    description:
+      "CellTypist compares each cell with a model learnt on cells that experts have named, then lets neighbouring cells vote for one name. It turns the numbered groups of Scanpy into names such as B cells or monocytes. The model decides which names are possible: a type that it never saw gets the name of the closest one it knows. Every run writes a table with one row per cell and a map coloured by type; they stay in the folder celltypist_out, whichever output you choose.",
+    inputs: ["h5ad"],
+    outputs: ["tsv", "h5ad", "pdf", "png", "svg"],
+    install: {
+      conda: "conda install -c conda-forge -c bioconda celltypist",
+      docker: "docker pull quay.io/biocontainers/celltypist:<tag>",
+      source: "https://github.com/Teichlab/celltypist",
+    },
+    settings: [CELLTYPIST_MODEL],
+    prepare: "{set.celltypistModel}",
+    command: "python run_celltypist.py {in} {shared}celltypist_model",
+    outputFiles: {
+      tsv: "celltypist_out/cell_types.tsv",
+      h5ad: "celltypist_out/cells.h5ad",
+      pdf: "celltypist_out/cell_types.pdf",
+      png: "celltypist_out/cell_types.png",
+      svg: "celltypist_out/cell_types.svg",
+    },
+    script: { name: "run_celltypist.py", code: CELLTYPIST_SCRIPT },
+    license: "MIT",
+    language: "Python",
+    homepage: "https://www.celltypist.org/",
+    citation: "Dominguez Conde C. et al. (2022) Cross-tissue immune cell analysis reveals tissue-specific features in humans. Science 376:eabl5197.",
+    popularity: 78,
   },
 ];

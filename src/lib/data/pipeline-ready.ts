@@ -239,6 +239,10 @@ export const PIPELINE_READY: Record<string, { testedOn: string; version: string 
   scrublet: { testedOn: "2026-12-24", version: "0.2.3" },
   // The same blood samples: monocytes, B, T, NK cells and platelets in separate groups, with their known markers.
   scanpy: { testedOn: "2026-12-24", version: "1.13.1" },
+  // The same samples: 11 groups on v3 and 8 on v2, close to those of Scanpy, but the rarest types are not set apart.
+  seurat: { testedOn: "2026-12-24", version: "5.5.1" },
+  // The same samples with three models: 98% of the cells with clear marker genes get the matching name.
+  celltypist: { testedOn: "2026-12-24", version: "1.7.1" },
 };
 
 export function isPipelineReady(id: string): boolean {
