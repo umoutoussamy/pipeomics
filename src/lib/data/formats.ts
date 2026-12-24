@@ -395,6 +395,19 @@ export const formats: Format[] = [
     specUrl: "https://www.psidev.info/mzML",
   },
   {
+    id: "identified-spectra",
+    name: "Identified spectra",
+    fullName: "Spectra matched to peptides, with their scores",
+    extensions: [".tsv"],
+    binary: false,
+    summary: "The best peptide of each spectrum, and the risk that it is wrong.",
+    description:
+      "One line per spectrum: the sample, its condition and its mzML file, the number and the time of the scan, the peptide written in the ProForma notation, its protein and gene, then the score and two measures of error. The q_value is the share of errors among the lines that score at least as well; the pep is the risk for that line alone. The decoys, false sequences that serve to count the errors, stay in the table (decoy is 1), and so do the measures of the search engine (feature:...), because the tools that score again learn from them. As it names the mzML files, keep these where they are until the quantities are measured.",
+    example:
+      "sample\tcondition\tfile\tscan\tretention_time\tcharge\tobserved_mass\tmass\tpeptide\tprotein\tgene\tdecoy\tscore\tq_value\tpep\tfeature:Xcorr\ncontrol_1\tcontrol\t/data/control_1.mzML\t40000\t2913.2\t3\t2165.970247\t2165.969395\tGPGASGEQPEPGEAAAGGAAEEAR\tQ9H3P7\tACBD3\t0\t19.97\t0.0001\t0.0001\t3.1",
+    specUrl: "https://www.psidev.info/proforma",
+  },
+  {
     id: "peptide-table",
     name: "Peptide table",
     fullName: "Peptide quantities, in the layout of MSstats",
