@@ -475,3 +475,36 @@ export const AUGUSTUS_SPECIES: Setting = {
   ],
   default: "human",
 };
+
+export const COVERAGE: Setting = {
+  id: "coverage",
+  kind: "number",
+  label: "Coverage",
+  help: "How many times each base of the genome is read, on average.",
+  min: 1,
+  max: 500,
+  default: "30",
+};
+
+export const LONG_READ_MODEL: Setting = {
+  id: "longReadModel",
+  kind: "choice",
+  label: "Sequencer to imitate",
+  help: "Each sequencer makes its own errors.",
+  options: [
+    { value: "r103", label: "Nanopore R10.3 (95% of correct bases)" },
+    { value: "r94", label: "Nanopore R9.4 (90%)" },
+    { value: "p6c4", label: "PacBio RS II, P6-C4 (85%)" },
+  ],
+  default: "r103",
+};
+
+export const BIN: Setting = {
+  id: "bin",
+  kind: "number",
+  label: "Bin size",
+  help: "The reads are counted in bins of this many bases. About 100 suits a coverage of 30 or more, 500 a coverage of 10 and 1,000 less. Larger bins miss short variants.",
+  min: 50,
+  max: 100000,
+  default: "500",
+};
