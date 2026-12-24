@@ -261,3 +261,33 @@ export const SEURAT_RESOLUTION: Setting = {
   decimals: true,
   default: "0.8",
 };
+
+export const PRECURSOR_TOLERANCE: Setting = {
+  id: "precursorTolerance",
+  kind: "number",
+  label: "Tolerance on the peptide (ppm)",
+  help: "How far the measured mass of a peptide may be from the expected one. 10 suits an Orbitrap, 20 a time-of-flight instrument.",
+  min: 1,
+  max: 100,
+  decimals: true,
+  default: "10",
+};
+export const FRAGMENT_TOLERANCE: Setting = {
+  id: "fragmentTolerance",
+  kind: "number",
+  label: "Tolerance on its fragments (ppm)",
+  help: "20 suits fragments measured in an Orbitrap or a time-of-flight instrument. Fragments measured in an ion trap need about 500.",
+  min: 1,
+  max: 1000,
+  decimals: true,
+  default: "20",
+};
+export const MISSED_CLEAVAGES: Setting = {
+  id: "missedCleavages",
+  kind: "number",
+  label: "Missed cuts of trypsin, at most",
+  help: "Trypsin sometimes skips a place where it should cut. Each one allowed makes the search longer.",
+  min: 0,
+  max: 4,
+  default: "2",
+};

@@ -243,6 +243,12 @@ export const PIPELINE_READY: Record<string, { testedOn: string; version: string 
   seurat: { testedOn: "2026-12-24", version: "5.5.1" },
   // The same samples with three models: 98% of the cells with clear marker genes get the matching name.
   celltypist: { testedOn: "2026-12-24", version: "1.7.1" },
+  // Known mixtures of human, yeast and E. coli proteins (PXD028735, Orbitrap), three against three.
+  thermorawfileparser: { testedOn: "2026-12-24", version: "2.0.0.dev" },
+  "sage-proteomics": { testedOn: "2026-12-24", version: "0.14.7" },
+  // Yeast at -0.97 (-1 planted) and E. coli at 2.33 (2 planted), but human proteins drift by 0.14.
+  msstats: { testedOn: "2026-12-24", version: "4.18.1" },
+  deqms: { testedOn: "2026-12-24", version: "1.28.0" },
 };
 
 export function isPipelineReady(id: string): boolean {

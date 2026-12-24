@@ -370,4 +370,41 @@ export const formats: Format[] = [
     example: "(binary: matrix/barcodes, matrix/features, and the counts above zero in matrix/data)",
     specUrl: "https://www.10xgenomics.com/support/software/cell-ranger/latest/analysis/outputs/cr-outputs-h5-matrices",
   },
+  {
+    id: "thermo-raw",
+    name: "Thermo RAW",
+    fullName: "Thermo Fisher raw mass spectrometry data",
+    extensions: [".raw"],
+    binary: true,
+    summary: "What an Orbitrap or another Thermo instrument writes during a run.",
+    description:
+      "A .raw file holds everything a Thermo mass spectrometer recorded during one run: the spectra in the order they came, the masses chosen for fragmentation, and the settings of the instrument. The format belongs to Thermo and can only be read through its own library, so most free tools ask for mzML instead. Waters instruments also write .raw, but as a folder: that is another format, which this one does not cover.",
+    example: "(binary: starts with the bytes 01 A1, then F.i.n.n.i.g.a.n)",
+    specUrl: "https://github.com/thermofisherlsms/RawFileReader",
+  },
+  {
+    id: "mzml",
+    name: "mzML",
+    fullName: "mzML mass spectrometry data",
+    extensions: [".mzML", ".mzML.gz"],
+    binary: false,
+    summary: "The open format for mass spectra, whatever the instrument.",
+    description:
+      "mzML is the standard of the Proteomics Standards Initiative for the output of mass spectrometers. It is an XML file with one block per spectrum: the time it was taken, its level (MS1 for whole peptides, MS2 for their fragments), then the masses and the intensities of its peaks, packed as compressed numbers. Every maker's files can be converted to it, which is why most search engines start from it. Search engines expect centroided spectra, where each peak is one point and not a curve.",
+    example: '<spectrum index="1" id="controllerType=0 controllerNumber=1 scan=2" defaultArrayLength="312">\n  <cvParam accession="MS:1000511" name="ms level" value="2"/>\n  <cvParam accession="MS:1000127" name="centroid spectrum" value=""/>',
+    specUrl: "https://www.psidev.info/mzML",
+  },
+  {
+    id: "peptide-table",
+    name: "Peptide table",
+    fullName: "Peptide quantities, in the layout of MSstats",
+    extensions: [".tsv"],
+    binary: false,
+    summary: "How much of each peptide was measured in each sample.",
+    description:
+      "One line per peptide and per sample: the protein it comes from, its sequence, the sample and its condition, and the intensity measured (NA when nothing was seen). The columns are those that MSstats asks for, a layout that several proteomics programs can export; the columns on fragments only matter for data-independent acquisition. As it holds the conditions, the statistics that follow need no other file. A Gene column is added here, so that the results carry the names of the genes.",
+    example:
+      "ProteinName\tPeptideSequence\tPrecursorCharge\tFragmentIon\tProductCharge\tIsotopeLabelType\tCondition\tBioReplicate\tRun\tIntensity\tGene\nP04406\tLVINGNPITIFQERDPSK\t0\tNA\tNA\tL\tcontrol\tcontrol_1\tcontrol_1\t48210332.5\tGAPDH",
+    specUrl: "https://bioconductor.org/packages/MSstats/",
+  },
 ];

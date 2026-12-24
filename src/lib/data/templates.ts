@@ -307,4 +307,20 @@ export const templates: PipelineTemplate[] = [
     input: "cell-reads",
     steps: ["simpleaf", "scrublet", "seurat"],
   },
+  {
+    id: "proteomics-label-free",
+    name: "Proteomics: proteins that change between two conditions",
+    dataType: "Proteins",
+    summary: "From Thermo raw files to the proteins that differ between two groups of samples, without labelling (DDA).",
+    input: "thermo-raw",
+    steps: ["thermorawfileparser", "sage-proteomics", "msstats"],
+  },
+  {
+    id: "proteomics-volcano",
+    name: "Proteomics: volcano plot of the proteins that change",
+    dataType: "Proteins",
+    summary: "The same search from mzML files of any maker, then a test that trusts proteins seen through many peptides, drawn as a figure.",
+    input: "mzml",
+    steps: ["sage-proteomics", "deqms", "bioconductor-enhancedvolcano"],
+  },
 ];
