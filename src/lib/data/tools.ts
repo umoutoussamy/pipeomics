@@ -3587,7 +3587,7 @@ export const tools: Tool[] = [
     category: "Differential expression",
     summary: "Finds the proteins whose quantity changes between two conditions, from their peptides.",
     description:
-      "MSstats brings the samples to the same scale, sums up the peptides of each protein, then tests each protein with a linear model. It takes a peptide missing from a sample as too low to be seen, and estimates it. The result gives the change on a log2 scale, its p-value, and the proteins that were seen in one condition only. Putting the samples on the same scale supposes that most proteins do not change: when many change in one direction, look at the size of the change as well as the p-value. Every run also writes the quantity of each protein in each sample: it stays in the folder msstats_out.",
+      "MSstats brings the samples to the same scale, sums up the peptides of each protein, then tests each protein with a linear model. It takes a peptide missing from a sample as too low to be seen, and estimates it. The result gives the change on a log2 scale, its p-value, and the proteins that were seen in one condition only. Give it at least three samples per condition: with two, it misses most changes. Putting the samples on the same scale supposes that most proteins do not change: when many change in one direction, look at the size of the change as well as the p-value. Every run also writes the quantity of each protein in each sample: it stays in the folder msstats_out.",
     inputs: ["peptide-table"],
     outputs: ["tsv"],
     install: {
