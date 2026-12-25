@@ -551,3 +551,45 @@ export const DISTANCE: Setting = {
   max: 1000000,
   default: "10000",
 };
+
+export const MOTIF_WIDTH: Setting = {
+  id: "motifWidth",
+  kind: "number",
+  label: "Longest motif",
+  help: "The longest pattern to look for, in bases. 12 to 15 suits the binding site of a transcription factor.",
+  min: 6,
+  max: 50,
+  default: "15",
+};
+
+export const INFLATION: Setting = {
+  id: "inflation",
+  kind: "number",
+  label: "Inflation",
+  help: "How finely the network is cut. 1.4 gives large groups, 2 is the usual starting point, 5 gives small tight ones.",
+  min: 1.2,
+  max: 5,
+  decimals: true,
+  default: "2",
+};
+
+export const PATTERN: Setting = {
+  id: "pattern",
+  kind: "text",
+  label: "Pattern",
+  help: "The pattern to look for, in PROSITE form: [AG]-x(4)-G-K-[ST] means A or G, any four residues, then G, K and S or T.",
+  pattern: "[A-Za-z0-9\\[\\]{}()<>,.x-]{3,120}",
+  format: "a PROSITE pattern, such as [AG]-x(4)-G-K-[ST]",
+  required: true,
+  default: "[AG]-x(4)-G-K-[ST]",
+};
+
+export const ASSEMBLY_KMER: Setting = {
+  id: "assemblyKmer",
+  kind: "number",
+  label: "Word length (k)",
+  help: "The length of the words the assembler joins. With reads of 150 bases, 55 gives much longer contigs than a short word; lower it to 31 or 41 for shorter reads or low coverage.",
+  min: 21,
+  max: 63,
+  default: "55",
+};

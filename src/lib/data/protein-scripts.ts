@@ -1608,3 +1608,161 @@ write.table(data, args[2], sep = "\t", quote = FALSE, row.names = FALSE)
 for (name in samples$sample) message(name, ": ", sum(data$Intensity[data$Run == name] > 0, na.rm = TRUE), " quantities")
 message(length(unique(paste(data$PeptideSequence, data$PrecursorCharge))), " peptides of ", length(unique(data$ProteinName)), " proteins.")
 `;
+
+export const XTANDEM_SCRIPT = String.raw`# Usage: python run_xtandem.py <samples.tsv> <proteins.fasta> <spectra.tsv> <precursor tolerance> <fragment tolerance> <missed cleavages> <trypsin|lysc> <none|phospho>
+# samples.tsv has one line per sample and the columns: sample, condition, file (its spectra, in mzML).
+# The precursor tolerance is in ppm, the fragment tolerance in ppm as well, turned into Daltons at m/z 500.
+# Writes one line per spectrum: the best peptide, its score, and the share of errors above that score (q_value).
+# The lines of the decoys, false sequences that serve to count the errors, stay in the table: later steps need them.
+import csv
+import math
+import os
+import re
+import subprocess
+import sys
+import xml.etree.ElementTree as ET
+
+sheet, fasta, output = sys.argv[1:4]
+precursor, fragment, missed = float(sys.argv[4]), float(sys.argv[5]), int(sys.argv[6])
+enzyme, phospho = sys.argv[7], sys.argv[8] == "phospho"
+with open(sheet, newline="") as f:
+    samples = list(csv.DictReader(f, delimiter="\t"))
+os.makedirs("xtandem_in", exist_ok=True)
+
+# The proteins, then the same ones reversed: a match to a reversed protein is an error.
+names, sequences = {}, []
+with open(fasta) as f:
+    for line in f:
+        line = line.strip()
+        if line.startswith(">"):
+            key, _, title = line[1:].partition(" ")
+            gene = re.search(r"\bGN=(\S+)", title)
+            accession = key.split("|")[1] if key.count("|") == 2 else key
+            names[key] = (accession, gene.group(1) if gene else accession)
+            sequences.append((key, []))
+        elif line:
+            sequences[-1][1].append(line)
+with open("xtandem_in/proteins.fasta", "w") as f:
+    for key, parts in sequences:
+        f.write(">" + key + "\n" + "".join(parts) + "\n")
+    for key, parts in sequences:
+        f.write(">rev_" + key + "\n" + "".join(parts)[::-1] + "\n")
+with open("xtandem_in/taxonomy.xml", "w") as f:
+    f.write('<?xml version="1.0"?>\n<bioml label="taxonomy"><taxon label="db">'
+            '<file format="peptide" URL="proteins.fasta"/></taxon></bioml>\n')
+
+MASS = {"15.9949": "Oxidation", "42.0106": "Acetyl", "57.0215": "Carbamidomethyl", "79.9663": "Phospho"}
+PROTON = 1.00727646688
+site = "[RK]|{P}" if enzyme == "trypsin" else "[K]|{P}"
+rows = []
+for s in samples:
+    name = s["sample"]
+    settings = {
+        "list path, taxonomy information": "taxonomy.xml",
+        "protein, taxon": "db",
+        "spectrum, path": os.path.abspath(s["file"]),
+        "output, path": name + ".xml",
+        "spectrum, parent monoisotopic mass error plus": precursor,
+        "spectrum, parent monoisotopic mass error minus": precursor,
+        "spectrum, parent monoisotopic mass error units": "ppm",
+        "spectrum, fragment monoisotopic mass error": round(max(0.01, 2 * fragment * 500 / 1e6), 4),
+        "spectrum, fragment monoisotopic mass error units": "Daltons",
+        "spectrum, fragment mass type": "monoisotopic",
+        "protein, cleavage site": site,
+        "scoring, maximum missed cleavage sites": missed,
+        "residue, modification mass": "57.021464@C",
+        # X!Tandem calls these potential modifications; two at most keeps the search affordable.
+        "residue, potential modification mass": "15.994915@M,79.966331@S,79.966331@T,79.966331@Y" if phospho else "15.994915@M",
+        "protein, N-terminal residue modification mass": "42.010565",
+        "refine": "no",
+        "output, results": "valid",
+        "output, maximum valid expectation value": 1000,
+        "output, path hashing": "no",
+        "output, sequences": "no",
+        "output, spectra": "no",
+        "output, proteins": "yes",
+        "output, histograms": "no",
+    }
+    with open("xtandem_in/" + name + "_input.xml", "w") as f:
+        f.write('<?xml version="1.0"?>\n<bioml>\n')
+        for key, value in settings.items():
+            f.write('  <note type="input" label="%s">%s</note>\n' % (key, value))
+        f.write("</bioml>\n")
+    subprocess.run(["tandem.exe", name + "_input.xml"], check=True, cwd="xtandem_in")
+    root = ET.parse(os.path.join("xtandem_in", name + ".xml")).getroot()
+    for group in root:
+        if group.get("type") != "model":
+            continue
+        proteins = group.findall("protein")
+        domain = proteins[0].find("peptide/domain") if proteins else None
+        if domain is None:
+            continue
+        labels = [p.get("label").split()[0] for p in proteins]
+        real = [p for p in labels if not p.startswith("rev_")]
+        accessions = [names.get(p, (p, p)) for p in (real or labels)]
+        peptide = domain.get("seq")
+        mods = []
+        for mod in domain.findall("aa"):
+            at = int(mod.get("at")) - int(domain.get("start"))
+            mods.append((at, float(mod.get("modified"))))
+        text, shift = peptide, 0
+        for at, mass in sorted(mods):
+            tag = "[" + MASS.get("%.4f" % mass, "+%.4f" % mass) + "]"
+            if 0 <= at < len(peptide):
+                text = text[:at + shift + 1] + tag + text[at + shift + 1:]
+                shift += len(tag)
+        expect = float(domain.get("expect"))
+        rows.append({
+            "sample": name, "condition": s["condition"], "file": os.path.abspath(s["file"]),
+            "scan": group.get("id"), "retention_time": group.get("rt") or "",
+            "charge": group.get("z"), "observed_mass": float(group.get("mh")) - PROTON,
+            "mass": float(domain.get("mh")) - PROTON, "peptide": text,
+            "protein": ";".join(a for a, _ in accessions), "gene": ";".join(g for _, g in accessions),
+            "decoy": 0 if real else 1, "score": -math.log10(max(expect, 1e-300)),
+            "feature:hyperscore": domain.get("hyperscore"), "feature:nextscore": domain.get("nextscore"),
+            "feature:deltaMass": "%.6f" % (float(group.get("mh")) - float(domain.get("mh"))),
+            "feature:ionsB": domain.get("b_ions"), "feature:ionsY": domain.get("y_ions"),
+            "feature:length": str(len(peptide)), "feature:charge": group.get("z"),
+        })
+
+if not rows:
+    sys.exit("X!Tandem matched no spectrum: check the proteins, the enzyme and the tolerances.")
+
+
+def add_errors(rows):
+    """Counts the errors with the decoys: q_value, the share of errors down to this score, and pep, the risk of error of this line."""
+    rows.sort(key=lambda r: -r["score"])
+    decoys, shares, blocks = 0, [], []
+    for i, r in enumerate(rows):
+        decoys += r["decoy"]
+        shares.append((decoys + 1) / max(1, i + 1 - decoys))
+        blocks.append([r["decoy"], 1])
+        while len(blocks) > 1 and blocks[-2][0] * blocks[-1][1] >= blocks[-1][0] * blocks[-2][1]:
+            last = blocks.pop()
+            blocks[-1][0] += last[0]
+            blocks[-1][1] += last[1]
+    best = 1.0
+    for r, share in zip(reversed(rows), reversed(shares)):
+        best = min(best, share)
+        r["q_value"] = best
+    i = 0
+    for wrong, lines in blocks:
+        for r in rows[i:i + lines]:
+            r["pep"] = min(1.0, (wrong + 0.5) / max(1, lines - wrong))
+        i += lines
+
+
+add_errors(rows)
+order = [s["sample"] for s in samples]
+rows.sort(key=lambda r: order.index(r["sample"]))
+first = ["sample", "condition", "file", "scan", "retention_time", "charge", "observed_mass", "mass", "peptide", "protein", "gene", "decoy", "score", "q_value", "pep"]
+others = [name for name in rows[0] if name not in first]
+with open(output, "w", newline="") as f:
+    out = csv.DictWriter(f, first + others, delimiter="\t", lineterminator="\n")
+    out.writeheader()
+    out.writerows(rows)
+good = [r for r in rows if r["q_value"] <= 0.01 and not r["decoy"]]
+for name in dict.fromkeys(r["sample"] for r in rows):
+    print(name, "spectra identified:", sum(r["sample"] == name for r in good), file=sys.stderr)
+print(len(set(r["peptide"] for r in good)), "different peptides, with at most 1 % of errors on the spectra.", file=sys.stderr)
+`;

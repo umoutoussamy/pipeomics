@@ -28,6 +28,16 @@ const ALPHARAW: UseLimit = {
  * From the license audit of 24 December 2026.
  */
 export const TOOL_LIMITS: Record<string, UseLimit> = {
+  blat: {
+    title: NOT_FREE,
+    text: "BLAT is free for personal, academic and non-profit use. A company needs a license from the University of California, Santa Cruz.",
+    source: read("https://genome.ucsc.edu/license/", "Read the license"),
+  },
+  meme_suite: {
+    title: NOT_FREE,
+    text: "The MEME Suite is free for education, research and non-profit use. A company needs a license from the University of Nevada, Reno.",
+    source: read("https://meme-suite.org/meme/doc/copyright.html", "Read the license"),
+  },
   thermorawfileparser: { title: LIMITED, text: THERMO, source: read("https://github.com/compomics/ThermoRawFileParser") },
   flashlfq: { title: LIMITED, text: THERMO, source: read("https://github.com/smith-chem-wisc/FlashLFQ", "See the source code") },
   alphadia: ALPHARAW,

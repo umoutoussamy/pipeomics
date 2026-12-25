@@ -494,4 +494,80 @@ export const formats: Format[] = [
       "OSW is an SQLite database, so any SQLite program can open it. It holds the library that was searched, its false peptides, and, for each peptide, the places where its fragments rise together, with their quantity and some thirty measures of how convincing they are. It does not say yet which are real: PyProphet learns that from the false peptides, and writes its verdict in the same database.",
     specUrl: "https://abibuilder.cs.uni-tuebingen.de/archive/openms/Documentation/release/latest/html/TOPP_OpenSwathWorkflow.html",
   },
+  {
+    id: "psl",
+    name: "PSL",
+    fullName: "BLAT alignment table",
+    extensions: [".psl"],
+    binary: false,
+    summary: "Where each sequence lines up on a genome, block by block.",
+    description:
+      "PSL is the table BLAT writes. Each line holds one alignment: the matched, mismatched and inserted bases, the strand, the names and sizes of the two sequences, their start and end, and the start and length of every block, which is how spliced or split alignments are kept.",
+    example: "500\t0\t0\t0\t0\t0\t0\t0\t+\tp0\t500\t0\t500\tchr\t4641652\t284510\t285010\t1\t500,\t0,\t284510,",
+  },
+  {
+    id: "wig",
+    name: "Wiggle",
+    fullName: "Wiggle signal track",
+    extensions: [".wig", ".tdf"],
+    binary: false,
+    summary: "A value for each window of fixed size along the genome.",
+    description:
+      "Wiggle holds one number per window, with the window size declared once in the header rather than on every line. It is lighter than bedGraph for a dense signal such as read coverage, and IGV reads it directly.",
+    example: "variableStep chrom=chr22 span=25\n11955326\t0.04",
+  },
+  {
+    id: "network-abc",
+    name: "ABC network",
+    fullName: "Network as a list of weighted links",
+    extensions: [".abc", ".mci"],
+    binary: false,
+    summary: "One link per line: two names and how strongly they are tied.",
+    description:
+      "The ABC form writes a network as one line per link, with the two node names and a weight. It is what MCL and other clustering programs read, and it is usually built from the scores of an all-against-all comparison.",
+    example: "geneA\tgeneB\t0.86",
+  },
+  {
+    id: "kmer-counts",
+    name: "k-mer counts",
+    fullName: "Table of k-mers and how often they occur",
+    extensions: [".txt", ".tsv", ".h5"],
+    binary: false,
+    summary: "Each word of k letters and the number of times it was seen.",
+    description:
+      "Counting tools write one line per k-mer and its count. Only one of the two strands is kept, the smaller of the word and its reverse complement, so a word and its mirror share one line. These tables serve to estimate a genome size, to find errors in reads or to compare samples without assembling them.",
+    example: "ACGTACGTACGTACGTACGTACGTACGTACG\t17",
+  },
+  {
+    id: "distance-matrix",
+    name: "Distance matrix",
+    fullName: "Distances between samples, as a square table",
+    extensions: [".csv", ".tsv"],
+    binary: false,
+    summary: "How far each sample is from each other sample.",
+    description:
+      "A square table with the samples as rows and columns and a distance in each cell, zero on the diagonal. It is what comparison tools produce before a tree or an ordination is drawn from it.",
+    example: ";A;B\nA;0.000000;0.896770\nB;0.896770;0.000000",
+  },
+  {
+    id: "jplace",
+    name: "jplace",
+    fullName: "Placements of sequences on a reference tree",
+    extensions: [".jplace"],
+    binary: false,
+    summary: "Where each new sequence hangs on a tree that already exists.",
+    description:
+      "jplace is a JSON file holding the reference tree with a number on every branch, then, for each query sequence, the branches it could hang from with a likelihood weight for each. It keeps the doubt, where a tree with the sequences added would hide it.",
+    example: '{"tree": "(a:0.1{0},b:0.1{1}):0.1{2};", "placements": [{"p": [[1, -1200.5, 0.82, 0.01, 0.02]], "n": ["q0"]}]}',
+  },
+  {
+    id: "ab1",
+    name: "AB1",
+    fullName: "Sanger sequencing trace",
+    extensions: [".ab1", ".abi", ".scf"],
+    binary: true,
+    summary: "The four coloured curves of a Sanger run, with the bases read from them.",
+    description:
+      "An AB1 file holds the raw signal of the four dyes along the run, the peaks found in it, the bases called by the instrument and a quality for each. Reading the curves again, rather than the bases alone, is what lets a program see two peaks at one position, which is how a heterozygous site shows.",
+  },
 ];
