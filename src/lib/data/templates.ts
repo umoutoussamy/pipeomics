@@ -34,6 +34,22 @@ export const templates: PipelineTemplate[] = [
     steps: ["fastp", "spades", "prokka"],
   },
   {
+    id: "assembly-scaffolds",
+    name: "Bacterial assembly ordered along a close genome",
+    dataType: "DNA",
+    summary: "Assemble a bacterial genome from short reads, then put the pieces in the order and direction of a close genome.",
+    input: "fastq",
+    steps: ["fastp", "unicycler", "ragtag"],
+  },
+  {
+    id: "pangenome",
+    name: "Genes shared by a group of strains",
+    dataType: "DNA",
+    summary: "Annotate several bacterial genomes and sort their genes into those every strain carries and those only some carry.",
+    input: "fasta",
+    steps: ["prokka", "roary"],
+  },
+  {
     id: "long-read-assembly",
     name: "Long-read bacterial genome assembly",
     dataType: "DNA",

@@ -104,6 +104,8 @@ export const pipelineInfo: Record<string, PipelineInfo> = {
   // Genome assembly
   "bacterial-assembly": { topic: "assembly", result: "genome", youGet: "assembled and annotated genome" },
   "long-read-assembly": { topic: "assembly", result: "genome", youGet: "complete, annotated genome" },
+  "assembly-scaffolds": { topic: "assembly", result: "genome", youGet: "assembly ordered along a close genome" },
+  "pangenome": { topic: "assembly", result: "table", youGet: "genes shared by the strains" },
   "long-read-assembly-fast": { topic: "assembly", result: "genome", youGet: "assembled genome" },
   // Microbial communities
   "metagenome-profile": { topic: "microbes", result: "table", youGet: "organisms in the sample" },

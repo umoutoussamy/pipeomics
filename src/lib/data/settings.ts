@@ -508,3 +508,13 @@ export const BIN: Setting = {
   max: 100000,
   default: "500",
 };
+
+export const MIN_CONTIG: Setting = {
+  id: "minContig",
+  kind: "number",
+  label: "Smallest contig",
+  help: "Contigs shorter than this many bases are left out of the sorting: they are too short to judge.",
+  min: 500,
+  max: 100000,
+  default: "2000",
+};

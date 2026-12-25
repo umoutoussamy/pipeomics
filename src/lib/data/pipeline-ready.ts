@@ -342,6 +342,24 @@ export const PIPELINE_READY: Record<string, { testedOn: string; version: string 
   vcftools: { testedOn: "2026-12-24", version: "0.1.17" },
   vcfanno: { testedOn: "2026-12-24", version: "0.3.10" },
   plink: { testedOn: "2026-12-24", version: "1.90" },
+  // Third lot of the complete records: bacterial genomes and metagenomes, on data with a known answer.
+  unicycler: { testedOn: "2026-12-24", version: "0.5.1" },
+  pilon: { testedOn: "2026-12-24", version: "1.24" },
+  ragtag: { testedOn: "2026-12-24", version: "2.1.1" },
+  bandage: { testedOn: "2026-12-24", version: "0.9.0" },
+  breseq: { testedOn: "2026-12-24", version: "0.40.4" },
+  drep: { testedOn: "2026-12-24", version: "4.0.7" },
+  checkm: { testedOn: "2026-12-24", version: "1.2.3" },
+  maxbin: { testedOn: "2026-12-24", version: "2.2.7" },
+  vamb: { testedOn: "2026-12-24", version: "5.0.4" },
+  dastool: { testedOn: "2026-12-24", version: "1.1.7" },
+  roary: { testedOn: "2026-12-24", version: "3.13.0" },
+  gubbins: { testedOn: "2026-12-24", version: "3.7" },
+  seqsero2: { testedOn: "2026-12-24", version: "1.3.2" },
+  sistr: { testedOn: "2026-12-24", version: "1.1.3" },
+  resfinder: { testedOn: "2026-12-24", version: "4.7.3" },
+  plasmidfinder: { testedOn: "2026-12-24", version: "3.0.3" },
+  "tb-profiler": { testedOn: "2026-12-24", version: "4.0.3" },
 };
 
 export function isPipelineReady(id: string): boolean {
