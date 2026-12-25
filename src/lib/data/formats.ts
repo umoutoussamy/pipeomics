@@ -92,6 +92,18 @@ export const formats: Format[] = [
     example: "chr1\t11873\t14409\tDDX11L1\t0\t+",
   },
   {
+    id: "chain",
+    name: "Chain",
+    fullName: "UCSC chain file",
+    extensions: [".chain", ".chain.gz"],
+    binary: false,
+    summary: "Which position of one version of a genome matches which position of another.",
+    description:
+      "A chain file links two versions of a genome, such as hg19 and hg38, block by block. Tools such as CrossMap and liftOver use it to move regions, genes or variants from one version to the other. UCSC and Ensembl offer the files for the usual genomes. The file only works in one direction.",
+    example: "chain 1000 chr1 248956422 + 0 5000 chr1 248956522 + 100 5100 1\n5000",
+    specUrl: "https://genome.ucsc.edu/goldenPath/help/chain.html",
+  },
+  {
     id: "gff3",
     name: "GFF3",
     fullName: "General Feature Format v3",

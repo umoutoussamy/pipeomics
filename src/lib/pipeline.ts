@@ -229,7 +229,10 @@ export function analyse(p: Pipeline): Analysis {
   for (const step of p.steps) {
     const readsLogs = logs && stepAccepts(step).includes("qc-logs");
     const oneFileOnly = twoFiles && !readsLogs && !pairedCommand(step, true);
-    const direct: Link = oneFileOnly
+    const pairMissing = !twoFiles && step.kind === "tool" && !!getTool(step.toolId)?.pairsOnly;
+    const direct: Link = pairMissing
+      ? { status: "blocked", format: fmt, reason: `${stepName(step)} joins the two reads of a pair, so it needs two files. ${p.input === "fastq" ? "Set the input to paired reads, and put this step before the reads become one file." : "Start the pipeline from paired reads."}` }
+      : oneFileOnly
       ? { status: "blocked", format: fmt, reason: `${stepName(step)} cannot take paired reads (two files) in the builder yet. Remove this step, or set the input to one file.` }
       : analyseLink(fmt, step);
     // MultiQC collects the logs of all earlier tools, whatever data is being passed on.

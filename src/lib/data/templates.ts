@@ -122,6 +122,22 @@ export const templates: PipelineTemplate[] = [
     steps: ["alphafold"],
   },
   {
+    id: "long-read-snps",
+    name: "Single-base changes in long reads",
+    dataType: "DNA",
+    summary: "From Nanopore or PacBio reads to the single-base changes of a genome with two copies, and which ones sit together.",
+    input: "fastq",
+    steps: ["fastplong", "winnowmap", "samtools", "longshot"],
+  },
+  {
+    id: "copy-number",
+    name: "Duplicated and lost regions",
+    dataType: "DNA",
+    summary: "Finds the long stretches of a genome that are read more or less than the rest.",
+    input: "fastq",
+    steps: ["fastp", "bwa", "samtools", "cnvnator"],
+  },
+  {
     id: "structural-variants-breakends",
     name: "Structural variants from assembled breakpoints",
     dataType: "DNA",

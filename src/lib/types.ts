@@ -99,6 +99,8 @@ export interface Tool {
    * With {in} instead of {in1}/{in2}, it applies to a single file made from paired reads (a BAM).
    */
   pairedCommand?: string;
+  /** The tool only takes paired-end reads: a single file of reads has nothing to join. */
+  pairsOnly?: boolean;
   /** Format id → file the command writes under a name of its own. The script copies it to {out}. */
   outputFiles?: Record<string, string>;
   license: string;

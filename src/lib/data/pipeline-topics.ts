@@ -79,6 +79,8 @@ export const pipelineInfo: Record<string, PipelineInfo> = {
   "germline-variants": { topic: "variants", result: "variants", youGet: "annotated SNPs and indels" },
   "structural-variants-short": { topic: "variants", result: "variants", youGet: "large rearrangements" },
   "structural-variants": { topic: "variants", result: "variants", youGet: "large rearrangements" },
+  "long-read-snps": { topic: "variants", result: "variants", youGet: "list of single-base changes" },
+  "copy-number": { topic: "variants", result: "variants", youGet: "duplicated and lost regions" },
   "structural-variants-breakends": { topic: "variants", result: "variants", youGet: "exact breakpoints" },
   "viral-quasispecies": { topic: "variants", result: "variants", youGet: "rare mutations in a virus" },
   // DNA binding (ChIP-seq)
