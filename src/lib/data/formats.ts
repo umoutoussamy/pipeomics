@@ -255,6 +255,18 @@ export const formats: Format[] = [
     description: "GenBank flat files combine a sequence with its annotated features (genes, CDS, products) and metadata. Annotation pipelines such as Prokka and Bakta produce it for submission and visualisation.",
   },
   {
+    id: "gfa",
+    name: "GFA",
+    fullName: "Graphical Fragment Assembly",
+    extensions: [".gfa"],
+    binary: false,
+    summary: "The graph an assembler built: pieces of sequence and how they join.",
+    description:
+      "An assembly is not only a list of contigs: it is a graph, where a repeat appears once and the paths through it are left open. GFA holds that graph, one line per piece of sequence (S) and one per junction (L), with the overlap between them. Bandage draws it, and tools such as miniasm and minipolish work on it directly.",
+    example: "S\tcontig_1\tACGTACGTAC\tLN:i:10\nL\tcontig_1\t+\tcontig_2\t-\t55M",
+    specUrl: "https://gfa-spec.github.io/GFA-spec/GFA1.html",
+  },
+  {
     id: "paf",
     name: "PAF",
     fullName: "Pairwise mApping Format",
