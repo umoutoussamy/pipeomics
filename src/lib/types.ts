@@ -88,6 +88,8 @@ export interface Tool {
   prepare?: string;
   /** Compares several samples: {in} is then a table with the columns sample, condition and file. */
   comparesSamples?: boolean;
+  /** With comparesSamples: the tool puts the samples side by side and has no use for their conditions. */
+  ungrouped?: boolean;
   /** What the user can set for this tool, used as {set.<id>} in the commands. {control} = the file of the control sample. */
   settings?: ToolSetting[];
   /** Script that the command calls, written by the exported pipeline. */

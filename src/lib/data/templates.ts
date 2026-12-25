@@ -98,6 +98,22 @@ export const templates: PipelineTemplate[] = [
     steps: ["mafft", "iqtree"],
   },
   {
+    id: "species-tree",
+    name: "Tree of species from many genes",
+    dataType: "Proteins",
+    summary: "One tree per gene, then the species tree that agrees with most of them. Give one file per gene, with the same species names in each.",
+    input: "fasta",
+    steps: ["mafft", "trimal", "fasttree", "astral"],
+  },
+  {
+    id: "joined-genes-tree",
+    name: "Tree from several genes joined together",
+    dataType: "Proteins",
+    summary: "Aligns and trims each gene, joins them end to end, and builds one tree. Give one file per gene, with the same species names in each.",
+    input: "fasta",
+    steps: ["mafft", "trimal", "amas", "iqtree"],
+  },
+  {
     id: "structure-prediction",
     name: "Protein structure prediction",
     dataType: "Structure",

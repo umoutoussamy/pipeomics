@@ -273,6 +273,12 @@ function isLabelled(p: Pipeline): boolean {
   return p.steps.some((step) => stepOutput(step) === "tmt-table");
 }
 
+/** Every comparison of this pipeline puts the samples side by side, whatever their condition: a tree, a table of distances. */
+function isUngrouped(p: Pipeline): boolean {
+  const comparing = p.steps.filter(isComparison);
+  return comparing.length > 0 && comparing.every((step) => step.kind === "tool" && !!getTool(step.toolId)?.ungrouped);
+}
+
 /** What the sample sheet of this pipeline holds, in a few words. */
 export function sheetHelp(p: Pipeline): string {
   if (isLabelled(p)) {
@@ -280,6 +286,9 @@ export function sheetHelp(p: Pipeline): string {
   }
   if (p.input === "quant-report") {
     return "Its script reads a sheet with one line per sample, named like the run in the report. The same report can be given on every line. It needs two conditions, with at least two samples each.";
+  }
+  if (isUngrouped(p)) {
+    return "Its script reads a sample sheet, with one line per sample, instead of a single input. It needs at least two samples. They are not split into groups, so write the same condition for all.";
   }
   return "Its script reads a sample sheet, with one line per sample, instead of a single input. It needs two conditions, with at least two samples each.";
 }
@@ -296,8 +305,9 @@ export function sampleSheetExample(p: Pipeline): string {
     return ["sample\tcondition\tfile", ...runs].join("\n") + "\n";
   }
   const e = ext(p.input);
-  const rows = ["control_1", "control_2", "treated_1", "treated_2"].map((s) =>
-    [s, s.split("_")[0], ...(paired ? [`${s}_R1${e}`, `${s}_R2${e}`] : [`${s}${e}`])].join("\t"),
+  const ungrouped = isUngrouped(p);
+  const rows = (ungrouped ? ["sample_1", "sample_2", "sample_3"] : ["control_1", "control_2", "treated_1", "treated_2"]).map((s) =>
+    [s, ungrouped ? "all" : s.split("_")[0], ...(paired ? [`${s}_R1${e}`, `${s}_R2${e}`] : [`${s}${e}`])].join("\t"),
   );
   return [["sample", "condition", ...(paired ? ["reads_1", "reads_2"] : ["file"])].join("\t"), ...rows].join("\n") + "\n";
 }
@@ -337,7 +347,9 @@ function sampleSheetLines(p: Pipeline): string[] {
             "# One report often holds all the samples: give the same file on each line. The sample is then the name of the run in the report,",
             "# or a part of it that no other run has. The condition of the first sample is the reference.",
           ]
-        : ["# The condition of the first sample is the reference. Each sample gets its own folder of results."]),
+        : isUngrouped(p)
+          ? ["# The samples are not split into groups: write the same condition for all. Each sample gets its own folder of results."]
+          : ["# The condition of the first sample is the reference. Each sample gets its own folder of results."]),
     ABSPATH,
     'SAMPLES=$(abspath "${1:?usage: $0 <samples.tsv> [reference.fasta] [annotation.gtf]}")',
     'REF=$(abspath "${2:-reference.fasta}")',
@@ -354,13 +366,38 @@ function sampleSheetLines(p: Pipeline): string[] {
           `  END { if (conditions < 2) { print "The channels need at least two conditions, separated by commas."; bad = 1 }`,
           `    for (c in n) if (n[c] < 2) { print "At least two channels are needed for: " c; bad = 1 }`,
         ]
-      : [
+      : isUngrouped(p)
+        ? [`  { n++ }`, `  END { if (n < 2) { print "The sample sheet needs at least two samples."; bad = 1 }`]
+        : [
           `  !($2 in n) { conditions++ } { n[$2]++ }`,
           `  END { if (conditions != 2) { print "The sample sheet needs exactly two conditions."; bad = 1 }`,
           `    for (c in n) if (n[c] < 2) { print "At least two samples are needed for: " c; bad = 1 }`,
         ]),
     `    exit bad }' "$SAMPLES" >&2`,
   ];
+}
+
+/** Splits `a && b` into its commands, but not inside quotes or brackets: an awk program or a $(…) stays whole. */
+function splitCommands(line: string): string[] {
+  const parts: string[] = [];
+  let quote = "";
+  let depth = 0;
+  let start = 0;
+  for (let i = 0; i < line.length; i++) {
+    const c = line[i];
+    if (c === "\\" && quote !== "'") i++;
+    else if (quote) {
+      if (c === quote) quote = "";
+    } else if (c === "'" || c === '"') quote = c;
+    else if (c === "(" || c === "{") depth++;
+    else if (c === ")" || c === "}") depth--;
+    else if (depth === 0 && line.startsWith(" && ", i)) {
+      parts.push(line.slice(start, i));
+      start = i + 4;
+      i += 3;
+    }
+  }
+  return [...parts, line.slice(start)];
 }
 
 /** Shell functions for the tools that need a database. A database is downloaded once and serves all the later runs. */
@@ -453,13 +490,14 @@ export function toShellScript(p: Pipeline, name = "pipeline"): string {
 
   // One command per line: `set -e` does not stop the script when the first half of `a && b` fails.
   const commands = (template: string) =>
-    template
+    splitCommands(
+      template
       .replaceAll("{ref}", '"$REF"')
       .replaceAll("{refbase}", '"${REF%.*}"')
       .replaceAll("{annot}", '"$ANNOT"')
       .replaceAll("{sets}", '"$GENE_SETS"')
       .replaceAll("{threads}", '"$THREADS"')
-      .split(" && ");
+    );
 
   const withSettings = (template: string, step: Step) =>
     stepSettings(p, step)

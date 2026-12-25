@@ -109,6 +109,8 @@ export const pipelineInfo: Record<string, PipelineInfo> = {
   "resistance-genes": { topic: "microbes", result: "table", youGet: "resistance genes found" },
   // Evolution and comparison
   "protein-phylogeny": { topic: "evolution", result: "tree", youGet: "tree of proteins" },
+  "species-tree": { topic: "evolution", result: "tree", youGet: "tree of species" },
+  "joined-genes-tree": { topic: "evolution", result: "tree", youGet: "tree of species" },
   "genome-tree": { topic: "evolution", result: "tree", youGet: "tree of genomes" },
   "genome-tree-figure": { topic: "evolution", result: "figure", youGet: "tree of genomes, drawn" },
   "shared-genes": { topic: "evolution", result: "table", youGet: "groups of shared genes" },
