@@ -360,6 +360,25 @@ export const PIPELINE_READY: Record<string, { testedOn: string; version: string 
   resfinder: { testedOn: "2026-12-24", version: "4.7.3" },
   plasmidfinder: { testedOn: "2026-12-24", version: "3.0.3" },
   "tb-profiler": { testedOn: "2026-12-24", version: "4.0.3" },
+  // Fourth lot of the complete records: RNA, ChIP-seq, ATAC, methylation and small RNA, on data with a known answer.
+  kallisto: { testedOn: "2026-12-24", version: "0.52.0" },
+  cufflinks: { testedOn: "2026-12-24", version: "2.2.1" },
+  tpmcalculator: { testedOn: "2026-12-24", version: "0.0.6" },
+  tetranscripts: { testedOn: "2026-12-24", version: "2.2.4" },
+  rapmap: { testedOn: "2026-12-24", version: "0.2.1" },
+  soapsplice: { testedOn: "2026-12-24", version: "1.10" },
+  "trans-abyss": { testedOn: "2026-12-24", version: "2.0.1" },
+  oases: { testedOn: "2026-12-24", version: "0.2.09" },
+  detonate: { testedOn: "2026-12-24", version: "1.11" },
+  peakzilla: { testedOn: "2026-12-24", version: "1.0" },
+  seacr: { testedOn: "2026-12-24", version: "1.3" },
+  megadepth: { testedOn: "2026-12-24", version: "1.2.0" },
+  ataqv: { testedOn: "2026-12-24", version: "1.5.0" },
+  phantompeakqualtools: { testedOn: "2026-12-24", version: "1.2.2" },
+  uropa: { testedOn: "2026-12-24", version: "4.0.3" },
+  "bs-seeker2": { testedOn: "2026-12-24", version: "2.1.7" },
+  umis: { testedOn: "2026-12-24", version: "1.0.9" },
+  seqcluster: { testedOn: "2026-12-24", version: "1.2.9" },
 };
 
 export function isPipelineReady(id: string): boolean {
