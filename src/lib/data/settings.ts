@@ -518,3 +518,36 @@ export const MIN_CONTIG: Setting = {
   max: 100000,
   default: "2000",
 };
+
+/** The average length of the sequenced fragments. */
+export const FRAGMENT_LENGTH: Setting = {
+  id: "fragment",
+  kind: "number",
+  label: "Fragment length",
+  help: "The average length of the pieces of DNA that were sequenced, ends included. Read it from the library preparation, or from a quality report.",
+  min: 50,
+  max: 2000,
+  default: "250",
+};
+
+/** The kind of annotation line a peak is attached to. */
+export const FEATURE: Setting = {
+  id: "feature",
+  kind: "text",
+  label: "Feature",
+  help: "The kind of line of the annotation that a peak is attached to, such as gene, transcript or exon. It must appear in the third column of your annotation file.",
+  pattern: "[A-Za-z_]{2,30}",
+  format: "a word, such as gene",
+  default: "gene",
+};
+
+/** How far a peak may sit from its feature. */
+export const DISTANCE: Setting = {
+  id: "distance",
+  kind: "number",
+  label: "Largest distance",
+  help: "How far, in bases, the centre of a peak may sit from the feature and still be attached to it.",
+  min: 100,
+  max: 1000000,
+  default: "10000",
+};
