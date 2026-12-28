@@ -666,4 +666,28 @@ export const formats: Format[] = [
     example:
       "0 0 24 0 1 0 2 0\n1 0 0 0 23 0 0 24\n0 24 0 0 0 1 22 0\n23 0 0 24 0 23 0 0",
   },
+  {
+    id: "repeat-catalog",
+    name: "Repeat catalogue",
+    fullName: "Catalogue of repeat loci to genotype",
+    extensions: [".json"],
+    binary: false,
+    summary: "The repeat loci to measure: where each one sits and what unit it repeats.",
+    description:
+      "A small JSON file listing the short tandem repeats a genotyping tool should measure. Each entry names the locus, gives its place on the reference and writes its structure, such as a unit of three bases repeated an unknown number of times. The tool reads only the loci named here, which is why the file decides what the run reports.",
+    example:
+      "[\n  {\n    \"LocusId\": \"HTT\",\n    \"LocusStructure\": \"(CAG)*\",\n    \"ReferenceRegion\": \"chr4:3074876-3074933\",\n    \"VariantType\": \"Repeat\"\n  }\n]",
+  },
+  {
+    id: "linked-reads",
+    name: "Linked reads",
+    fullName: "Short reads carrying the barcode of their molecule",
+    extensions: [".fastq", ".fq", ".fastq.gz", ".fq.gz"],
+    binary: false,
+    summary: "Short reads that each carry a barcode saying which long molecule they came from.",
+    description:
+      "Reads produced by a method that first cuts the genome into molecules of tens of kilobases, barcodes each molecule, then reads it in short pieces. The barcode travels with every read, in a BX tag beside the name, so reads from the same molecule can be recognised long after the molecule itself is gone. Two contigs sharing many barcodes are probably close together, which is what makes these reads useful for scaffolding. They are written as ordinary FASTQ, with the two reads of a pair one after the other.",
+    example:
+      "@read1 BX:Z:ACGTACGTACGTACGT\nGCTGGTTATTGAAGTGATGTGGATT\n+\nIIIIIIIIIIIIIIIIIIIIIIIII",
+  },
 ];
