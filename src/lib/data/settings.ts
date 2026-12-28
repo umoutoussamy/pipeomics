@@ -619,3 +619,14 @@ export const MITO_CODE: Setting = {
   ],
   default: "2",
 };
+
+export const AMPLICON: Setting = {
+  id: "amplicon",
+  kind: "text",
+  label: "Amplicon sequence",
+  help: "The sequence of the region you amplified, as you expect it to be before editing.",
+  pattern: "[ACGTNacgtn]{20,2000}",
+  format: "DNA, between 20 and 2,000 bases",
+  required: true,
+  default: "",
+};

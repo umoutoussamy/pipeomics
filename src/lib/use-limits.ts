@@ -38,6 +38,11 @@ export const TOOL_LIMITS: Record<string, UseLimit> = {
     text: "The MEME Suite is free for education, research and non-profit use. A company needs a license from the University of Nevada, Reno.",
     source: read("https://meme-suite.org/meme/doc/copyright.html", "Read the license"),
   },
+  crispresso2: {
+    title: NOT_FREE,
+    text: "CRISPResso2 is free for academic and non-commercial use. A company needs a license from the Dana-Farber Cancer Institute.",
+    source: read("https://github.com/pinellolab/CRISPResso2/blob/master/LICENSE.txt", "Read the license"),
+  },
   pear: {
     title: NOT_FREE,
     text: "PEAR is free for academic and non-commercial use. A company needs a license from the Heidelberg Institute for Theoretical Studies.",

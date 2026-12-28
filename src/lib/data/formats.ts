@@ -594,4 +594,28 @@ export const formats: Format[] = [
     example:
       "# PSIPRED VFORMAT (PSIPRED V4.0)\n\n   1 M C   0.998  0.001  0.002\n   2 Q E   0.071  0.014  0.912\n   3 I E   0.016  0.009  0.978",
   },
+  {
+    id: "mzxml",
+    name: "mzXML",
+    fullName: "mzXML mass spectrometry data",
+    extensions: [".mzXML", ".mzxml"],
+    binary: false,
+    summary: "Mass spectra in the older open format, still read by several search engines.",
+    description:
+      "An XML file holding the spectra of a mass spectrometry run: for each scan its level, its retention time, the mass of the precursor when there is one, and the peaks themselves, packed as base64. It carries the same measurements as mzML in an earlier layout, and some programs read only this one.",
+    example:
+      "<msRun scanCount=\"200\">\n  <scan num=\"1\" msLevel=\"2\" retentionTime=\"PT12.5S\">\n    <precursorMz>738.86</precursorMz>\n    <peaks compressionType=\"zlib\">eJwBAAD//w==</peaks>\n  </scan>\n</msRun>",
+  },
+  {
+    id: "pep-xml",
+    name: "pepXML",
+    fullName: "pepXML peptide identifications",
+    extensions: [".pep.xml", ".pepXML"],
+    binary: false,
+    summary: "One record per spectrum: the peptides a search engine matched to it, with their scores.",
+    description:
+      "The common output of a database search. Each spectrum gets a block naming the peptide proposed for it, the protein it comes from, the mass difference, the engine's scores and, once a validation step has run, a probability that the match is right. Tools of the Trans-Proteomic Pipeline read and write this format.",
+    example:
+      "<spectrum_query start_scan=\"1\" assumed_charge=\"2\">\n  <search_result>\n    <search_hit hit_rank=\"1\" peptide=\"NEVEIIGWMTER\" protein=\"P0A6F5\">\n      <search_score name=\"expect\" value=\"2.1e-13\"/>\n    </search_hit>\n  </search_result>\n</spectrum_query>",
+  },
 ];
