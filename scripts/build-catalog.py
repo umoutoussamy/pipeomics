@@ -200,9 +200,12 @@ def main(path):
             "sourceUrl": f"https://doi.org/{c['doi']}" if c["doi"] else f"https://pubmed.ncbi.nlm.nih.gov/{c['pmid']}/",
         }))
 
+    records += added_records(seen)
     apply_official({r["id"]: r for r in records}, {r["conda_package"]: r for r in rows.values() if r["conda_package"]})
+    # Structure tools that the rules miss, found while reading their documentation.
+    by_hand = read_official()["structure"]
     for r in records:
-        if is_structure(r):
+        if r["id"] in by_hand or is_structure(r):
             r["dataTypes"] = r.get("dataTypes", []) + ["Structure"]
     records = [compact(r) for r in records]
 
@@ -227,12 +230,34 @@ def main(path):
     print(f"{len(records)} records, {n[0]} complete, {sum(bool(r.get('warnings')) for r in records)} with a warning; missing fields: {sorted(n.items())}")
 
 
+def read_official():
+    return json.load(open(os.path.join(ROOT, "data", "official-facts.json")))
+
+
+def added_records(seen):
+    """Well-known tools that none of the sources lists. An id that the sources already give stops the build."""
+    records = []
+    for tid, tool in read_official()["added"].items():
+        if tid in CURATED:
+            continue
+        if tid in seen:
+            raise SystemExit(f"{tid} is already in the catalog: complete its record instead of adding it.")
+        records.append({
+            "id": tid, **{k: tool.get(k) for k in ("name", "description", "homepage", "kinds", "topics", "operations", "languages", "citations")},
+            "dataTypes": [k for k, rx in DATA_TYPES.items() if re.search(rx, "; ".join(tool["topics"]), re.I)],
+            "pubs": [tool["article"]] if "article" in tool else [],
+            "missing": ["install", "license", "input", "output"] + ([] if "article" in tool else ["article"]),
+            "origin": "PipeOmics", "sourceUrl": tool["homepage"],
+        })
+    return records
+
+
 def apply_official(records, packages):
     """Official documentation wins over the imported values. An unknown id stops the build.
 
     Tools that have since entered the builder have a hand-checked page, which replaces their record.
     """
-    official = json.load(open(os.path.join(ROOT, "data", "official-facts.json")))
+    official = read_official()
     for tid, fix in official["fixes"].items():
         if tid in CURATED:
             continue
@@ -255,17 +280,24 @@ def apply_official(records, packages):
             r["citations"] = None
             if not r["pubs"]:
                 r["missing"] = r.get("missing", []) + ["article"]
+    for tid, article in official["articles"].items():
+        if tid not in CURATED:
+            r = records[tid]
+            r["pubs"] = r.get("pubs", []) + [article]
+            r["missing"] = [m for m in r.get("missing", []) if m != "article"]
     for tid, facts in official["records"].items():
         if tid in CURATED:
             continue
         r = records[tid]
+        # Each record keeps the day it was read. The first lots share one date.
+        r["checkedOn"] = facts.pop("checkedOn", official["checkedOn"])
         for field, fact in facts.items():
             if field == "install":
                 stale = WARNINGS["package not rebuilt for 5 years"]
                 if r.get("conda"):
                     # The imported package was the wrong one: what we said about it goes too.
                     r["warnings"] = [w for w in r.get("warnings", []) if w != stale]
-                    if not fact.get("conda"):
+                    if not fact.get("conda") and r["origin"] != "PipeOmics":
                         r["origin"] = "bio.tools"
                 r["conda"], r["installText"] = fact.get("conda"), fact.get("text")
                 r["condaForge"] = fact.get("channel") == "conda-forge"
@@ -279,7 +311,6 @@ def apply_official(records, packages):
                 r[field + "s"] = uniq(fact["formats"])
         r["missing"] = [m for m in r.get("missing", []) if m not in facts]
         r["sources"] = {f: compact({"url": x["url"], "note": x.get("note")}) for f, x in facts.items()}
-        r["checkedOn"] = official["checkedOn"]
 
 
 def dump(name, data):
