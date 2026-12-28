@@ -112,6 +112,11 @@ export const TOOL_LIMITS: Record<string, UseLimit> = {
     text: "The software is free for everyone, but its database carries sequences from ISfinder and from VFDB, which need permission for commercial use.",
     source: read("https://tncentral.ncc.unesp.br/ISfinder/about.php", "Read the terms of ISfinder"),
   },
+  immunedeconv: {
+    title: LIMITED,
+    text: "The package itself is free, but it installs EPIC, whose license covers academic non-commercial research only. The other methods it offers, quanTIseq, MCP-counter and xCell, are free software.",
+    source: read("https://github.com/GfellerLab/EPIC/blob/master/LICENSE", "Read the license of EPIC"),
+  },
   sortmerna: {
     title: UNCLEAR,
     text: "The software is free for everyone, but its version 4.3 database contains sequences from SILVA 132. The open license of SILVA clearly covers only version 138 and later. Check with SILVA before any commercial use.",

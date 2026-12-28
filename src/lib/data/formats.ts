@@ -741,4 +741,16 @@ export const formats: Format[] = [
     example: "60\n78354\nP 166 1842 2996 4011\n0100\n0110\n1000",
     specUrl: "https://people.maths.bris.ac.uk/~madjl/finestructure/manualse5.html",
   },
+  {
+    id: "cytosine-report",
+    name: "Cytosine report",
+    fullName: "Methylation report of every cytosine",
+    extensions: [".CX_report.txt", ".cov", ".txt"],
+    binary: false,
+    summary: "How many reads kept the C, and how many read a T, at every cytosine.",
+    description:
+      "The table a bisulfite caller writes once the reads are aligned: one line per cytosine of the genome, with its position, its strand, the number of reads that found it methylated, the number that found it unmethylated, and its context (CG, CHG or CHH). Tools that compare conditions read these tables directly, and the depth of each position is what decides whether a difference can be trusted.",
+    example:
+      "chr1\t1034\t+\t12\t3\tCG\tCGA\nchr1\t1035\t-\t10\t5\tCG\tCGT\nchr1\t1192\t+\t1\t19\tCHH\tCAA",
+  },
 ];
