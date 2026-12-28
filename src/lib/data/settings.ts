@@ -619,3 +619,126 @@ export const MITO_CODE: Setting = {
   ],
   default: "2",
 };
+
+export const AMPLICON: Setting = {
+  id: "amplicon",
+  kind: "text",
+  label: "Amplicon sequence",
+  help: "The sequence of the region you amplified, as you expect it to be before editing.",
+  pattern: "[ACGTNacgtn]{20,2000}",
+  format: "DNA, between 20 and 2,000 bases",
+  required: true,
+  default: "",
+};
+
+export const POPULATION_TYPE: Setting = {
+  id: "populationType",
+  kind: "choice",
+  label: "Type of cross",
+  help: "How the individuals were bred. RIL6 means recombinant inbred lines after six generations of selfing; DH means doubled haploids; BC1 means a first backcross.",
+  options: [
+    { value: "RIL6", label: "Recombinant inbred lines (RIL6)" },
+    { value: "RIL2", label: "Recombinant inbred lines (RIL2)" },
+    { value: "DH", label: "Doubled haploids" },
+    { value: "BC1", label: "First backcross" },
+  ],
+  default: "RIL6",
+};
+
+export const MCMC_GENERATIONS: Setting = {
+  id: "mcmcGenerations",
+  kind: "number",
+  label: "Generations of the chain",
+  help: "How many steps the Markov chain takes. More steps cost time but settle the tree; raise it until two runs agree.",
+  min: 1000,
+  max: 500000,
+  default: "20000",
+};
+
+export const MOTIF_P_VALUE: Setting = {
+  id: "motifPValue",
+  kind: "choice",
+  label: "Matches expected by chance",
+  help: "How often a match this good would appear by chance at any one position. Lower it to report fewer, better matches.",
+  options: [
+    { value: "0.0001", label: "1 in 10,000 positions" },
+    { value: "0.00001", label: "1 in 100,000 positions" },
+    { value: "0.000001", label: "1 in 1,000,000 positions" },
+  ],
+  default: "0.00001",
+};
+
+export const MIN_CLUSTER_HEIGHT: Setting = {
+  id: "minClusterHeight",
+  kind: "number",
+  label: "Reads to call a cluster",
+  help: "The smallest pile of reads reported as a cluster. Raise it on a deep library so that scattered reads are left out.",
+  min: 2,
+  max: 1000,
+  default: "10",
+};
+
+export const MAX_INDEX_MISMATCH: Setting = {
+  id: "maxIndexMismatch",
+  kind: "number",
+  label: "Mismatches allowed in the index",
+  help: "How many bases of an index may differ before a read is set aside. Keep it below the distance between two of your indices.",
+  min: 0,
+  max: 3,
+  default: "2",
+};
+
+export const SAMPLE_SEX: Setting = {
+  id: "sampleSex",
+  kind: "choice",
+  label: "Sex of the sample",
+  help: "Only changes how the sex chromosomes are read: one copy or two.",
+  options: [
+    { value: "female", label: "Female" },
+    { value: "male", label: "Male" },
+  ],
+  default: "female",
+};
+
+export const MUTATION_RATE: Setting = {
+  id: "mutationRate",
+  kind: "number",
+  label: "Mutations per billion bases per generation",
+  help: "12.5 is the usual figure for humans. It sets the scale of the whole curve, so a wrong value shifts every date.",
+  min: 0.1,
+  max: 100,
+  decimals: true,
+  default: "12.5",
+};
+
+export const BIN_PREFERENCE: Setting = {
+  id: "binPreference",
+  kind: "number",
+  label: "Lumping",
+  help: "How strongly contigs are grouped. Raise it when one genome comes out in several bins, lower it when two organisms end up in one. BinSanity itself starts at 3.",
+  min: 1,
+  max: 100000,
+  default: "1000",
+};
+
+export const LONG_READ_PLATFORM: Setting = {
+  id: "longReadPlatform",
+  kind: "choice",
+  label: "Long reads come from",
+  help: "The two platforms make different errors, so they are read differently.",
+  options: [
+    { value: "p", label: "PacBio" },
+    { value: "n", label: "Nanopore" },
+  ],
+  default: "n",
+};
+
+export const MMVEC_EPOCHS: Setting = {
+  id: "mmvecEpochs",
+  kind: "number",
+  label: "Rounds of training",
+  help: "More rounds fit the samples more closely, and take longer. Raise it until the ranking stops changing.",
+  min: 10,
+  max: 5000,
+  default: "200",
+};

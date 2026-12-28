@@ -594,4 +594,100 @@ export const formats: Format[] = [
     example:
       "# PSIPRED VFORMAT (PSIPRED V4.0)\n\n   1 M C   0.998  0.001  0.002\n   2 Q E   0.071  0.014  0.912\n   3 I E   0.016  0.009  0.978",
   },
+  {
+    id: "mzxml",
+    name: "mzXML",
+    fullName: "mzXML mass spectrometry data",
+    extensions: [".mzXML", ".mzxml"],
+    binary: false,
+    summary: "Mass spectra in the older open format, still read by several search engines.",
+    description:
+      "An XML file holding the spectra of a mass spectrometry run: for each scan its level, its retention time, the mass of the precursor when there is one, and the peaks themselves, packed as base64. It carries the same measurements as mzML in an earlier layout, and some programs read only this one.",
+    example:
+      "<msRun scanCount=\"200\">\n  <scan num=\"1\" msLevel=\"2\" retentionTime=\"PT12.5S\">\n    <precursorMz>738.86</precursorMz>\n    <peaks compressionType=\"zlib\">eJwBAAD//w==</peaks>\n  </scan>\n</msRun>",
+  },
+  {
+    id: "pep-xml",
+    name: "pepXML",
+    fullName: "pepXML peptide identifications",
+    extensions: [".pep.xml", ".pepXML"],
+    binary: false,
+    summary: "One record per spectrum: the peptides a search engine matched to it, with their scores.",
+    description:
+      "The common output of a database search. Each spectrum gets a block naming the peptide proposed for it, the protein it comes from, the mass difference, the engine's scores and, once a validation step has run, a probability that the match is right. Tools of the Trans-Proteomic Pipeline read and write this format.",
+    example:
+      "<spectrum_query start_scan=\"1\" assumed_charge=\"2\">\n  <search_result>\n    <search_hit hit_rank=\"1\" peptide=\"NEVEIIGWMTER\" protein=\"P0A6F5\">\n      <search_score name=\"expect\" value=\"2.1e-13\"/>\n    </search_hit>\n  </search_result>\n</spectrum_query>",
+  },
+  {
+    id: "sbml",
+    name: "SBML",
+    fullName: "Systems Biology Markup Language model",
+    extensions: [".xml", ".sbml"],
+    binary: false,
+    summary: "A metabolic model: its reactions, the compounds they turn into each other, and the genes behind them.",
+    description:
+      "An XML file describing a model of a metabolism. It lists the compounds, in which compartment each one sits, and the reactions between them with their stoichiometry, their bounds and the genes whose products carry them. A solver reads it to predict which reactions can run together, and how fast a cell could grow.",
+    example:
+      "<model id=\"ecoli\">\n  <listOfSpecies>\n    <species id=\"M_glc__D_e\" compartment=\"C_e\"/>\n  </listOfSpecies>\n  <listOfReactions>\n    <reaction id=\"R_EX_glc__D_e\" reversible=\"true\"/>\n  </listOfReactions>\n</model>",
+  },
+  {
+    id: "dsrc-reads",
+    name: "DSRC archive",
+    fullName: "Reads packed by DSRC",
+    extensions: [".dsrc"],
+    binary: true,
+    summary: "A read file packed by DSRC, smaller than gzip makes it.",
+    description:
+      "A FASTQ file rewritten by DSRC, a compressor made for reads alone. It stores the names, the bases and the qualities in three separate streams, so that each is packed the way that suits it, and usually comes out smaller than the same reads gzipped. The file is not a gzip file: DSRC itself unpacks it, with dsrc d, and gives back the original byte for byte. Keep it for archiving a run, and unpack it before any other tool reads it.",
+    example:
+      "(binary; dsrc d reads.dsrc reads.fq gives the original file back)",
+  },
+  {
+    id: "quip-reads",
+    name: "Quip archive",
+    fullName: "Reads packed by Quip",
+    extensions: [".qp"],
+    binary: true,
+    summary: "A read file packed by Quip, which can store the reads against an assembly of themselves.",
+    description:
+      "A FASTQ file rewritten by Quip, which models each part of a read separately and can also assemble the reads on the fly and store them against that assembly. It usually comes out smaller than the same file gzipped. Only Quip unpacks it, with quip -d. The names, bases and qualities come back unchanged; a name repeated on the + line does not. It is an archive format: unpack it before another tool reads the reads.",
+    example:
+      "(binary; quip -d reads.qp gives the original file back)",
+  },
+  {
+    id: "pwm-matrix",
+    name: "Position weight matrix",
+    fullName: "Position weight matrix of a binding site",
+    extensions: [".pfm", ".pwm", ".mat"],
+    binary: false,
+    summary: "How often each base is seen at each position of a binding site.",
+    description:
+      "A small table describing a pattern a protein binds. It has one line per base, in the order A, C, G, T, and one column per position of the site, holding either a count of observed bases or a frequency. A scanning tool turns it into scores and reads a whole genome with it, reporting every place that resembles the site closely enough.",
+    example:
+      "0 0 24 0 1 0 2 0\n1 0 0 0 23 0 0 24\n0 24 0 0 0 1 22 0\n23 0 0 24 0 23 0 0",
+  },
+  {
+    id: "repeat-catalog",
+    name: "Repeat catalogue",
+    fullName: "Catalogue of repeat loci to genotype",
+    extensions: [".json"],
+    binary: false,
+    summary: "The repeat loci to measure: where each one sits and what unit it repeats.",
+    description:
+      "A small JSON file listing the short tandem repeats a genotyping tool should measure. Each entry names the locus, gives its place on the reference and writes its structure, such as a unit of three bases repeated an unknown number of times. The tool reads only the loci named here, which is why the file decides what the run reports.",
+    example:
+      "[\n  {\n    \"LocusId\": \"HTT\",\n    \"LocusStructure\": \"(CAG)*\",\n    \"ReferenceRegion\": \"chr4:3074876-3074933\",\n    \"VariantType\": \"Repeat\"\n  }\n]",
+  },
+  {
+    id: "linked-reads",
+    name: "Linked reads",
+    fullName: "Short reads carrying the barcode of their molecule",
+    extensions: [".fastq", ".fq", ".fastq.gz", ".fq.gz"],
+    binary: false,
+    summary: "Short reads that each carry a barcode saying which long molecule they came from.",
+    description:
+      "Reads produced by a method that first cuts the genome into molecules of tens of kilobases, barcodes each molecule, then reads it in short pieces. The barcode travels with every read, in a BX tag beside the name, so reads from the same molecule can be recognised long after the molecule itself is gone. Two contigs sharing many barcodes are probably close together, which is what makes these reads useful for scaffolding. They are written as ordinary FASTQ, with the two reads of a pair one after the other.",
+    example:
+      "@read1 BX:Z:ACGTACGTACGTACGT\nGCTGGTTATTGAAGTGATGTGGATT\n+\nIIIIIIIIIIIIIIIIIIIIIIIII",
+  },
 ];
