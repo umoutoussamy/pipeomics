@@ -865,4 +865,69 @@ export const templates: PipelineTemplate[] = [
       { title: "van Kempen et al. 2024, Fast and accurate protein structure search with Foldseek", doi: "10.1038/s41587-023-01773-0" },
     ],
   },
+  {
+    id: "mirna-differential",
+    name: "MicroRNA: the ones that change",
+    dataType: "RNA",
+    summary: "Removes the adapter, aligns the very short reads with Bowtie, counts the reads of each microRNA and finds the ones that change between two conditions. The annotation must hold the mature microRNAs. The adapter is the one of the Illumina TruSeq small RNA kits.",
+    input: "fastq",
+    steps: ["cutadapt", "bowtie", "samtools", "featurecounts"],
+    settings: { cutadapt: { adapter: "TGGAATTCTCGGGTGCCAAGG" } },
+    branches: [
+      { name: "MicroRNAs that change", steps: ["deseq2"] },
+      { name: "Heat map", steps: ["pheatmap"] },
+    ],
+    tested: "Run on simulated reads of 90 microRNA arms of human chromosome 22, three samples against three, with 24 of them changed three times up or down. DESeq2 called 23, all of them right and in the right direction, and missed one. It took 36 seconds for the six samples, against this one chromosome.",
+    basedOn: [
+      { title: "Potla et al. 2021, A bioinformatics approach to microRNA-sequencing analysis", doi: "10.1016/j.ocarto.2020.100131" },
+    ],
+  },
+  {
+    id: "rna-methylation",
+    name: "RNA methylation (MeRIP-seq): methylated sites and signal",
+    dataType: "RNA",
+    summary: "Aligns the reads across the introns, finds the methylated sites of the RNA by comparing the pulled-down sample with the untreated one, and writes a track for a genome browser.",
+    input: "fastq",
+    steps: ["fastp", "hisat2", "samtools"],
+    branches: [
+      { name: "Methylated sites", steps: ["exomepeak"], settings: { exomepeak: { control: "yes" } } },
+      { name: "Browser track", steps: ["bamcoverage"] },
+    ],
+    tested: "Run on simulated reads of 300 genes of human chromosome 22, 100 of them with one methylated site, with the untreated sample as the control. exomePeak found 98 of the 100 sites and none in the other 200 genes. It took 80 seconds, against this one chromosome.",
+    basedOn: [
+      { title: "Meng et al. 2014, A protocol for RNA methylation differential analysis with MeRIP-Seq data and exomePeak R/Bioconductor package", doi: "10.1016/j.ymeth.2014.06.008" },
+    ],
+  },
+  {
+    id: "tumour-immunity",
+    name: "Tumour samples: immune cells and pathway activity",
+    dataType: "RNA",
+    summary: "From a table of expression with gene symbols, estimates the share of each immune cell type in every tumour sample, and how active fourteen signalling pathways are. Give values in TPM, not raw counts.",
+    input: "expression-matrix",
+    steps: [],
+    branches: [
+      { name: "Immune cells", steps: ["immunedeconv"] },
+      { name: "Pathway activity", steps: ["progeny"] },
+    ],
+    tested: "Run on 8 real samples of airway muscle cells, in which the expression of six types of blood immune cells was mixed on the computer, in known shares. From one sample to the next, the total immune share followed the truth (correlation 0.98), and so did B cells, CD8 T cells, neutrophils and NK cells (0.96 or more). CD4 T cells followed it less well (0.72), and monocytes did not (0.19). Neutrophils came out far too high in every sample: 14% where there were 0.2%. So compare samples, not cell types. PROGENy put the androgen pathway up in the four samples treated with dexamethasone, a drug whose receptor is close to the androgen receptor. It took 57 seconds.",
+    basedOn: [
+      { title: "Yang et al. 2023, Tutorial: integrative computational analysis of bulk RNA-sequencing data to characterize tumor immunity using RIMA", doi: "10.1038/s41596-023-00841-8" },
+    ],
+  },
+  {
+    id: "gwas-two-models",
+    name: "Variants linked to a trait, with two models",
+    dataType: "DNA",
+    summary: "Tests every variant against a trait twice: with the simple test of PLINK, then with SAIGEgds, which takes out the relatedness of the samples. Hits that only PLINK sees often come from families or populations. The table of the trait needs the sample, the trait and at least one covariate, such as age. Write a yes or no trait as 1 and 2 for PLINK and as 0 and 1 for SAIGEgds: with both branches, use a measured trait.",
+    input: "vcf",
+    steps: ["vcftools"],
+    branches: [
+      { name: "PLINK, simple test", steps: ["plink"] },
+      { name: "SAIGEgds, relatedness taken out", steps: ["saigegds"] },
+    ],
+    tested: "Run on 840 simulated people from two populations, among them 120 families, with a trait driven by 5 variants and higher in one population for other reasons. PLINK saw all 5 regions, but also 423 false hits on chromosomes that hold no such variant. SAIGEgds found 4 of the 5 regions and no false hit there. It took 18 seconds.",
+    basedOn: [
+      { title: "Zuo et al. 2025, GWAS Procedures for Gene Mapping in Diverse Populations With Complex Structures", doi: "10.21769/bioprotoc.5284" },
+    ],
+  },
 ];

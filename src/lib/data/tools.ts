@@ -6578,7 +6578,7 @@ for key in d.get("seq_regions", {}):
     formatOptions: { html: "ataqv.html", tsv: "ataqv.txt" },
     settings: [{ setting: ORGANISM, text: "{value}" }],
     command:
-      "ataqv --tss-file {ref} --metrics-file ataqv.json.gz --name {sample} --ignore-read-groups {set.organism} {in} > ataqv.txt && mkarv ataqv_report ataqv.json.gz && cp ataqv_report/index.html ataqv.html",
+      "ataqv --tss-file {annot} --metrics-file ataqv.json.gz --name {sample} --ignore-read-groups {set.organism} {in} > ataqv.txt && mkarv ataqv_report ataqv.json.gz && cp ataqv_report/index.html ataqv.html",
     license: "GPL-3.0",
     language: "C++",
     homepage: "https://github.com/ParkerLab/ataqv/",
@@ -6727,7 +6727,7 @@ for key in d.get("seq_regions", {}):
     },
     settings: [{ setting: STRAND, text: "{value}" }],
     command:
-      "HTSEQ_STRAND={set.strand} && case \"$HTSEQ_STRAND\" in forward) HTSEQ_STRAND=yes;; reverse) HTSEQ_STRAND=reverse;; *) HTSEQ_STRAND=no;; esac && htseq-count -f bam -r pos -s \"$HTSEQ_STRAND\" -t exon -i gene_id {in} {ref} > {out}",
+      "HTSEQ_STRAND={set.strand} && case \"$HTSEQ_STRAND\" in forward) HTSEQ_STRAND=yes;; reverse) HTSEQ_STRAND=reverse;; *) HTSEQ_STRAND=no;; esac && htseq-count -f bam -r pos -s \"$HTSEQ_STRAND\" -t exon -i gene_id {in} {annot} > {out}",
     license: "GPL-3.0-only",
     language: "Python",
     homepage: "http://htseq.readthedocs.io/en/release_0.9.1/",
@@ -9141,7 +9141,7 @@ for locus_id, locus in sorted(report.get("LocusResults", {}).items()):
       source: "https://www.maizegenetics.net/tassel",
     },
     command:
-      "python3 write_tassel_phenotype.py {ref} tassel_phenotype.txt && run_pipeline.pl -Xmx6g -fork1 -vcf {in} -fork2 -importGuess tassel_phenotype.txt -combine3 -input1 -input2 -intersect -glm -export tassel_glm -runfork1 -runfork2 && cp tassel_glm1.txt {out}",
+      "python3 write_tassel_phenotype.py {annot} tassel_phenotype.txt && run_pipeline.pl -Xmx6g -fork1 -vcf {in} -fork2 -importGuess tassel_phenotype.txt -combine3 -input1 -input2 -intersect -glm -export tassel_glm -runfork1 -runfork2 && cp tassel_glm1.txt {out}",
     script: { name: "write_tassel_phenotype.py", code: `
 # TASSEL reads a phenotype file with two header lines of its own; the builder passes a plain
 # table whose first column names the samples and whose other columns hold one trait each.
@@ -9546,7 +9546,7 @@ print("pairs:", len(pairs), "samples:", len(shared), file=sys.stderr)
     },
     settings: [{ setting: STRAIN_COUNT, text: "{value}" }],
     command:
-      "zcat -f {in} > deploid_in.vcf && dEploid -vcf deploid_in.vcf -plaf {ref} -noPanel -k {set.strainCount} -seed 1 -o deploid_out && cp deploid_out.hap {out}",
+      "zcat -f {in} > deploid_in.vcf && dEploid -vcf deploid_in.vcf -plaf {annot} -noPanel -k {set.strainCount} -seed 1 -o deploid_out && cp deploid_out.hap {out}",
     license: "GPLv3",
     language: "C++",
     homepage: "https://github.com/mcveanlab/DEploid",
@@ -10480,7 +10480,7 @@ with open(sys.argv[2], "w") as handle:
       source: "https://github.com/RhysWhite/nexcision",
     },
     command:
-      "awk 'BEGIN { OFS = \"\\t\" } !/^(#|track|browser)/ && NF >= 3 { print $2 + 1, $3 }' {ref} > nexcise_regions.txt && nexcise {in} nexcise_regions.txt -o {out} --counts nexcise_counts.tsv --report nexcise_report.json --force",
+      "awk 'BEGIN { OFS = \"\\t\" } !/^(#|track|browser)/ && NF >= 3 { print $2 + 1, $3 }' {annot} > nexcise_regions.txt && nexcise {in} nexcise_regions.txt -o {out} --counts nexcise_counts.tsv --report nexcise_report.json --force",
     license: "MIT",
     language: "Python",
     homepage: "https://github.com/RhysWhite/nexcision",
@@ -11624,7 +11624,7 @@ if (!length(dmrs)) {
     },
     settings: [{ setting: EPIALLELE_THRESHOLD, text: "{value}" }],
     command:
-      "Rscript epialleler_run.R {in} {set.epialleleThreshold} {out} {ref}",
+      "Rscript epialleler_run.R {in} {set.epialleleThreshold} {out} {annot}",
     script: { name: "epialleler_run.R", code: `
 # Reads the methylation of each cytosine and the share of reads that carry a
 # methylated epiallele, from a BAM aligned by a bisulfite mapper (Bismark tags).
@@ -11742,7 +11742,7 @@ write.table(data.frame(chrom = as.character(seqnames(b)), start = start(b), end 
       source: "https://bioconductor.org/packages/bamsignals",
     },
     command:
-      "Rscript bamsignals_run.R {in} {ref} {out}",
+      "Rscript bamsignals_run.R {in} {annot} {out}",
     script: { name: "bamsignals_run.R", code: `
 # Counts the reads of a BAM in each region, and their profile along it.
 # Usage: bamsignals_run.R bam regions.bed out [minMapq]
@@ -12521,7 +12521,7 @@ print(rows, row.names = FALSE)
     },
     settings: [{ setting: GENOME_PACKAGE, text: "{value}" }],
     command:
-      "Rscript bbcanalyzer_run.R {in} {ref} {set.genomePackage} {out}",
+      "Rscript bbcanalyzer_run.R {in} {annot} {set.genomePackage} {out}",
     script: { name: "bbcanalyzer_run.R", code: `
 # Counts, at every base of the target regions, how many reads carry each base.
 # Usage: bbcanalyzer_run.R bam targets.bed reference.fasta out
@@ -12602,7 +12602,7 @@ print(utils::head(df, 5), row.names = FALSE)
       source: "https://bioconductor.org/packages/GenomicInteractions",
     },
     command:
-      "Rscript genomicinteractions_run.R {in} {ref} {out}",
+      "Rscript genomicinteractions_run.R {in} {annot} {out}",
     script: { name: "genomicinteractions_run.R", code: `
 # Says what each end of every interaction touches, and summarises the whole set.
 # Usage: genomicinteractions_run.R interactions.bedpe annotation.bed out
@@ -13943,7 +13943,7 @@ print(utils::head(rows, 5), row.names = FALSE)
     },
     settings: [{ setting: CONTROL, text: " {control}" }, { setting: FRAGMENT_LENGTH, text: "{value}" }],
     command:
-      "Rscript exomepeak_run.R {in} {ref} {set.fragment} {out}{set.control}",
+      "Rscript exomepeak_run.R {in} {annot} {set.fragment} {out}{set.control}",
     script: { name: "exomepeak_run.R", code: `
 # Finds the methylated sites of an RNA from a MeRIP experiment.
 # Usage: exomepeak_run.R ip.bam annotation.gtf fragment out [input.bam]
@@ -14082,7 +14082,7 @@ print(utils::head(seg, 6), row.names = FALSE)
       source: "https://bioconductor.org/packages/SAIGEgds",
     },
     command:
-      "Rscript saigegds_run.R {in} {ref} {out}",
+      "Rscript saigegds_run.R {in} {annot} {out}",
     script: { name: "saigegds_run.R", code: `
 # Tests every variant against a trait while holding the relatedness of the samples.
 # Usage: saigegds_run.R variants.vcf phenotype.tsv out
