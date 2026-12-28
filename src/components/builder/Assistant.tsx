@@ -5,7 +5,7 @@ import { getTemplate, templates } from "@/lib/catalog";
 import { answer, mentionsPatients, proteinPipeline, proteinQuestions, type Answer, type Reads } from "@/lib/assistant";
 import { pipelineInfo, pipelineTopics, startingData } from "@/lib/data/pipeline-topics";
 import { isPipelineReady } from "@/lib/data/pipeline-ready";
-import { templateOutputs, templateRows } from "@/lib/templates";
+import { templateOutputs, templateNeeds, templateRows } from "@/lib/templates";
 import type { PipelineTemplate } from "@/lib/types";
 import { FormatChip } from "../ui";
 
@@ -168,7 +168,7 @@ function Found({ ids, onUse, onClose }: { ids: string[]; onUse: (t: PipelineTemp
 /** What the pipeline does, step by step, before it takes the place of the one in the builder. */
 function Plan({ t, kind, note, onUse, onClose }: { t: PipelineTemplate; kind: string; note?: string; onUse: (t: PipelineTemplate) => void; onClose: () => void }) {
   const rows = templateRows(t);
-  const needs = [...new Set(rows.flatMap((r) => r.tools).flatMap((tool) => tool.extraInputs ?? []).map((x) => x.label))];
+  const needs = templateNeeds(t).map((x) => x.label);
   const untried = [...new Set(rows.flatMap((r) => r.tools))].filter((tool) => !isPipelineReady(tool.id));
   return (
     <>
@@ -184,6 +184,7 @@ function Plan({ t, kind, note, onUse, onClose }: { t: PipelineTemplate; kind: st
         </p>
       )}
       {rows.map((r) => {
+        if (r.joined) return <p key="join" className="m-0 text-sm font-semibold">Then, the branches join: {r.name.toLowerCase()}</p>;
         if (r.tools.length === 0) return null;
         return (
           <div key={r.label} className={r.label ? `border-l-2 border-bd pl-4 ${r.label.length > 1 ? "ml-7" : "ml-3"}` : undefined}>

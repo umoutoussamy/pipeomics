@@ -1,7 +1,7 @@
 import { getTool } from "./catalog";
-import { allLines, analyse, stepNumbers, templatePipeline } from "./pipeline";
+import { allLines, allSteps, analyse, stepNeeds, stepNumbers, templatePipeline } from "./pipeline";
 import { lineId } from "./pipeline-edits";
-import type { PipelineTemplate, Tool } from "./types";
+import type { PipelineTemplate, Tool, ToolInput } from "./types";
 
 /** The shared steps of a ready-made pipeline, or one of its branches. */
 export interface TemplateRow {
@@ -13,6 +13,8 @@ export interface TemplateRow {
   firstStep: number;
   /** What this line gives. Empty when it goes on in branches. */
   outputs: string[];
+  /** What the branches become when they join. It has no tool of its own. */
+  joined?: boolean;
 }
 
 /** The shared steps, then each branch followed by its own branches. */
@@ -27,8 +29,15 @@ export function templateRows(t: PipelineTemplate): TemplateRow[] {
     const tools = line.steps.flatMap((s) => (s.kind === "tool" ? getTool(s.toolId) ?? [] : []));
     const result = resultsByLine.find((r) => (r.branch ?? "") === id && !r.onTheWay);
     const firstStep = parseInt(numbers.get(line.steps[0]?.uid) ?? "1", 10);
-    return { label, name, tools, firstStep, outputs: result?.formats ?? [] };
+    return { label, name, tools, firstStep, outputs: result?.formats ?? [], ...("from" in line && { joined: true }) };
   });
+}
+
+/** What the user gives besides the data, once each. */
+export function templateNeeds(t: PipelineTemplate): ToolInput[] {
+  let n = 0;
+  const pipeline = templatePipeline(t, () => `t${++n}`);
+  return [...new Map(allSteps(pipeline).flatMap((s) => stepNeeds(pipeline, s)).map((x) => [x.label, x])).values()];
 }
 
 /** What each branch gives, or the main output of the last tool of a pipeline without branches. */

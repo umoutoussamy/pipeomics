@@ -3,7 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { templates, getTemplate } from "@/lib/catalog";
 import { Arrow, Card, Container, FormatChip } from "@/components/ui";
-import { templateOutputs, templateRows } from "@/lib/templates";
+import { templateNeeds, templateOutputs, templateRows } from "@/lib/templates";
 
 export function generateStaticParams() {
   return templates.map((t) => ({ id: t.id }));
@@ -21,7 +21,7 @@ export default async function TemplatePage({ params }: PageProps<"/pipelines/[id
   if (!t) notFound();
   const rows = templateRows(t);
   const steps = [...new Set(rows.flatMap((r) => r.tools))];
-  const extras = [...new Map(steps.flatMap((s) => s.extraInputs ?? []).map((x) => [x.label, x])).values()];
+  const extras = templateNeeds(t);
 
   return (
     <>
@@ -43,12 +43,13 @@ export default async function TemplatePage({ params }: PageProps<"/pipelines/[id
         <Card className="flex flex-col gap-4">
           <h2 className="font-display text-xl font-semibold m-0">Steps</h2>
           {rows.map((r) => (
-            <div key={r.label} className={r.label ? `border-l-2 border-bd pl-4 ${r.label.length > 1 ? "ml-8" : "ml-2"}` : undefined}>
+            <div key={r.joined ? "join" : r.label} className={r.label ? `border-l-2 border-bd pl-4 ${r.label.length > 1 ? "ml-8" : "ml-2"}` : undefined}>
+              {r.joined && !r.label && <h3 className="m-0 mb-2 text-base font-semibold">Then, the branches join: {r.name.toLowerCase()}</h3>}
               {r.label && (
                 <h3 className="m-0 mb-2 text-base font-semibold"><span className="font-mono text-ac">{r.label}</span> {r.name}</h3>
               )}
               <div className="flex flex-wrap items-center gap-2.5">
-                {!r.label && <FormatChip id={t.input} />}
+                {!r.label && !r.joined && <FormatChip id={t.input} />}
                 {r.tools.map((s, i) => (
                   <span key={s.id} className="contents">
                     {(i > 0 || !r.label) && <Arrow />}

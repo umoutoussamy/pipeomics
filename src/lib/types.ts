@@ -51,8 +51,11 @@ export interface ToolSetting {
   outputs?: string[];
 }
 
-/** What a table of results lists, one per line, with its change and its adjusted p-value. */
-export type ListKind = "genes" | "proteins";
+/**
+ * What a table lists. Genes and proteins come with their change and their adjusted p-value.
+ * Bins are the genomes rebuilt from a metagenome: the table says to which bin each contig goes.
+ */
+export type ListKind = "genes" | "proteins" | "bins";
 
 export interface Tool {
   id: string;
@@ -94,8 +97,10 @@ export interface Tool {
   comparesSamples?: boolean;
   /** With comparesSamples: the tool puts the samples side by side and has no use for their conditions. */
   ungrouped?: boolean;
-  /** The tool tests genes or proteins between two conditions: its TSV can be compared with that of another test. */
+  /** The tool tests genes or proteins between two conditions, or sorts contigs into bins: its TSV can be joined with that of another tool. */
   lists?: ListKind;
+  /** The {annot} of this tool is the reads aligned to its contigs. When the pipeline starts from the reads, the script makes that file itself. */
+  readsOnContigs?: boolean;
   /** What the user can set for this tool, used as {set.<id>} in the commands. {control} = the file of the control sample. */
   settings?: ToolSetting[];
   /** Script that the command calls, written by the exported pipeline. */
@@ -146,6 +151,8 @@ export interface TemplateLine {
   settings?: Record<string, Record<string, string>>;
   /** Two to six. A branch can split once more. */
   branches?: TemplateBranch[];
+  /** All the branches come together again, with the usual rule. */
+  join?: boolean;
 }
 
 export interface TemplateBranch extends TemplateLine {

@@ -25,7 +25,6 @@ import {
   type Step,
 } from "@/lib/pipeline";
 import { addBranch, findLine, insertSteps, joinBranches, lineId, moveStep, pathTo, removeBranch, removeStep, renameBranch, separateBranches, splitLine, TRUNK, updateJoin, updateStep } from "@/lib/pipeline-edits";
-import { JOIN_NAME } from "@/lib/joins";
 import { savePipelineAction } from "@/lib/actions";
 import { loadSaved, savePipeline, type SavedPipeline } from "@/lib/storage";
 import type { Converter, PipelineTemplate } from "@/lib/types";
@@ -115,7 +114,7 @@ function BuilderView({ query, accounts, saved }: BuilderProps & { query: string 
   const active = analysis.lines.has(chosen) ? chosen : TRUNK;
   const activeLine = analysis.lines.get(active)!;
   const isJoin = (id: string) => pathTo(pipeline, id).some((l) => "from" in l);
-  const target = isJoin(active) ? "the compared lists" : activeLine.label ? `branch ${activeLine.label}, ${activeLine.name}` : "the shared steps";
+  const target = isJoin(active) ? "what follows the join" : activeLine.label ? `branch ${activeLine.label}, ${activeLine.name}` : "the shared steps";
 
   useEffect(() => {
     if (!notice) return;
@@ -175,7 +174,7 @@ function BuilderView({ query, accounts, saved }: BuilderProps & { query: string 
     const place = analysis.lines.get(id)!;
     change(
       insertSteps(pipeline, id, index, added),
-      `${stepName(step)} added${isJoin(id) ? " after the comparison" : place.label ? ` to branch ${place.label}` : ""}${converted.length ? `, with a converter: ${converted.join(", then ")}` : ""}.`,
+      `${stepName(step)} added${isJoin(id) ? " after the join" : place.label ? ` to branch ${place.label}` : ""}${converted.length ? `, with a converter: ${converted.join(", then ")}` : ""}.`,
     );
     choose(id);
     setPicking(null);
@@ -464,7 +463,7 @@ function BuilderView({ query, accounts, saved }: BuilderProps & { query: string 
                   </p>
                 )}
                 {[...analysis.joinProblems].map(([uid, problem]) => (
-                  <p key={uid} className="m-0 text-sm text-rd"><span className="font-medium">{JOIN_NAME}:</span> {problem}</p>
+                  <p key={uid} className="m-0 text-sm text-rd"><span className="font-medium">{analysis.lines.get(uid)!.name}:</span> {problem}</p>
                 ))}
                 {problems.map((x) => (
                   <p key={`${x.step} ${x.label}`} className="m-0 text-sm text-rd">

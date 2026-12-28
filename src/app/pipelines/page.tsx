@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 import { formatName, templates } from "@/lib/catalog";
 import { OTHER_TOPIC, pipelineInfo } from "@/lib/data/pipeline-topics";
-import { templateOutputs, templateRows } from "@/lib/templates";
+import { templateOutputs, templateNeeds, templateRows } from "@/lib/templates";
 import { PageHeader } from "@/components/ui";
 import { PipelineExplorer, PipelineList, type PipelineRow } from "@/components/PipelineExplorer";
 
@@ -29,9 +29,9 @@ function pipelineRows(): PipelineRow[] {
         input: t.input,
         inputName: formatName(t.input),
         outputNames: templateOutputs(t).map(formatName),
-        lines: lines.map((l) => ({ label: l.label, name: l.name, steps: l.tools.map((s) => s.name) })),
+        lines: lines.map((l) => ({ label: l.label, name: l.name, steps: l.tools.map((s) => s.name), joined: l.joined })),
         stepCount: tools.length,
-        needs: [...new Set(tools.flatMap((s) => s.extraInputs ?? []).map((x) => x.label))],
+        needs: templateNeeds(t).map((x) => x.label),
       };
     });
 }

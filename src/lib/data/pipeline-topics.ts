@@ -119,6 +119,7 @@ export const pipelineInfo: Record<string, PipelineInfo> = {
   "long-read-assembly-fast": { topic: "assembly", result: "genome", youGet: "assembled genome" },
   // Microbial communities
   "metagenome-complete": { topic: "microbes", result: "table", youGet: "species, their abundance, and resistance genes" },
+  "metagenome-genomes": { topic: "microbes", result: "genome", youGet: "the genomes of the bacteria in the sample" },
   "metagenome-profile": { topic: "microbes", result: "table", youGet: "organisms in the sample" },
   "metagenome-differential": { topic: "microbes", result: "table", youGet: "species that change", twoConditions: true },
   "resistance-genes": { topic: "microbes", result: "table", youGet: "resistance genes found" },

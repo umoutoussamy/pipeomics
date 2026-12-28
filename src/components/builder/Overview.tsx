@@ -1,7 +1,7 @@
 "use client";
 
 import { Fragment, useEffect, useRef } from "react";
-import { JOIN_NAME, listStep } from "@/lib/joins";
+import { joinable, JOINS, listStep } from "@/lib/joins";
 import { lineId, TRUNK } from "@/lib/pipeline-edits";
 import { stepName, type Analysis, type Line, type Pipeline, type Step } from "@/lib/pipeline";
 import { ConverterIcon } from "../converter";
@@ -60,11 +60,11 @@ export function Overview({ pipeline, analysis, numbers, onOpen }: OverviewProps)
     );
   };
 
-  const join = ({ join }: Line) => join && (
+  const join = ({ join, ...line }: Line) => join && (
     <div data-join className={css.join}>
       <div className={css.steps}>
         <button type="button" onClick={() => onOpen(join.uid)} className={`${css.box} ${css.joined} ${analysis.joinProblems.has(join.uid) ? css.wrong : ""}`}>
-          <span className="font-mono text-xs font-bold text-ac">{numbers.get(join.uid)}</span> <span>{JOIN_NAME}</span> <span className="text-ac"><JoinIcon /></span>
+          <span className="font-mono text-xs font-bold text-ac">{numbers.get(join.uid)}</span> <span>{JOINS[joinable(pipeline, line).kind].name}</span> <span className="text-ac"><JoinIcon /></span>
         </button>
         {join.steps.map((s) => (
           <Fragment key={s.uid}><Arrow />{box(join, s)}</Fragment>

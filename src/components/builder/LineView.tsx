@@ -3,9 +3,9 @@
 import Link from "next/link";
 import { Fragment, useMemo, useState } from "react";
 import { formatName, getConverter, getTool } from "@/lib/catalog";
-import { flowAt, passableOutputs, stepName, stepOutput, stepSettings, type Analysis, type Branch, type Join, type Line, type Link as PipeLink, type Pipeline, type Step } from "@/lib/pipeline";
+import { flowAt, passableOutputs, stepName, stepNeeds, stepOutput, stepSettings, type Analysis, type Branch, type Join, type Line, type Link as PipeLink, type Pipeline, type Step } from "@/lib/pipeline";
 import { canAddBranch, canSplit, lineId, pathTo, TRUNK, type JoinChoice } from "@/lib/pipeline-edits";
-import type { Converter, Setting } from "@/lib/types";
+import type { Converter, Setting, ToolInput } from "@/lib/types";
 import { ConversionLabel, ConverterIcon, ConverterMark, LossTag } from "../converter";
 import { Arrow, FormatChip } from "../ui";
 import { AddStep } from "./AddStep";
@@ -101,6 +101,7 @@ export function LineView({ line, depth, view, actions, joined }: LineProps & { l
                 number={numbers.get(step.uid)!}
                 passedOn={analysis.passedOn.get(step.uid)!}
                 onOutput={(o) => actions.output(step.uid, o)}
+                needs={stepNeeds(pipeline, step)}
                 settings={stepSettings(pipeline, step).map((s) => s.setting)}
                 onSetting={(setting, value) => actions.setting(step.uid, setting, value)}
                 {...controls}
@@ -374,6 +375,7 @@ function ToolCard({
   step,
   number,
   passedOn,
+  needs,
   onOutput,
   settings,
   onSetting,
@@ -382,6 +384,8 @@ function ToolCard({
   step: Extract<Step, { kind: "tool" }>;
   number: string;
   passedOn: string;
+  /** The files that the user gives, besides the data. */
+  needs: ToolInput[];
   onOutput: (o: string) => void;
   settings: Setting[];
   onSetting: (id: string, value: string) => void;
@@ -403,9 +407,8 @@ function ToolCard({
         {!controls.compact && <MoveButtons {...controls} what={stepName(step)} />}
       </div>
       {tool && <span className={`text-sm text-mu ${controls.compact ? "@min-[560px]:hidden" : ""}`}>{tool.summary}</span>}
-      {tool?.extraInputs && tool.extraInputs.length > 0 && (
-        <span className="text-xs text-mu">Also needs: {tool.extraInputs.map((x) => x.label).join(", ")}</span>
-      )}
+      {needs.length > 0 && <span className="text-xs text-mu">Also needs: {needs.map((x) => x.label).join(", ")}</span>}
+      {needs.length < (tool?.extraInputs?.length ?? 0) && <span className="text-xs text-mu">The script aligns your reads to the contigs by itself.</span>}
       <div className="flex flex-wrap items-center gap-2 text-sm">
         <Arrow />
         {tool?.reportOnly ? (
