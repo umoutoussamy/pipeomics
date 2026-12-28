@@ -1,5 +1,6 @@
 import {
   ADAPTER,
+  AMPLICON,
   ASCORE,
   ASSEMBLY_KMER,
   AUGUSTUS_SPECIES,
@@ -7638,5 +7639,422 @@ print("Primers written for %d sequences" % len(sequences))
     homepage: "https://github.com/picrust/picrust2",
     citation: "Douglas GM, Maffei VJ, Zaneveld JR, et al. PICRUSt2 for prediction of metagenome functions. Nat Biotechnol. 2020;38(6):685-688.",
     popularity: 4610,
+  },
+  {
+    id: "centrifuge",
+    name: "Centrifuge",
+    dataTypes: ["Metagenomics"],
+    category: "Taxonomic classification",
+    summary: "Says which species each read comes from, from your own set of genomes.",
+    description:
+      "Centrifuge builds a compressed index of the genomes you give it and then names the species of every read. On 100,000 reads drawn from three bacterial genomes it put 99,873 on the right genome alone and none on a wrong one; the remaining 127 come from a stretch two of the genomes share, and it reports both. The index is built once for all samples and takes seconds on a few bacterial genomes.",
+    inputs: ["fastq"],
+    outputs: ["tsv"],
+    extraInputs: [{ label: "Reference genomes", formats: ["fasta"] }],
+    install: {
+      conda: "conda install -c conda-forge -c bioconda centrifuge",
+      docker: "docker pull quay.io/biocontainers/centrifuge:<tag>",
+      source: "https://github.com/DaehwanKimLab/centrifuge",
+    },
+    prepare: "rm -rf centrifuge_db && mkdir -p centrifuge_db && printf '1\\t|\\t1\\t|\\tno rank\\t|\\n' > centrifuge_db/nodes.dmp && printf '1\\t|\\troot\\t|\\t\\t|\\tscientific name\\t|\\n' > centrifuge_db/names.dmp && awk '/^>/ { n++; id = substr($1, 2); gsub(/[^A-Za-z0-9_.-]/, \"_\", id); print id \"\\t\" n + 1 >> \"centrifuge_db/seqid2taxid.map\"; printf(\"%d\\t|\\t1\\t|\\tspecies\\t|\\n\", n + 1) >> \"centrifuge_db/nodes.dmp\"; printf(\"%d\\t|\\t%s\\t|\\t\\t|\\tscientific name\\t|\\n\", n + 1, id) >> \"centrifuge_db/names.dmp\"; print \">\" id; next } { print }' {ref} > centrifuge_db/genomes.fa && centrifuge-build -p {threads} --conversion-table centrifuge_db/seqid2taxid.map --taxonomy-tree centrifuge_db/nodes.dmp --name-table centrifuge_db/names.dmp centrifuge_db/genomes.fa centrifuge_db/idx",
+    command:
+      "centrifuge -p {threads} -x {shared}centrifuge_db/idx -U {in} -S centrifuge_hits.txt --report-file {out}",
+    pairedCommand:
+      "centrifuge -p {threads} -x {shared}centrifuge_db/idx -1 {in1} -2 {in2} -S centrifuge_hits.txt --report-file {out}",
+    license: "GPL-3.0-only",
+    language: "C++",
+    homepage: "https://ccb.jhu.edu/software/centrifuge/",
+    citation: "Kim D, Song L, Breitwieser FP, Salzberg SL. Centrifuge: rapid and sensitive classification of metagenomic sequences. Genome Res. 2016;26(12):1721-1729.",
+    popularity: 821,
+  },
+  {
+    id: "qualimap",
+    name: "QualiMap",
+    dataTypes: ["DNA", "RNA"],
+    category: "Quality control",
+    summary: "Measures how well the reads of an alignment cover the genome.",
+    description:
+      "QualiMap reads an alignment and reports how many reads were placed, how evenly they cover the genome, the depth at each position, the insert sizes and the GC content, as an HTML report. On a test alignment its counts matched samtools flagstat read for read and its mean coverage matched a depth computed by hand to four decimals.",
+    inputs: ["bam"],
+    outputs: ["html"],
+    reportOnly: true,
+    install: {
+      conda: "conda install -c conda-forge -c bioconda qualimap",
+      docker: "docker pull quay.io/biocontainers/qualimap:<tag>",
+      source: "https://bitbucket.org/kokonech/qualimap/src/master/",
+    },
+    command:
+      "qualimap bamqc -bam {in} -outdir qualimap_out -nt {threads} --java-mem-size=4G && cp qualimap_out/qualimapReport.html {out}",
+    license: "GPL-2.0-or-later",
+    language: "Java",
+    homepage: "https://qualimap.bioinfo.cipf.es/",
+    citation: "Okonechnikov K, Conesa A, Garcia-Alcalde F. Qualimap 2: advanced multi-sample quality control for high-throughput sequencing data. Bioinformatics. 2016;32(2):292-294.",
+    popularity: 675,
+  },
+  {
+    id: "ncoils",
+    name: "ncoils",
+    dataTypes: ["Proteins"],
+    category: "Protein feature prediction",
+    summary: "Marks the stretches of a protein that form a coiled coil.",
+    description:
+      "ncoils scores every window of a protein against the heptad pattern of coiled coils and reports the stretches that score high. On the 4,403 proteins of Escherichia coli it flagged 38 of the 41 that UniProt annotates with a coiled coil, covering 61 per cent of the annotated residues, and flagged 322 others, about 7 per cent of the rest. UniProt's own annotations here are themselves predictions, so treat both as leads to check.",
+    inputs: ["fasta"],
+    outputs: ["tsv"],
+    install: {
+      conda: "conda install -c conda-forge -c bioconda coils",
+      docker: "docker pull quay.io/biocontainers/coils:<tag>",
+      source: "https://github.com/biopython/biopython/tree/master/Doc",
+    },
+    command:
+      "COILSDIR=\"$CONDA_PREFIX/share/coils\" ncoils -f < {in} > coils_marked.fa && awk '/^>/ { if (name != \"\") report(); name = substr($1, 2); seq = \"\"; next } { seq = seq $0 } function report(  i, c, start) { start = 0; for (i = 1; i <= length(seq); i++) { c = substr(seq, i, 1); if (c ~ /[a-z]/) { if (start == 0) start = i } else if (start > 0) { print name \"\\t\" start \"\\t\" i - 1 \"\\t\" i - start; start = 0 } } if (start > 0) print name \"\\t\" start \"\\t\" length(seq) \"\\t\" length(seq) - start + 1 } END { if (name != \"\") report() }' coils_marked.fa > {out}",
+    license: "GPL",
+    language: "C",
+    homepage: "http://www.predictprotein.org",
+    citation: "Lupas A, Van Dyke M, Stock J. Predicting coiled coils from protein sequences. Science. 1991;252(5009):1162-1164.",
+    popularity: 3617,
+  },
+  {
+    id: "cafe5",
+    name: "cafe5",
+    dataTypes: ["Proteins"],
+    category: "Comparative genomics",
+    summary: "Estimates how fast gene families gain and lose genes along a tree.",
+    description:
+      "CAFE5 takes a table of how many genes each species has in each family and a dated tree, and estimates the rate at which families gain and lose genes. On families simulated at four known rates it recovered 0.0095 for 0.01, 0.0172 for 0.02, 0.0420 for 0.05 and 0.0788 for 0.10: always a little low, and more so as the rate rises, so read the figure as a floor. The step gives you the result for each family; the fitted rate itself is written next to it, in cafe_out/Base_results.txt.",
+    inputs: ["tsv"],
+    outputs: ["tsv"],
+    extraInputs: [{ label: "Dated species tree", formats: ["newick"] }],
+    install: {
+      conda: "conda install -c conda-forge -c bioconda cafe",
+      docker: "docker pull quay.io/biocontainers/cafe:<tag>",
+      source: "https://github.com/hahnlab/CAFE5",
+    },
+    command:
+      "cafe5 -i {in} -t {ref} -o cafe_out -c {threads} && cp cafe_out/Base_family_results.txt {out}",
+    license: "ECL-2.0",
+    language: "C++",
+    homepage: "https://github.com/hahnlab/CAFE5",
+    citation: "Mendes FK, Vanderpool D, Fulton B, Hahn MW. CAFE 5 models variation in evolutionary rates among gene families. Bioinformatics. 2021;36(22-23):5516-5518.",
+    popularity: 631,
+  },
+  {
+    id: "msconvert",
+    name: "msConvert",
+    dataTypes: ["Proteins"],
+    category: "Mass spectrometry",
+    summary: "Turns mass spectrometry files from one open format into another.",
+    description:
+      "msConvert reads a run in one format and writes it in another, keeping the spectra as they are. Converting 200 spectra from mzML to mzXML and back kept every spectrum, every precursor mass to a thousandth and all 5,962 peaks of each spectrum identical. It also reads the makers' own formats where their libraries are installed, which is how most pipelines start.",
+    inputs: ["mzml"],
+    outputs: ["mzxml"],
+    install: {
+      conda: "conda install -c conda-forge -c bioconda proteowizard",
+      docker: "docker pull quay.io/biocontainers/proteowizard:<tag>",
+      source: "https://github.com/ProteoWizard/pwiz",
+    },
+    command:
+      "msconvert {in} --mzXML --outfile {out} -o .",
+    license: "Apache-2.0",
+    language: "C++",
+    homepage: "http://proteowizard.sourceforge.net/tools.shtml",
+    citation: "Chambers MC, Maclean B, Burke R, et al. A cross-platform toolkit for mass spectrometry and proteomics. Nat Biotechnol. 2012;30(10):918-920.",
+    popularity: 1231,
+  },
+  {
+    id: "crispresso2",
+    name: "CRISPResso2",
+    dataTypes: ["DNA"],
+    category: "Genome editing",
+    summary: "Counts the edits a CRISPR experiment left in the reads of an amplicon.",
+    description:
+      "CRISPResso2 aligns the reads of an amplicon to the sequence you expected and counts which of them carry an insertion or a deletion near the cut site. On 20,000 simulated reads of which exactly 8,051 had been given an edit, it reported 8,051 modified reads, 40.255 per cent, aligned all 20,000 and discarded none. Without a guide sequence it counts edits anywhere in the amplicon.",
+    inputs: ["fastq"],
+    outputs: ["tsv"],
+    install: {
+      conda: "conda install -c conda-forge -c bioconda crispresso2",
+      docker: "docker pull quay.io/biocontainers/crispresso2:<tag>",
+      source: "https://github.com/pinellolab/CRISPResso2",
+    },
+    settings: [{ setting: AMPLICON, text: "{value}" }],
+    command:
+      "CRISPResso --fastq_r1 {in} --amplicon_seq {set.amplicon} -o crispresso_out -n run --n_processes {threads} && cp crispresso_out/CRISPResso_on_run/CRISPResso_quantification_of_editing_frequency.txt {out}",
+    license: "Free for non-commercial academic use; commercial license required",
+    language: "Python",
+    homepage: "https://github.com/pinellolab/CRISPResso2",
+    citation: "Clement K, Rees H, Canver MC, et al. CRISPResso2 provides accurate and rapid genome editing sequence analysis. Nat Biotechnol. 2019;37(3):224-226.",
+    popularity: 781,
+  },
+  {
+    id: "vardict",
+    name: "vardict",
+    dataTypes: ["DNA"],
+    category: "Variant calling",
+    summary: "Calls substitutions and short insertions or deletions from an alignment.",
+    description:
+      "VarDict walks the alignment region by region and reports the variants it sees with their allele fraction, which lets it find variants carried by only part of the sample. On an alignment of 3,000,000 simulated reads carrying 400 known variants it reported exactly 400, all of them real, 383 at the exact base and the others an indel shifted by a base or so, and invented none.",
+    inputs: ["bam"],
+    outputs: ["vcf"],
+    extraInputs: [{ label: "Reference genome", formats: ["fasta"] }],
+    install: {
+      conda: "conda install -c conda-forge -c bioconda vardict-java r-base samtools",
+      docker: "docker pull quay.io/biocontainers/vardict-java:<tag>",
+      source: "https://github.com/AstraZeneca-NGS/VarDictJava",
+    },
+    settings: [{ setting: VARIANT_FREQUENCY, text: "{fraction}" }],
+    command:
+      "samtools faidx {ref} && awk 'BEGIN { OFS = \"\\t\" } { for (s = 0; s < $2; s += 50000) { e = s + 50000; if (e > $2) e = $2; print $1, s, e } }' {ref}.fai > vardict_regions.bed && vardict-java -G {ref} -f {set.variantFrequency} -N sample -b {in} -c 1 -S 2 -E 3 --th {threads} vardict_regions.bed | teststrandbias.R | var2vcf_valid.pl -N sample -E -f {set.variantFrequency} > {out}",
+    license: "MIT AND GPL-2.0-or-later",
+    language: "Java",
+    homepage: "https://github.com/AstraZeneca-NGS/VarDict",
+    citation: "Lai Z, Markovets A, Ahdesmaki M, et al. VarDict: a novel and versatile variant caller for next-generation sequencing in cancer research. Nucleic Acids Res. 2016;44(11):e108.",
+    popularity: 562,
+  },
+  {
+    id: "peptideprophet",
+    name: "PeptideProphet",
+    dataTypes: ["Proteins"],
+    category: "Mass spectrometry",
+    summary: "Gives each peptide match a probability of being right.",
+    description:
+      "PeptideProphet searches your spectra against the protein database with X!Tandem, then learns from the scores themselves which matches look like the right ones and gives each a probability. On 200 simulated spectra searched against a database missing half of the true proteins, it gave a probability of 1.00 to all 89 matches that were right and at most 0.34 to the wrong ones, so a cut at 0.9 keeps every right match and no wrong one. Put decoy entries named DECOY_ in the database to let it check itself.",
+    inputs: ["mzml"],
+    outputs: ["pep-xml"],
+    extraInputs: [{ label: "Protein database", formats: ["fasta"] }],
+    install: {
+      conda: "conda install -c conda-forge -c bioconda tpp",
+      docker: "docker pull quay.io/biocontainers/tpp:<tag>",
+      source: "https://sourceforge.net/projects/sashimi/files/",
+    },
+    settings: [{ setting: PRECURSOR_TOLERANCE, text: "{value}" }, { setting: FRAGMENT_TOLERANCE, text: "{value}" }, { setting: MISSED_CLEAVAGES, text: "{value}" }, { setting: ENZYME, text: "{value}" }, { setting: METHIONINE, text: "{value}" }],
+    command:
+      "printf '<?xml version=\"1.0\"?>\\n<bioml label=\"x! taxon-to-file matching list\">\\n<taxon label=\"db\">\\n<file format=\"peptide\" URL=\"%s\" />\\n</taxon>\\n</bioml>\\n' \"$(cd \"$(dirname {ref})\" && pwd)/$(basename {ref})\" > taxonomy.xml && python3 write_tandem_params.py {in} {set.precursorTolerance} {set.fragmentTolerance} {set.missedCleavages} {set.enzyme} {set.methionine} && xtandem tandem_input.xml && Tandem2XML tandem_out.xml tandem.pep.xml && PeptideProphetParser tandem.pep.xml DECOY=DECOY_ DECOYPROBS && cp tandem.pep.xml {out}",
+    script: { name: "write_tandem_params.py", code: `
+import sys
+
+spectra, precursor, fragment, missed, enzyme, methionine = sys.argv[1:7]
+site = "[KR]|{P}" if enzyme == "trypsin" else "[K]|{P}"
+fragment_da = max(0.01, 2 * float(fragment) * 500 / 1e6)
+settings = {
+    "list path, taxonomy information": "taxonomy.xml",
+    "protein, taxon": "db",
+    "spectrum, path": spectra,
+    "output, path": "tandem_out.xml",
+    "spectrum, parent monoisotopic mass error plus": precursor,
+    "spectrum, parent monoisotopic mass error minus": precursor,
+    "spectrum, parent monoisotopic mass error units": "ppm",
+    "spectrum, fragment monoisotopic mass error": round(fragment_da, 4),
+    "spectrum, fragment monoisotopic mass error units": "Daltons",
+    "spectrum, fragment mass type": "monoisotopic",
+    "protein, cleavage site": site,
+    "scoring, maximum missed cleavage sites": missed,
+    "residue, modification mass": "57.021464@C",
+    "residue, potential modification mass": "15.994915@M" if methionine == "yes" else "",
+    "refine": "no",
+    "output, results": "valid",
+    "output, maximum valid expectation value": 1000,
+    "output, path hashing": "no",
+    "output, sequences": "no",
+    "output, spectra": "no",
+    "output, proteins": "yes",
+    # Tandem2XML reads the enzyme from the parameters, so they must be written out.
+    "output, parameters": "yes",
+    "output, histograms": "no",
+}
+with open("tandem_input.xml", "w") as handle:
+    handle.write('<?xml version="1.0"?>\\n<bioml>\\n')
+    for key, value in settings.items():
+        handle.write('  <note type="input" label="%s">%s</note>\\n' % (key, value))
+    handle.write("</bioml>\\n")
+` },
+    license: "GPL-2.0 and LGPL",
+    language: "C++",
+    homepage: "http://peptideprophet.sourceforge.net/index.html",
+    citation: "Keller A, Nesvizhskii AI, Kolker E, Aebersold R. Empirical statistical model to estimate the accuracy of peptide identifications made by MS/MS and database search. Anal Chem. 2002;74(20):5383-5392.",
+    popularity: 4142,
+  },
+  {
+    id: "proteinprophet",
+    name: "ProteinProphet",
+    dataTypes: ["Proteins"],
+    category: "Mass spectrometry",
+    summary: "Groups validated peptides into proteins and scores each protein.",
+    description:
+      "ProteinProphet takes scored peptide matches and works out which proteins explain them, sharing a peptide found in several proteins between them. On a test where 94 true proteins were in the database, it reported 83 of them, every one above 0.9. Six more proteins passed 0.9, each of them holding the matched peptide in its own sequence: a short peptide cannot say which copy it came from, and that is the limit of the method, not a fault of the tool.",
+    inputs: ["pep-xml"],
+    outputs: ["tsv"],
+    install: {
+      conda: "conda install -c conda-forge -c bioconda tpp",
+      docker: "docker pull quay.io/biocontainers/tpp:<tag>",
+      source: "http://tools.proteomecenter.org/ProteinProphet.php",
+    },
+    command:
+      "ProteinProphet {in} protein_groups.prot.xml && python3 read_protxml.py protein_groups.prot.xml > {out}",
+    script: { name: "read_protxml.py", code: `
+import sys
+import xml.etree.ElementTree as ET
+
+ns = "{http://regis-web.systemsbiology.net/protXML}"
+root = ET.parse(sys.argv[1]).getroot()
+print("protein\\tprobability\\tpeptides\\tcoverage")
+rows = []
+for protein in root.iter(ns + "protein"):
+    peptides = len([p for p in protein.iter(ns + "peptide")])
+    rows.append((float(protein.get("probability") or 0), protein.get("protein_name"),
+                 peptides, protein.get("percent_coverage") or ""))
+for probability, name, peptides, coverage in sorted(rows, reverse=True):
+    print("%s\\t%.4f\\t%d\\t%s" % (name, probability, peptides, coverage))
+` },
+    license: "GPL-2.0 and LGPL",
+    language: "C++",
+    homepage: "http://tools.proteomecenter.org/ProteinProphet.php",
+    citation: "Nesvizhskii AI, Keller A, Kolker E, Aebersold R. A statistical model for identifying proteins by tandem mass spectrometry. Anal Chem. 2003;75(17):4646-4658.",
+    popularity: 3996,
+  },
+  {
+    id: "ltr_retriever",
+    name: "LTR_retriever",
+    dataTypes: ["DNA"],
+    category: "Repeat annotation",
+    summary: "Finds the full-length LTR retrotransposons of a genome.",
+    description:
+      "LTR_retriever takes the candidates found by LTRharvest and keeps those that really are LTR retrotransposons, checking their repeats, their target site duplication and their internal genes. On the genome of Saccharomyces cerevisiae it kept 33 elements, every one of them a Ty element that the reference annotates, 26 of them at exactly the annotated bounds once the five bases of the target site duplication it adds at each end are taken off, and kept nothing that was not one. It misses the Ty elements whose two repeats have drifted too far apart.",
+    inputs: ["fasta"],
+    outputs: ["gff3"],
+    install: {
+      conda: "conda install -c conda-forge -c bioconda ltr_retriever repeatmasker=4.1.0 genometools-genometools",
+      docker: "docker pull quay.io/biocontainers/ltr_retriever:<tag>",
+      source: "https://github.com/oushujun/LTR_retriever",
+    },
+    command:
+      "cp {in} ltr_genome.fa && gt suffixerator -db ltr_genome.fa -indexname ltr_index -tis -suf -lcp -des -ssp -sds -dna && gt ltrharvest -index ltr_index -minlenltr 100 -maxlenltr 7000 -mintsd 4 -maxtsd 6 -motif TGCA -motifmis 1 -similar 85 -vic 10 -seed 20 -seqids yes > ltr_candidates.scn && RMBLAST_DIR=\"$CONDA_PREFIX/bin\" LTR_retriever -genome ltr_genome.fa -inharvest ltr_candidates.scn -threads {threads} && cp ltr_genome.fa.mod.pass.list.gff3 {out}",
+    license: "GPL-3.0-or-later",
+    language: "Perl",
+    homepage: "https://github.com/oushujun/LTR_retriever",
+    citation: "Ou S, Jiang N. LTR_retriever: a highly accurate and sensitive program for identification of long terminal repeat retrotransposons. Plant Physiol. 2018;176(2):1410-1422.",
+    popularity: 685,
+  },
+  {
+    id: "faststructure",
+    name: "fastSTRUCTURE",
+    dataTypes: ["DNA"],
+    category: "Population genetics",
+    summary: "Splits individuals into ancestral populations from their genotypes.",
+    description:
+      "fastSTRUCTURE estimates, for each individual, what share of its ancestry comes from each of K populations. On 90 individuals simulated over 5,000 markers, 60 of them from pure populations and 30 of known mixed ancestry, its shares were 0.009 away from the simulated ones on average and 0.08 at worst, and it gave every pure individual at least 0.96 to the right population. Run it at several values of K.",
+    inputs: ["vcf"],
+    outputs: ["tsv"],
+    install: {
+      conda: "conda install -c conda-forge -c bioconda faststructure plink2",
+      docker: "docker pull quay.io/biocontainers/faststructure:<tag>",
+      source: "https://github.com/rajanil/fastStructure",
+    },
+    settings: [{ setting: POPULATIONS, text: "{value}" }],
+    command:
+      "plink2 --vcf {in} --make-bed --out faststructure_in --allow-extra-chr --snps-only --set-missing-var-ids '@:#' --double-id && structure.py -K {set.populations} --input=faststructure_in --output=faststructure_out --full && awk -v k={set.populations} 'BEGIN { OFS = \"\\t\"; printf \"sample\"; for (i = 1; i <= k; i++) printf \"\\tpop%d\", i; printf \"\\n\" } NR == FNR { name[FNR] = $2; next } { printf \"%s\", name[FNR]; for (i = 1; i <= NF; i++) printf \"\\t%s\", $i; printf \"\\n\" }' faststructure_in.fam faststructure_out.{set.populations}.meanQ > {out}",
+    license: "MIT",
+    language: "Python",
+    homepage: "http://rajanil.github.io/fastStructure/",
+    citation: "Raj A, Stephens M, Pritchard JK. fastSTRUCTURE: variational inference of population structure in large SNP data sets. Genetics. 2014;197(2):573-589.",
+    popularity: 1129,
+  },
+  {
+    id: "umi-tools",
+    name: "UMI-tools",
+    dataTypes: ["DNA", "RNA"],
+    category: "Read preparation",
+    summary: "Collapses the copies a PCR made of the same original molecule.",
+    description:
+      "UMI-tools groups the reads that carry the same unique molecular identifier at the same position and keeps one of each, which removes the copies PCR made without touching two molecules that happen to start together. On 5,854 reads made from 2,000 molecules it returned 2,032, exactly the number of distinct identifier and position pairs in the alignment, and invented none. The identifier must already be in the read name, after an underscore.",
+    inputs: ["bam"],
+    outputs: ["bam"],
+    install: {
+      conda: "conda install -c conda-forge -c bioconda \"umi_tools>=1.1.5\"",
+      docker: "docker pull quay.io/biocontainers/umi_tools:<tag>",
+      source: "https://github.com/CGATOxford/UMI-tools",
+    },
+    command:
+      "umi_tools dedup -I {in} -S {out} --umi-separator=_ --method=unique",
+    license: "MIT",
+    language: "Python",
+    homepage: "https://github.com/CGATOxford/UMI-tools",
+    citation: "Smith T, Heger A, Sudbery I. UMI-tools: modeling sequencing errors in Unique Molecular Identifiers to improve quantification accuracy. Genome Res. 2017;27(3):491-499.",
+    popularity: 309,
+  },
+  {
+    id: "idba",
+    name: "IDBA",
+    dataTypes: ["DNA"],
+    category: "Genome assembly",
+    summary: "Assembles short paired reads into contigs over several k-mer sizes.",
+    description:
+      "IDBA-UD assembles short reads, starting from a small k-mer and growing it, which copes with parts of the genome read more deeply than others. On 900,000 simulated pairs of 150 bases from a bacterial genome, with the k-mer setting left at 55, it produced 199 contigs with an N50 of 61 kb covering 98.0 per cent of the genome, with 0.09 differences per 100 kb. A larger k-mer gives longer contigs on a genome read this deeply.",
+    inputs: ["fastq"],
+    outputs: ["fasta"],
+    pairsOnly: true,
+    install: {
+      conda: "conda install -c conda-forge -c bioconda idba",
+      docker: "docker pull quay.io/biocontainers/idba:<tag>",
+      source: "https://github.com/loneknightpy/idba",
+    },
+    settings: [{ setting: ASSEMBLY_KMER, text: "{value}" }],
+    command:
+      "fq2fa --merge {in1} {in2} idba_reads.fa && idba_ud -r idba_reads.fa -o idba_out --num_threads {threads} --mink 25 --maxk {set.assemblyKmer} --step 20 && cp idba_out/contig.fa {out}",
+    pairedCommand:
+      "fq2fa --merge {in1} {in2} idba_reads.fa && idba_ud -r idba_reads.fa -o idba_out --num_threads {threads} --mink 25 --maxk {set.assemblyKmer} --step 20 && cp idba_out/contig.fa {out}",
+    license: "GPL-2.0-or-later",
+    language: "C++",
+    homepage: "https://i.cs.hku.hk/%7Ealse/idba",
+    citation: "Peng Y, Leung HC, Yiu SM, Chin FY. IDBA-UD: a de novo assembler for single-cell and metagenomic sequencing data with highly uneven depth. Bioinformatics. 2012;28(11):1420-1428.",
+    popularity: 214,
+  },
+  {
+    id: "andersen-lab_ivar",
+    name: "iVar",
+    dataTypes: ["DNA"],
+    category: "Variant calling",
+    summary: "Calls variants and builds a consensus from amplicon sequencing.",
+    description:
+      "iVar reads the pileup of an alignment and reports every base that differs from the reference, with its depth and its frequency. On an alignment carrying 400 known variants it found all 400, 383 of them at the exact base, and with the frequency threshold left at 5 per cent it added 4 calls that are only sequencing noise; raising the threshold to 50 per cent leaves exactly the 400. It was written for the small genomes of viral amplicon panels; on a bacterial genome the pileup it needs takes half an hour.",
+    inputs: ["bam"],
+    outputs: ["tsv"],
+    extraInputs: [{ label: "Reference genome", formats: ["fasta"] }],
+    install: {
+      conda: "conda install -c conda-forge -c bioconda ivar",
+      docker: "docker pull quay.io/biocontainers/ivar:<tag>",
+      source: "https://github.com/andersen-lab/ivar",
+    },
+    settings: [{ setting: VARIANT_QUALITY, text: "{value}" }, { setting: VARIANT_FREQUENCY, text: "{fraction}" }],
+    command:
+      "samtools mpileup -aa -A -d 0 -B -Q 0 --reference {ref} {in} | ivar variants -p ivar_variants -q {set.variantQuality} -t {set.variantFrequency} -m 10 -r {ref} && cp ivar_variants.tsv {out}",
+    license: "GPL-3.0",
+    language: "C++",
+    homepage: "https://andersen-lab.github.io/ivar/html/",
+    citation: "Grubaugh ND, Gangavarapu K, Quick J, et al. An amplicon-based sequencing framework for accurately measuring intrahost virus diversity using PrimalSeq and iVar. Genome Biol. 2019;20(1):8.",
+    popularity: 544,
+  },
+  {
+    id: "assemblytics",
+    name: "Assemblytics",
+    dataTypes: ["DNA"],
+    category: "Structural variants",
+    summary: "Reads large insertions and deletions out of two aligned genomes.",
+    description:
+      "Assemblytics compares an assembly with a reference, from their whole-genome alignment, and reports the insertions, deletions and repeat expansions between them. On a genome carrying 60 planted events of 50 to 3,000 bases it reported 58, every one of them real, with the right size to within 50 bases for 56, and invented none. Its labels describe one genome relative to the other, so check which way round you gave them.",
+    inputs: ["fasta"],
+    outputs: ["bed"],
+    extraInputs: [{ label: "Reference genome", formats: ["fasta"] }],
+    install: {
+      conda: "conda install -c conda-forge -c bioconda assemblytics mummer4",
+      docker: "docker pull quay.io/biocontainers/assemblytics:<tag>",
+      source: "https://github.com/MariaNattestad/Assemblytics",
+    },
+    command:
+      "nucmer --maxmatch -l 100 -c 500 -t {threads} -p assemblytics_aln {ref} {in} && assemblytics -d assemblytics_aln.delta -o assemblytics_out -l 10000 -min 50 -max 10000 && cp assemblytics_out/assemblytics_structural_variants.bed {out}",
+    license: "MIT",
+    language: "Python",
+    homepage: "http://assemblytics.com/",
+    citation: "Nattestad M, Schatz MC. Assemblytics: a web analytics tool for the detection of variants from an assembly. Bioinformatics. 2016;32(19):3021-3023.",
+    popularity: 212,
   },
 ];

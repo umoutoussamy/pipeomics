@@ -419,6 +419,22 @@ export const PIPELINE_READY: Record<string, { testedOn: string; version: string 
   mitos: { testedOn: "2026-12-28", version: "2.1.9" },
   circos: { testedOn: "2026-12-28", version: "0.69.9" },
   picrust2: { testedOn: "2026-12-28", version: "2.5.2" },
+  // Lot 7 of the complete records, tried on 2026-12-28.
+  centrifuge: { testedOn: "2026-12-28", version: "1.0.4.2" },
+  qualimap: { testedOn: "2026-12-28", version: "2.3" },
+  ncoils: { testedOn: "2026-12-28", version: "2.2.1" },
+  cafe5: { testedOn: "2026-12-28", version: "5.1.0" },
+  msconvert: { testedOn: "2026-12-28", version: "3.0.25292" },
+  crispresso2: { testedOn: "2026-12-28", version: "2.3.4" },
+  vardict: { testedOn: "2026-12-28", version: "1.8.4" },
+  peptideprophet: { testedOn: "2026-12-28", version: "5.0.0" },
+  proteinprophet: { testedOn: "2026-12-28", version: "5.0.0" },
+  ltr_retriever: { testedOn: "2026-12-28", version: "3.0.8" },
+  faststructure: { testedOn: "2026-12-28", version: "1.0" },
+  "umi-tools": { testedOn: "2026-12-28", version: "1.1.6" },
+  idba: { testedOn: "2026-12-28", version: "1.1.3" },
+  "andersen-lab_ivar": { testedOn: "2026-12-28", version: "1.4.4" },
+  assemblytics: { testedOn: "2026-12-28", version: "2.0.1" },
 };
 
 export function isPipelineReady(id: string): boolean {
