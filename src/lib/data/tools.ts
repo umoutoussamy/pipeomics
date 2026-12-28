@@ -1,9 +1,11 @@
 import {
   ADAPTER,
   AMPLICON,
+  ANALYSED_REGION,
   ASCORE,
   ASSEMBLY_KMER,
   AUGUSTUS_SPECIES,
+  BASE_MODIFICATION,
   BIN,
   BIN_PREFERENCE,
   CELL_CHEMISTRY,
@@ -9610,6 +9612,370 @@ for row, alleles in zip(profiles, table):
     language: "Python",
     homepage: "https://github.com/katholt/srst2",
     citation: "Inouye M. et al. (2014) SRST2: Rapid genomic surveillance for public health and hospital microbiology labs. Genome Medicine 6(11):90.",
+    popularity: 0,
+  },
+  {
+    id: "minimod",
+    name: "minimod",
+    dataTypes: ["DNA"],
+    category: "Methylation",
+    summary: "Counts the methylated bases in long reads, position by position.",
+    description:
+      "Recent Nanopore and PacBio basecallers write in the BAM file which bases of each read are methylated. minimod gathers those marks and gives, for each CpG of the genome and each strand, the number of reads and the share that is methylated. Give aligned reads that still carry their MM and ML tags: an aligner that drops them leaves nothing to count.",
+    inputs: ["bam"],
+    outputs: ["tsv"],
+    extraInputs: [{ label: "Reference genome", formats: ["fasta"] }],
+    install: {
+      conda: "conda install -c conda-forge -c bioconda minimod samtools",
+      docker: "docker pull quay.io/biocontainers/minimod:<tag>",
+      source: "https://github.com/warp9seq/minimod",
+    },
+    settings: [{ setting: BASE_MODIFICATION, text: "{value}" }],
+    command:
+      "samtools index {in} && minimod freq -c {set.baseModification} -t {threads} -o {out} {ref} {in}",
+    license: "MIT",
+    language: "C",
+    homepage: "https://warp9seq.github.io/minimod",
+    citation: "Samarasinghe S. et al. (2025) Base modification analysis in long-read sequencing data using minimod. bioRxiv 2025.07.16.665072.",
+    popularity: 0,
+  },
+  {
+    id: "isafe",
+    name: "iSAFE",
+    dataTypes: ["DNA"],
+    category: "Population genetics",
+    summary: "Points to the mutation that natural selection favoured in a region.",
+    description:
+      "When a mutation spreads quickly, its neighbours spread with it, so a whole region looks selected. iSAFE scores each mutation of the region and puts first those most likely to be the cause. It needs phased genotypes, and a region of at least 200 kb already known to be under selection. The step takes the reference allele as the ancestral one, which is a rough guess: check the best mutations by hand.",
+    inputs: ["vcf"],
+    outputs: ["tsv"],
+    install: {
+      conda: "conda install -c conda-forge -c bioconda isafe \"pandas<2\" \"python<3.12\" bcftools",
+      docker: "docker pull quay.io/biocontainers/isafe:<tag>",
+      source: "https://github.com/alek0991/iSAFE",
+    },
+    settings: [{ setting: ANALYSED_REGION, text: "{value}" }],
+    command:
+      "bcftools view -Oz -o isafe_in.vcf.gz {in} && bcftools index -t -f isafe_in.vcf.gz && isafe --format vcf --input isafe_in.vcf.gz --region {set.analysedRegion} --output isafe_out && { head -n 1 isafe_out.iSAFE.out; tail -n +2 isafe_out.iSAFE.out | LC_ALL=C sort -t \"$(printf '\\t')\" -k2,2gr; } > {out}",
+    license: "BSD-3-Clause",
+    language: "Python",
+    homepage: "https://github.com/alek0991/iSAFE",
+    citation: "Akbari A. et al. (2018) Identifying the favored mutation in a positive selective sweep. Nature Methods 15(4):279-282.",
+    popularity: 45,
+  },
+  {
+    id: "authentict",
+    name: "AuthentiCT",
+    dataTypes: ["DNA"],
+    category: "Quality control",
+    summary: "Estimates how much modern DNA contaminates an ancient sample.",
+    description:
+      "Ancient DNA carries a typical damage: cytosines turned into thymines, in groups near the ends of the fragments. AuthentiCT looks at how that damage is spread along each fragment and estimates the share of fragments that are too intact to be old. It needs a single-stranded library, and aligned reads with the MD tag. The line contam of the result is the estimate, between 0 and 1, with its standard error. Below about 5 per cent, that error is as large as the estimate.",
+    inputs: ["bam"],
+    outputs: ["tsv"],
+    install: {
+      conda: "conda install -c conda-forge -c bioconda authentict \"numdifftools<0.9.42\" \"numpy<1.24\" samtools",
+      docker: "docker pull quay.io/biocontainers/authentict:<tag>",
+      source: "https://github.com/StephanePeyregne/AuthentiCT",
+    },
+    command:
+      "samtools view -h -F 4 {in} > authentict_in.sam && AuthentiCT deam2cont -s 5000 -o authentict_out.txt authentict_in.sam && awk 'BEGIN { OFS = \"\\t\"; print \"parameter\", \"estimate\", \"standard_error\" } NF == 3 && $1 ~ /^(e|rss|lo|lss|lds|rds|contam|o|o2)$/ { print $1, $2, $3 }' authentict_out.txt > {out} && rm -f authentict_in.sam",
+    license: "GPL3",
+    language: "Python",
+    homepage: "https://github.com/StephanePeyregne/AuthentiCT",
+    citation: "Peyrégne S. & Peter B.M. (2020) AuthentiCT: a model of ancient DNA damage to estimate the proportion of present-day DNA contamination. Genome Biology 21(1):246.",
+    popularity: 34,
+  },
+  {
+    id: "wally",
+    name: "Wally",
+    dataTypes: ["DNA"],
+    category: "Visualisation",
+    summary: "Draws the reads aligned to a region, with their methylation.",
+    description:
+      "Wally makes a picture of a region of the genome with each read on its own line, like a genome browser, but from the command line, which suits a report or a long list of regions. The step colours the CpGs of reads that carry methylation marks, red when methylated and blue when not. Other reads are drawn with their differences to the reference.",
+    inputs: ["bam"],
+    outputs: ["png"],
+    reportOnly: true,
+    extraInputs: [{ label: "Reference genome", formats: ["fasta"] }],
+    install: {
+      conda: "conda install -c conda-forge -c bioconda wally samtools",
+      docker: "docker pull quay.io/biocontainers/wally:<tag>",
+      source: "https://github.com/tobiasrausch/wally",
+    },
+    settings: [{ setting: ANALYSED_REGION, text: "{value}" }],
+    command:
+      "samtools index {in} && samtools faidx {ref} && rm -rf wally_out && mkdir wally_out && WALLY_BAM=$(realpath {in}) && WALLY_REF=$(realpath {ref}) && ( cd wally_out && wally region -m 5mC -r {set.analysedRegion} -g \"$WALLY_REF\" \"$WALLY_BAM\" ) && cp wally_out/*.png {out}",
+    license: "BSD-3-Clause",
+    language: "C++",
+    homepage: "https://github.com/tobiasrausch/wally",
+    citation: "Rausch T. et al. (2023) Long-read sequencing of diagnosis and post-therapy medulloblastoma reveals complex rearrangement patterns and epigenetic signatures. Cell Genomics 3(4):100281.",
+    popularity: 55,
+  },
+  {
+    id: "quasirecomb",
+    name: "QuasiRecomb",
+    dataTypes: ["DNA", "RNA"],
+    category: "Variant calling",
+    summary: "Rebuilds the virus variants mixed in one patient.",
+    description:
+      "A virus such as HIV lives in a patient as a crowd of close variants. QuasiRecomb reads the mutations that sit on the same reads, or on the same pair, and rebuilds the sequence and the share of each variant. Keep the region close to the length of the fragments. The step fixes the number of variants to the value you give and ignores recombination: give one or two more than you expect, the spare ones come out below 1 per cent.",
+    inputs: ["bam"],
+    outputs: ["fasta"],
+    install: {
+      conda: "conda install -c conda-forge -c bioconda quasirecomb samtools",
+      docker: "docker pull quay.io/biocontainers/quasirecomb:<tag>",
+      source: "https://github.com/cbg-ethz/QuasiRecomb",
+    },
+    settings: [{ setting: ANALYSED_REGION, text: "{value}" }, { setting: STRAIN_COUNT, text: "{value}" }],
+    command:
+      "samtools index {in} && rm -rf quasirecomb_out && mkdir quasirecomb_out && QR_REGION={set.analysedRegion} && samtools view -b -o quasirecomb_in.bam {in} \"$QR_REGION\" && samtools index quasirecomb_in.bam && quasirecomb -i quasirecomb_in.bam -o quasirecomb_out -r \"${QR_REGION##*:}\" -K {set.strainCount} -m 1 -t 5 -noRecomb && cp quasirecomb_out/quasispecies.fasta {out} && rm -f quasirecomb_in.bam quasirecomb_in.bam.bai",
+    license: "GPL-3.0",
+    language: "Java",
+    homepage: "https://github.com/cbg-ethz/QuasiRecomb",
+    citation: "Töpfer A. et al. (2013) Probabilistic Inference of Viral Quasispecies Subject to Recombination. Journal of Computational Biology 20(2):113-123.",
+    popularity: 93,
+  },
+  {
+    id: "commet",
+    name: "Commet",
+    dataTypes: ["Metagenomics"],
+    category: "Comparative genomics",
+    summary: "Says what share of the reads two metagenomes have in common.",
+    description:
+      "Commet compares samples read by read, without any reference: a read counts as shared when it holds at least two stretches of 33 bases found in the other sample. The table gives the percentage of shared reads for each pair of samples. Pictures and the list of shared reads are in the folder commet_out. Compare samples read to a similar depth.",
+    inputs: ["fastq"],
+    outputs: ["tsv"],
+    comparesSamples: true,
+    ungrouped: true,
+    install: {
+      conda: "conda install -c conda-forge -c bioconda commet",
+      docker: "docker pull quay.io/biocontainers/commet:<tag>",
+      source: "https://github.com/pierrepeterlongo/commet",
+    },
+    command:
+      "rm -rf commet_out && awk -F'\\t' 'NR > 1 && $3 != \"\" { print $1 \":\" $3 }' {in} > commet_list.txt && Commet.py -o commet_out -k 33 -t 2 commet_list.txt && cut -d';' -f1- commet_out/matrix_normalized.csv | tr ';' '\\t' | sed '1s/^/sample/' > {out}",
+    license: "AGPL-3.0-or-later",
+    language: "C++, Python",
+    homepage: "https://colibread.inria.fr/software/commet/",
+    citation: "Maillet N. et al. (2014) Commet: Comparing and combining multiple metagenomic datasets. IEEE International Conference on Bioinformatics and Biomedicine, 94-98.",
+    popularity: 22,
+  },
+  {
+    id: "takeabreak",
+    name: "TakeABreak",
+    dataTypes: ["DNA"],
+    category: "Structural variants",
+    summary: "Finds inversions from the reads alone, without a reference.",
+    description:
+      "An inversion is a stretch of DNA turned the other way round. TakeABreak looks for the mark it leaves in the graph of the k-mers of the reads, so it needs neither a reference genome nor an assembly. It sees inversions present on only one copy of the genome, or in only some of the samples. For each one it writes four short sequences, on each side of the two breakpoints. Inversions lying in repeated regions are missed.",
+    inputs: ["fastq"],
+    outputs: ["fasta"],
+    install: {
+      conda: "conda install -c conda-forge -c bioconda takeabreak",
+      docker: "docker pull quay.io/biocontainers/takeabreak:<tag>",
+      source: "https://github.com/GATB/TakeABreak",
+    },
+    command:
+      "TakeABreak -in {in} -out takeabreak_out -nb-cores {threads} && cp takeabreak_out.fasta {out}",
+    pairedCommand:
+      "TakeABreak -in {in1},{in2} -out takeabreak_out -nb-cores {threads} && cp takeabreak_out.fasta {out}",
+    license: "GNU Affero General Public License",
+    language: "C++",
+    homepage: "http://colibread.inria.fr/software/takeabreak/",
+    citation: "Lemaitre C. et al. (2014) Mapping-Free and Assembly-Free Discovery of Inversion Breakpoints from Raw NGS Reads. Algorithms for Computational Biology, 119-130.",
+    popularity: 9,
+  },
+  {
+    id: "illustrate",
+    name: "Illustrate",
+    dataTypes: ["Structure"],
+    category: "Visualisation",
+    summary: "Draws a molecule in the flat, outlined style of textbooks.",
+    description:
+      "Illustrate turns a structure into a simple picture, with flat colours, soft shadows and black outlines, in the style of the Molecule of the Month of the Protein Data Bank. The step gives each chain its own colour, draws the ligands in red, and leaves out water and hydrogens. The file illustrate.inp holds the instructions: change it to turn the molecule or to choose other colours.",
+    inputs: ["pdb"],
+    outputs: ["png"],
+    reportOnly: true,
+    install: {
+      conda: "conda install -c conda-forge -c bioconda illustrate python",
+      docker: "docker pull quay.io/biocontainers/illustrate:<tag>",
+      source: "https://github.com/ccsb-scripps/Illustrate",
+    },
+    command:
+      "python3 draw_structure.py {in} {out}",
+    script: { name: "draw_structure.py", code: `
+# Writes the instructions Illustrate expects, one colour for each chain, runs it and turns
+# its picture into a PNG file.
+import struct
+import subprocess
+import sys
+import zlib
+
+COLOURS = [(0.45, 0.65, 0.90), (0.95, 0.60, 0.45), (0.55, 0.80, 0.55), (0.80, 0.65, 0.90),
+           (0.95, 0.80, 0.40), (0.50, 0.80, 0.80), (0.95, 0.60, 0.75), (0.70, 0.70, 0.70)]
+atoms = [line for line in open(sys.argv[1]) if line.startswith(("ATOM", "HETATM"))]
+atoms = [line for line in atoms if line[17:20] != "HOH"]
+if not atoms:
+    sys.exit("There is no atom in this PDB file.")
+with open("illustrate_in.pdb", "w") as handle:
+    handle.writelines(atoms)
+spans = [[float(line[a:b]) for line in atoms] for a, b in ((30, 38), (38, 46), (46, 54))]
+size = max(max(axis) - min(axis) for axis in spans) + 10
+scale = min(12.0, 1500 / size)
+rows = ["read", "illustrate_in.pdb",
+        "ATOM  -H-------- 0,9999, 0.5,0.5,0.5, 0.0", "ATOM  H--------- 0,9999, 0.5,0.5,0.5, 0.0"]
+chains = list(dict.fromkeys(line[21] for line in atoms))
+for number, chain in enumerate(chains):
+    colour = COLOURS[number % len(COLOURS)]
+    paler = tuple(min(1.0, value + 0.12) for value in colour)
+    name = chain if chain != " " else "-"
+    rows.append("ATOM  -C-------%s 0,9999, %.2f,%.2f,%.2f, 1.6" % ((name,) + paler))
+    rows.append("ATOM  ---------%s 0,9999, %.2f,%.2f,%.2f, 1.5" % ((name,) + colour))
+rows += ["HETATM---------- 0,9999, 0.90,0.25,0.25, 1.6", "END", "center", "auto",
+         "trans", "0.,0.,0.", "scale", "%.2f" % scale, "wor",
+         "1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0", "1,0.0023,2.0,1.0,0.2", "-30,-30",
+         "illustrate", "3.0,10.0,4,0.0,5.0", "3.0,10.0", "3.0,8.0,6000.",
+         "calculate", "illustrate.pnm"]
+with open("illustrate.inp", "w") as handle:
+    handle.write("\\n".join(rows) + "\\n")
+subprocess.run(["illustrate"], stdin=open("illustrate.inp"), check=True)
+
+words = open("illustrate.pnm").read().split()
+if words[0] != "P3":
+    sys.exit("Illustrate did not write the picture that was expected.")
+width, height = int(words[1]), int(words[2])
+values = bytes(int(word) for word in words[4:4 + 3 * width * height])
+lines = b"".join(b"\\0" + values[row * 3 * width:(row + 1) * 3 * width] for row in range(height))
+
+
+def chunk(kind, data):
+    return struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data))
+
+
+with open(sys.argv[2], "wb") as handle:
+    handle.write(b"\\x89PNG\\r\\n\\x1a\\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", width, height, 8, 2, 0, 0, 0))
+                 + chunk(b"IDAT", zlib.compress(lines)) + chunk(b"IEND", b""))
+` },
+    license: "Apache-2.0",
+    language: "Fortran",
+    homepage: "https://github.com/ccsb-scripps/Illustrate",
+    citation: "Goodsell D.S. et al. (2019) Illustrate: Software for Biomolecular Illustration. Structure 27(11):1716-1720.",
+    popularity: 32,
+  },
+  {
+    id: "suchtree",
+    name: "SuchTree",
+    dataTypes: ["DNA", "Proteins"],
+    category: "Phylogenetics",
+    summary: "Measures the distance between all the leaves of a tree.",
+    description:
+      "SuchTree is a Python library made for very large trees. The step uses it to add up the branch lengths between every two leaves and writes the result as a square table, which tools that compare a tree with other data ask for. The table grows with the square of the number of leaves: 10,000 leaves make a file of about 900 MB.",
+    inputs: ["newick"],
+    outputs: ["distance-matrix"],
+    install: {
+      conda: "conda install -c conda-forge -c bioconda suchtree",
+      docker: "docker pull quay.io/biocontainers/suchtree:<tag>",
+      source: "https://github.com/ryneches/SuchTree",
+    },
+    command:
+      "python3 tree_distances.py {in} > {out}",
+    script: { name: "tree_distances.py", code: `
+# Writes the distance along the branches between every two leaves of a tree.
+import sys
+
+from SuchTree import SuchTree
+
+tree = SuchTree(sys.argv[1])
+names = sorted(tree.leaves)
+print(";" + ";".join(names))
+for first in names:
+    pairs = [(first, second) for second in names]
+    values = tree.distances_by_name(pairs)
+    cells = ["0.000000" if a == b else f"{value:.6f}" for (a, b), value in zip(pairs, values)]
+    print(first + ";" + ";".join(cells))
+` },
+    license: "BSD",
+    language: "Python, Cython",
+    homepage: "https://github.com/ryneches/SuchTree",
+    citation: "Neches R.Y. & Scott C. (2018) SuchTree: Fast, thread-safe computations with phylogenetic trees. Journal of Open Source Software 3(27):678.",
+    popularity: 0,
+  },
+  {
+    id: "inmoose",
+    name: "InMoose",
+    dataTypes: ["RNA"],
+    category: "Differential expression",
+    summary: "Removes the differences between batches from RNA-seq counts.",
+    description:
+      "Samples prepared on different days differ for reasons that have nothing to do with the biology. InMoose brings to Python the ComBat-seq method, which removes those differences and gives back whole counts. Give a table of raw counts and a sample sheet with the columns sample, batch and, if you have it, condition. Every condition should appear in every batch, or the two effects cannot be told apart. For a differential test, it is better to give the batch to the test itself.",
+    inputs: ["expression-matrix", "tsv"],
+    outputs: ["expression-matrix"],
+    extraInputs: [{ label: "Sample sheet with the batch of each sample", formats: ["tsv"] }],
+    install: {
+      conda: "conda install -c conda-forge -c bioconda inmoose",
+      docker: "docker pull quay.io/biocontainers/inmoose:<tag>",
+      source: "https://github.com/epigenelabs/inmoose",
+    },
+    command:
+      "python3 correct_batches.py {in} {ref} {out}",
+    script: { name: "correct_batches.py", code: `
+# Removes the differences between batches from a table of raw counts, with InMoose.
+# The sample sheet needs the columns sample and batch. A column condition, when there is
+# one, tells InMoose which differences are wanted, so that it keeps them.
+import sys
+
+import pandas as pd
+from inmoose.pycombat import pycombat_seq
+
+separator = "," if open(sys.argv[1]).readline().count(",") > 1 else "\\t"
+counts = pd.read_csv(sys.argv[1], sep=separator, index_col=0)
+sheet = pd.read_csv(sys.argv[2], sep="\\t", dtype=str).set_index("sample")
+if "batch" not in sheet.columns:
+    sys.exit("The sample sheet needs a column named batch.")
+missing = [name for name in counts.columns if name not in sheet.index]
+if missing:
+    sys.exit("These samples are not in the sample sheet: " + ", ".join(missing))
+sheet = sheet.loc[counts.columns]
+sizes = sheet["batch"].value_counts()
+if len(sizes) < 2 or sizes.min() < 2:
+    sys.exit("InMoose needs at least two batches, with two samples in each.")
+expressed = counts.sum(axis=1) > 0
+wanted = None
+if "condition" in sheet.columns and sheet["condition"].nunique() > 1:
+    wanted = pd.DataFrame({"condition": sheet["condition"].values})
+corrected = pycombat_seq(counts[expressed].astype(int), sheet["batch"].tolist(), covar_mod=wanted)
+result = counts.copy()
+result.loc[expressed] = pd.DataFrame(corrected).values
+result.astype(int).to_csv(sys.argv[3], sep="\\t")
+` },
+    license: "GPL-3.0-or-later",
+    language: "Python",
+    homepage: "https://github.com/epigenelabs/inmoose",
+    citation: "Behdenna A. et al. (2023) pyComBat, a Python tool for batch effects correction in high-throughput molecular data using empirical Bayes methods. BMC Bioinformatics 24(1):459.",
+    popularity: 30,
+  },
+  {
+    id: "gene-tidy",
+    name: "gene-tidy",
+    dataTypes: ["DNA", "RNA", "Proteins"],
+    category: "Format conversion",
+    summary: "Brings a column of human gene names to their current official names.",
+    description:
+      "gene-tidy reads a table with human gene names, old names, or Ensembl, Entrez, HGNC and UniProt numbers, and gives for each one the current name and the other numbers. It spots names that a spreadsheet turned into dates, such as 1-Mar. It works offline with a copy of the HGNC list dated 2026-06-20. Rows it cannot settle are in the folder gene_tidy_out, in ambiguous_rows.csv and failed_rows.csv.",
+    inputs: ["tsv"],
+    outputs: ["tsv"],
+    install: {
+      conda: "conda install -c conda-forge -c bioconda gene-tidy",
+      docker: "docker pull quay.io/biocontainers/gene-tidy:<tag>",
+      source: "https://github.com/MargoSolo/gene-tidy",
+    },
+    command:
+      "cp {in} gene_tidy_in.tsv && gene-tidy gene_tidy_in.tsv -o gene_tidy_out && python3 -c 'import csv, sys; csv.writer(sys.stdout, delimiter=\"\\t\", lineterminator=\"\\n\").writerows(csv.reader(open(\"gene_tidy_out/clean_table.csv\", newline=\"\")))' > {out}",
+    license: "MIT",
+    language: "Python",
+    homepage: "https://github.com/MargoSolo/gene-tidy",
+    citation: "No article: cite the archived software, Zenodo, doi:10.5281/zenodo.22285392.",
     popularity: 0,
   },
 ];
