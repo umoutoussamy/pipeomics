@@ -25,6 +25,7 @@ import {
   MASS_SPECTROMETER,
   MAX_MITO,
   MAX_P,
+  MCMC_GENERATIONS,
   METHIONINE,
   MIN_BLOCK,
   MIN_CONTIG,
@@ -42,6 +43,7 @@ import {
   PHOSPHORYLATION,
   PLOIDY,
   PLOIDY_1_OR_2,
+  POPULATION_TYPE,
   POPULATIONS,
   PRECURSOR_TOLERANCE,
   QUANT_TOLERANCE,
@@ -8056,5 +8058,437 @@ for probability, name, peptides, coverage in sorted(rows, reverse=True):
     homepage: "http://assemblytics.com/",
     citation: "Nattestad M, Schatz MC. Assemblytics: a web analytics tool for the detection of variants from an assembly. Bioinformatics. 2016;32(19):3021-3023.",
     popularity: 212,
+  },
+  {
+    id: "snmf",
+    name: "snmf",
+    dataTypes: ["DNA"],
+    category: "Population genetics",
+    summary: "Estimates ancestry proportions from genotypes, by matrix factorisation.",
+    description:
+      "sNMF splits individuals into K ancestral populations and gives each one its share of every population, using a factorisation rather than a full genetic model, which makes it fast. On 90 individuals simulated over 5,000 markers, 60 of them pure and 30 of known mixed ancestry, its shares were 0.018 away from the simulated ones on average and 0.09 at worst, and it gave every pure individual at least 0.91 to the right population.",
+    inputs: ["vcf"],
+    outputs: ["tsv"],
+    install: {
+      conda: "conda install -c conda-forge -c bioconda snmf",
+      docker: "docker pull quay.io/biocontainers/snmf:<tag>",
+      source: "http://membres-timc.imag.fr/Olivier.Francois/snmf/index.htm",
+    },
+    settings: [{ setting: POPULATIONS, text: "{value}" }],
+    command:
+      "vcf2geno {in} snmf_in.geno && sNMF -x snmf_in.geno -K {set.populations} -p {threads} && grep -m1 '^#CHROM' {in} | cut -f10- | tr '\\t' '\\n' > snmf_samples.txt && awk -v k={set.populations} 'BEGIN { OFS = \"\\t\"; printf \"sample\"; for (i = 1; i <= k; i++) printf \"\\tpop%d\", i; printf \"\\n\" } NR == FNR { name[FNR] = $1; next } { printf \"%s\", name[FNR]; for (i = 1; i <= NF; i++) printf \"\\t%s\", $i; printf \"\\n\" }' snmf_samples.txt snmf_in.{set.populations}.Q > {out}",
+    license: "GNU GPL v3",
+    language: "C",
+    homepage: "http://membres-timc.imag.fr/Olivier.Francois/snmf/index.htm",
+    citation: "Frichot E, Mathieu F, Trouillon T, Bouchard G, Francois O. Fast and efficient estimation of individual ancestry coefficients. Genetics. 2014;196(4):973-983.",
+    popularity: 261,
+  },
+  {
+    id: "metaquast",
+    name: "MetaQUAST",
+    dataTypes: ["Metagenomics"],
+    category: "Quality control",
+    summary: "Judges a metagenome assembly against several reference genomes at once.",
+    description:
+      "MetaQUAST compares an assembly with every reference you give it and says, for each one, how much of it the assembly covers, how many contigs are wrongly joined and how many bases differ. Given an assembly of one bacterium and three reference genomes, it attributed the assembly to the right genome alone, with 97.75 per cent of it covered, no wrong join, 6.92 mismatches per 100 kb and nothing at all attributed to the other two.",
+    inputs: ["fasta"],
+    outputs: ["tsv"],
+    extraInputs: [{ label: "Reference genomes", formats: ["fasta"] }],
+    install: {
+      conda: "conda install -c conda-forge -c bioconda \"quast>=5.2\" \"python=3.11\"",
+      docker: "docker pull quay.io/biocontainers/quast:<tag>",
+      source: "https://github.com/ablab/quast",
+    },
+    command:
+      "rm -rf metaquast_refs && mkdir metaquast_refs && awk '/^>/ { name = substr($1, 2); gsub(/[^A-Za-z0-9_.-]/, \"_\", name); f = \"metaquast_refs/\" name \".fa\" } { print > f }' {ref} && metaquast.py -o metaquast_out -t {threads} --no-icarus --no-plots -r \"$(ls metaquast_refs/*.fa | paste -sd, -)\" {in} && cp metaquast_out/summary/TSV/Genome_fraction.tsv {out}",
+    license: "GPL-2.0",
+    language: "Python",
+    homepage: "http://quast.sourceforge.net/metaquast.html",
+    citation: "Mikheenko A, Saveliev V, Gurevich A. MetaQUAST: evaluation of metagenome assemblies. Bioinformatics. 2016;32(7):1088-1090.",
+    popularity: 380,
+  },
+  {
+    id: "mstmap",
+    name: "MSTMap",
+    dataTypes: ["DNA"],
+    category: "Genetic mapping",
+    summary: "Orders markers along a chromosome from the genotypes of a cross.",
+    description:
+      "MSTMap groups markers that travel together and puts them in the order that needs the fewest recombinations, then gives each one a position in centimorgans. On 200 markers simulated 1.5 cM apart in 180 recombinant inbred lines, given in a shuffled order, it recovered one linkage group in exactly the right order, with a map 301.0 cM long against the 298.5 cM simulated.",
+    inputs: ["tsv"],
+    outputs: ["tsv"],
+    install: {
+      conda: "conda install -c conda-forge -c bioconda mstmap",
+      docker: "docker pull quay.io/biocontainers/mstmap:<tag>",
+      source: "http://alumni.cs.ucr.edu/~yonghui/mstmap.html",
+    },
+    settings: [{ setting: POPULATION_TYPE, text: "{value}" }],
+    command:
+      "python3 write_mstmap_input.py {in} {set.populationType} mstmap_in.txt && mstmap mstmap_in.txt mstmap_out.txt && awk 'BEGIN { OFS = \"\\t\"; print \"marker\", \"group\", \"position_cM\" } /^group/ { group = $2; next } /^;/ { next } NF == 2 { print $1, group, $2 }' mstmap_out.txt > {out}",
+    script: { name: "write_mstmap_input.py", code: `
+# Turns a table of genotypes into the input MSTMap wants: a block of parameters, then the table.
+# The table has one line per marker: its name, then one letter per individual (A, B or U for unknown).
+import csv
+import sys
+
+table, population, output = sys.argv[1:4]
+with open(table, newline="") as handle:
+    rows = list(csv.reader(handle, delimiter="\\t"))
+header, markers = rows[0], rows[1:]
+individuals = header[1:]
+with open(output, "w") as handle:
+    handle.write("population_type %s\\n" % population)
+    handle.write("population_name sample\\n")
+    handle.write("distance_function haldane\\n")
+    handle.write("cut_off_p_value 1e-6\\n")
+    handle.write("no_map_dist 15\\n")
+    handle.write("no_map_size 0\\n")
+    handle.write("missing_threshold 0.2\\n")
+    handle.write("estimation_before_clustering no\\n")
+    handle.write("detect_bad_data yes\\n")
+    handle.write("objective_function COUNT\\n")
+    handle.write("number_of_loci %d\\n" % len(markers))
+    handle.write("number_of_individual %d\\n\\n" % len(individuals))
+    handle.write("locus_name\\t" + "\\t".join(individuals) + "\\n")
+    for row in markers:
+        handle.write("\\t".join([row[0]] + [c.strip() or "U" for c in row[1:]]) + "\\n")
+print("markers:", len(markers), "individuals:", len(individuals), file=sys.stderr)
+` },
+    license: "GPL3",
+    language: "C++",
+    homepage: "http://alumni.cs.ucr.edu/~yonghui/mstmap.html",
+    citation: "Wu Y, Bhat PR, Close TJ, Lonardi S. Efficient and accurate construction of genetic linkage maps from the minimum spanning tree of a graph. PLoS Genet. 2008;4(10):e1000212.",
+    popularity: 443,
+  },
+  {
+    id: "revbayes",
+    name: "RevBayes",
+    dataTypes: ["DNA"],
+    category: "Phylogenetics",
+    summary: "Infers a tree by Bayesian inference, with the model you write yourself.",
+    description:
+      "RevBayes runs a Markov chain over trees and model parameters and returns the tree the data support, with a probability on every branch. On a simulated alignment of 30 species and 3,000 bases it recovered exactly the tree the data came from, all 27 clades and no other, in sixteen minutes at 20,000 generations. Raise the generations until the two halves of the run agree.",
+    inputs: ["msa"],
+    outputs: ["newick"],
+    install: {
+      conda: "conda install -c conda-forge -c bioconda revbayes",
+      docker: "docker pull quay.io/biocontainers/revbayes:<tag>",
+      source: "https://github.com/revbayes/revbayes",
+    },
+    settings: [{ setting: MCMC_GENERATIONS, text: "{value}" }],
+    command:
+      "python3 run_revbayes.py {in} {set.mcmcGenerations} {out}",
+    script: { name: "run_revbayes.py", code: `
+# Writes the Rev script RevBayes reads, runs the chain, then turns the tree it annotates into Newick.
+# The model is GTR with four rate classes and a flat prior on the topology.
+import re
+import subprocess
+import sys
+
+alignment, generations, output = sys.argv[1], int(sys.argv[2]), sys.argv[3]
+MODEL = '''n_taxa <- data.ntaxa()
+taxa <- data.taxa()
+moves = VectorMoves()
+monitors = VectorMonitors()
+er ~ dnDirichlet(v(1,1,1,1,1,1))
+pi ~ dnDirichlet(v(1,1,1,1))
+moves.append(mvBetaSimplex(er, weight=3))
+moves.append(mvBetaSimplex(pi, weight=2))
+Q := fnGTR(er, pi)
+alpha ~ dnUniform(0, 10)
+moves.append(mvScale(alpha, weight=2))
+rates := fnDiscretizeGamma(alpha, alpha, 4)
+topology ~ dnUniformTopology(taxa)
+moves.append(mvNNI(topology, weight=20))
+moves.append(mvSPR(topology, weight=10))
+for (i in 1:(2*n_taxa-3)) {
+    bl[i] ~ dnExponential(10.0)
+    moves.append(mvScale(bl[i], weight=1))
+}
+psi := treeAssembly(topology, bl)
+seq ~ dnPhyloCTMC(tree=psi, Q=Q, siteRates=rates, type="DNA")
+seq.clamp(data)
+mymodel = model(psi)
+monitors.append(mnModel(filename="revbayes.log", printgen=50))
+monitors.append(mnFile(psi, filename="revbayes.trees", printgen=50))
+mymcmc = mcmc(mymodel, monitors, moves)
+'''
+SUMMARY = '''treetrace = readTreeTrace("revbayes.trees", treetype="non-clock", burnin=0.25)
+map_tree = mapTree(treetrace, "revbayes_map.tree")
+q()
+'''
+with open("revbayes_run.Rev", "w") as handle:
+    handle.write('data <- readDiscreteCharacterData("%s")\\n' % alignment)
+    handle.write(MODEL)
+    handle.write("mymcmc.run(generations=%d)\\n" % generations)
+    handle.write(SUMMARY)
+subprocess.run(["rb", "revbayes_run.Rev"], check=True)
+
+text = open("revbayes_map.tree").read()
+names = dict(re.findall(r"^[ \\t]*(\\d+)[ \\t]+([^\\s,;]+)", text, re.M))
+match = re.search(r"^[ \\t]*tree [^=]*=[^(]*(\\(.*;)[ \\t]*$", text, re.M)
+if not match:
+    sys.exit("RevBayes wrote no tree: look at revbayes.log.")
+tree = re.sub(r"\\[[^\\]]*\\]", "", match.group(1))
+tree = re.sub(r"(?<![A-Za-z0-9_.])(\\d+)(?=[:,)])", lambda m: names.get(m.group(1), m.group(1)), tree)
+with open(output, "w") as handle:
+    handle.write(tree.strip() + "\\n")
+` },
+    license: "GPL-3.0-or-later",
+    language: "C++",
+    homepage: "https://revbayes.github.io/",
+    citation: "Hoehna S, Landis MJ, Heath TA, et al. RevBayes: Bayesian phylogenetic inference using graphical models and an interactive model-specification language. Syst Biol. 2016;65(4):726-736.",
+    popularity: 197,
+  },
+  {
+    id: "graphlan",
+    name: "GraPhlAn",
+    dataTypes: ["Metagenomics"],
+    category: "Visualisation",
+    summary: "Draws a tree as a circle, ready to annotate.",
+    description:
+      "GraPhlAn draws a tree in a circle, with a marker on each leaf, which fits trees of hundreds of species on one page. Asked to draw a tree of 30 species with 15 leaves marked red and 15 blue, the picture holds the two colours in a ratio of 1.003 against the 1.000 expected. The annotation file you give it sets the colours, the marker sizes and the rings around the tree, one instruction per line.",
+    inputs: ["newick"],
+    outputs: ["png"],
+    extraInputs: [{ label: "Annotation of the tree", formats: ["tsv"] }],
+    install: {
+      conda: "conda install -c conda-forge -c bioconda graphlan",
+      docker: "docker pull quay.io/biocontainers/graphlan:<tag>",
+      source: "https://github.com/biobakery/graphlan",
+    },
+    command:
+      "graphlan_annotate.py --annot {ref} {in} graphlan_tree.xml && graphlan.py graphlan_tree.xml {out} --dpi 150 --size 7",
+    license: "MIT",
+    language: "Python",
+    homepage: "https://github.com/biobakery/graphlan",
+    citation: "Asnicar F, Weingart G, Tickle TL, Huttenhower C, Segata N. Compact graphical representation of phylogenetic data and metadata with GraPhlAn. PeerJ. 2015;3:e1029.",
+    popularity: 562,
+  },
+  {
+    id: "gerp",
+    name: "GERP++",
+    dataTypes: ["DNA"],
+    category: "Comparative genomics",
+    summary: "Scores every column of an alignment by how much evolution has spared it.",
+    description:
+      "GERP++ compares the substitutions a column of an alignment actually shows with the number its tree would allow, and reports the difference: the higher it is, the more selection has held that position. On an alignment of 30 species and 3,000 columns, it gave its highest score, 4.18, to exactly the 1,171 columns identical in all 30 species, including all 300 of a block planted to be conserved, and to no other column; every column with a substitution in it scored at most 3.35.",
+    inputs: ["msa"],
+    outputs: ["tsv"],
+    extraInputs: [{ label: "Tree of the species", formats: ["newick"] }],
+    install: {
+      conda: "conda install -c conda-forge -c bioconda gerp",
+      docker: "docker pull quay.io/biocontainers/gerp:<tag>",
+      source: "http://mendel.stanford.edu/sidowlab/downloads/gerp/index.html",
+    },
+    command:
+      "REFSEQ=$(awk '/^>/ { print substr($1, 2); exit }' {in}) && gerpcol -t {ref} -f {in} -a -e \"$REFSEQ\" -x .rates && awk 'BEGIN { OFS = \"\\t\"; print \"position\", \"neutral_rate\", \"rejected_substitutions\" } { print NR, $1, $2 }' {in}.rates > {out}",
+    license: "GNU GPL v3",
+    language: "C++",
+    homepage: "http://mendel.stanford.edu/sidowlab/downloads/gerp/index.html",
+    citation: "Davydov EV, Goode DL, Sirota M, Cooper GM, Sidow A, Batzoglou S. Identifying a high fraction of the human genome to be under selective constraint using GERP++. PLoS Comput Biol. 2010;6(12):e1001025.",
+    popularity: 1192,
+  },
+  {
+    id: "searchgui",
+    name: "SearchGUI",
+    dataTypes: ["Proteins"],
+    category: "Mass spectrometry",
+    summary: "Runs a database search with one command, and counts the errors with decoys.",
+    description:
+      "SearchGUI drives several search engines from one set of parameters; this step uses X!Tandem. Against a database missing half of the proteins the spectra came from, holding the errors at one per cent, it reported 104 spectra and gave the planted peptide for 103 of them, which covers every one of the 100 whose protein was still there. It adds reversed proteins itself to count the errors, and the table keeps their lines so later steps can use them.",
+    inputs: ["mzml"],
+    outputs: ["identified-spectra"],
+    comparesSamples: true,
+    ungrouped: true,
+    extraInputs: [{ label: "Sample sheet (two conditions, at least two samples each)", formats: ["tsv"] }, { label: "Proteins of the species", formats: ["fasta"] }],
+    install: {
+      conda: "conda install -c conda-forge -c bioconda searchgui",
+      docker: "docker pull quay.io/biocontainers/searchgui:<tag>",
+      source: "https://github.com/compomics/searchgui",
+    },
+    settings: [{ setting: PRECURSOR_TOLERANCE, text: "{value}" }, { setting: FRAGMENT_TOLERANCE, text: "{value}" }, { setting: MISSED_CLEAVAGES, text: "{value}" }, { setting: ENZYME, text: "{value}" }, { setting: METHIONINE, text: "{value}" }],
+    command:
+      "python3 run_searchgui.py {in} {annot} {out} {set.precursorTolerance} {set.fragmentTolerance} {set.missedCleavages} {set.enzyme} {set.methionine}",
+    script: { name: "run_searchgui.py", code: `
+# Usage: python run_searchgui.py <samples.tsv> <proteins.fasta> <out.tsv> <precursor ppm> <fragment ppm> <missed cleavages> <trypsin or lysc> <keep or leave>
+# samples.tsv has one line per sample and the columns: sample, condition, file (its spectra, in mzML).
+# Runs SearchGUI with X!Tandem on each sample, then writes one line per spectrum: the best peptide,
+# its score, and the share of errors above that score. Decoy lines stay in the table: later steps need them.
+import csv
+import glob
+import gzip
+import math
+import os
+import re
+import subprocess
+import sys
+import xml.etree.ElementTree as ET
+import zipfile
+
+sheet, fasta, output = sys.argv[1:4]
+precursor, fragment, missed = float(sys.argv[4]), float(sys.argv[5]), int(sys.argv[6])
+enzyme, methionine = sys.argv[7], sys.argv[8] == "keep"
+with open(sheet, newline="") as handle:
+    samples = list(csv.DictReader(handle, delimiter="\\t"))
+
+jar = glob.glob(os.path.join(os.environ.get("CONDA_PREFIX", ""), "share", "searchgui*", "SearchGUI-*.jar"))
+if not jar:
+    sys.exit("SearchGUI jar not found in the environment.")
+jar = jar[0]
+
+names, sequences = {}, []
+with open(fasta) as handle:
+    for line in handle:
+        line = line.strip()
+        if line.startswith(">"):
+            key, _, title = line[1:].partition(" ")
+            gene = re.search(r"\\bGN=(\\S+)", title)
+            accession = key.split("|")[1] if key.count("|") == 2 else key
+            names[key] = (accession, gene.group(1) if gene else accession)
+            sequences.append((key, []))
+        elif line:
+            sequences[-1][1].append(line)
+os.makedirs("searchgui_in", exist_ok=True)
+with open("searchgui_in/proteins.fasta", "w") as handle:
+    for key, parts in sequences:
+        handle.write(">" + key + "\\n" + "".join(parts) + "\\n")
+    for key, parts in sequences:
+        handle.write(">DECOY_" + key + "\\n" + "".join(parts)[::-1] + "\\n")
+
+fragment_da = max(0.01, 2 * fragment * 500 / 1e6)
+modifications = ["-fixed_mods", "Carbamidomethylation of C"]
+if methionine:
+    modifications += ["-variable_mods", "Oxidation of M"]
+subprocess.run(["java", "-cp", jar, "eu.isas.searchgui.cmd.IdentificationParametersCLI",
+                "-out", "searchgui_in/params.par", "-prec_tol", str(precursor), "-prec_ppm", "1",
+                "-frag_tol", "%.4f" % fragment_da, "-frag_ppm", "0",
+                "-enzyme", "Trypsin" if enzyme == "trypsin" else "Lys-C",
+                "-xtandem_npeaks", "50", "-fasta_decoy_tag", "DECOY_",
+                "-mc", str(missed)] + modifications,
+               check=True)
+
+MASS = {"15.9949": "Oxidation", "42.0106": "Acetyl", "57.0215": "Carbamidomethyl", "79.9663": "Phospho"}
+PROTON = 1.00727646688
+rows = []
+for sample in samples:
+    name = sample["sample"]
+    folder = "searchgui_out_" + name
+    os.makedirs(folder, exist_ok=True)
+    subprocess.run(["java", "-cp", jar, "eu.isas.searchgui.cmd.SearchCLI",
+                    "-spectrum_files", os.path.abspath(sample["file"]),
+                    "-fasta_file", os.path.abspath("searchgui_in/proteins.fasta"),
+                    "-output_folder", folder, "-id_params", "searchgui_in/params.par",
+                    "-xtandem", "1", "-comet", "0", "-msgf", "0", "-omssa", "0", "-ms_amanda", "0",
+                    "-myrimatch", "0", "-andromeda", "0", "-meta_morpheus", "0", "-sage", "0",
+                    "-threads", os.environ.get("THREADS", "1")], check=True)
+    with zipfile.ZipFile(os.path.join(folder, "searchgui_out.zip")) as archive:
+        archive.extractall(os.path.join(folder, "unpacked"))
+    found = glob.glob(os.path.join(folder, "unpacked", "*.t.xml.gz")) + glob.glob(os.path.join(folder, "unpacked", "*.t.xml"))
+    if not found:
+        sys.exit("SearchGUI wrote no X!Tandem result for " + name)
+    opener = gzip.open if found[0].endswith(".gz") else open
+    with opener(found[0], "rb") as handle:
+        root = ET.fromstring(handle.read())
+    for group in root:
+        if group.get("type") != "model":
+            continue
+        proteins = group.findall("protein")
+        domain = proteins[0].find("peptide/domain") if proteins else None
+        if domain is None:
+            continue
+        labels = [p.get("label").split()[0] for p in proteins]
+        real = [p for p in labels if not p.startswith("DECOY_")]
+        accessions = [names.get(p, (p, p)) for p in (real or [p[6:] for p in labels])]
+        peptide = domain.get("seq")
+        shifts = []
+        for mod in domain.findall("aa"):
+            shifts.append((int(mod.get("at")) - int(domain.get("start")), float(mod.get("modified"))))
+        text, shift = peptide, 0
+        for at, mass in sorted(shifts):
+            tag = "[" + MASS.get("%.4f" % mass, "+%.4f" % mass) + "]"
+            if 0 <= at < len(peptide):
+                text = text[:at + shift + 1] + tag + text[at + shift + 1:]
+                shift += len(tag)
+        expect = float(domain.get("expect"))
+        rows.append({
+            "sample": name, "condition": sample["condition"], "file": os.path.abspath(sample["file"]),
+            "scan": group.get("id"), "retention_time": group.get("rt") or "",
+            "charge": group.get("z"), "observed_mass": float(group.get("mh")) - PROTON,
+            "mass": float(domain.get("mh")) - PROTON, "peptide": text,
+            "protein": ";".join(a for a, _ in accessions), "gene": ";".join(g for _, g in accessions),
+            "decoy": 0 if real else 1, "score": -math.log10(max(expect, 1e-300)),
+            "feature:hyperscore": domain.get("hyperscore"), "feature:nextscore": domain.get("nextscore"),
+            "feature:deltaMass": "%.6f" % (float(group.get("mh")) - float(domain.get("mh"))),
+            "feature:length": str(len(peptide)), "feature:charge": group.get("z"),
+        })
+
+if not rows:
+    sys.exit("SearchGUI matched no spectrum: check the proteins, the enzyme and the tolerances.")
+
+
+def add_errors(rows):
+    """Counts the errors with the decoys: q_value, the share of errors down to this score, and pep, the risk of error of this line."""
+    rows.sort(key=lambda r: -r["score"])
+    decoys, shares, blocks = 0, [], []
+    for i, r in enumerate(rows):
+        decoys += r["decoy"]
+        shares.append((decoys + 1) / max(1, i + 1 - decoys))
+        blocks.append([r["decoy"], 1])
+        while len(blocks) > 1 and blocks[-2][0] * blocks[-1][1] >= blocks[-1][0] * blocks[-2][1]:
+            last = blocks.pop()
+            blocks[-1][0] += last[0]
+            blocks[-1][1] += last[1]
+    best = 1.0
+    for r, share in zip(reversed(rows), reversed(shares)):
+        best = min(best, share)
+        r["q_value"] = best
+    i = 0
+    for wrong, lines in blocks:
+        for r in rows[i:i + lines]:
+            r["pep"] = min(1.0, (wrong + 0.5) / max(1, lines - wrong))
+        i += lines
+
+
+add_errors(rows)
+order = [s["sample"] for s in samples]
+rows.sort(key=lambda r: order.index(r["sample"]))
+first = ["sample", "condition", "file", "scan", "retention_time", "charge", "observed_mass", "mass",
+         "peptide", "protein", "gene", "decoy", "score", "q_value", "pep"]
+others = [name for name in rows[0] if name not in first]
+with open(output, "w", newline="") as handle:
+    out = csv.DictWriter(handle, first + others, delimiter="\\t", lineterminator="\\n")
+    out.writeheader()
+    out.writerows(rows)
+good = [r for r in rows if r["q_value"] <= 0.01 and not r["decoy"]]
+print(len(good), "spectra identified with at most 1 % of errors.", file=sys.stderr)
+` },
+    license: "Apache-2.0",
+    language: "Java",
+    homepage: "http://compomics.github.io/projects/searchgui.html",
+    citation: "Barsnes H, Vaudel M. SearchGUI: a highly adaptable common interface for proteomics search and de novo engines. J Proteome Res. 2018;17(7):2552-2555.",
+    popularity: 302,
+  },
+  {
+    id: "carveme",
+    name: "CarveMe",
+    dataTypes: ["Proteins"],
+    category: "Metabolic modelling",
+    summary: "Builds a metabolic model of a species from its proteins.",
+    description:
+      "CarveMe matches the proteins of a species against a universal set of reactions and carves out the model that fits them, filling the gaps needed for the cell to grow. From the 4,318 proteins of Escherichia coli it built a model of 2,465 reactions, 1,546 compounds and 1,610 genes in ten minutes, and that model grows at 0.67 per hour on a minimal medium with glucose, close to the published model of the same species.",
+    inputs: ["fasta"],
+    outputs: ["sbml"],
+    install: {
+      conda: "conda install -c conda-forge -c bioconda carveme diamond pyscipopt \"scip=10.0.*\"",
+      docker: "docker pull quay.io/biocontainers/carveme:<tag>",
+      source: "https://github.com/cdanielmachado/carveme",
+    },
+    command:
+      "carve {in} -o {out} --solver scip --fbc2",
+    license: "Apache-2.0",
+    language: "Python",
+    homepage: "https://github.com/cdanielmachado/carveme",
+    citation: "Machado D, Andrejev S, Tramontano M, Patil KR. Fast automated reconstruction of genome-scale metabolic models for microbial species and communities. Nucleic Acids Res. 2018;46(15):7542-7553.",
+    popularity: 354,
   },
 ];

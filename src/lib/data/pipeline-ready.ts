@@ -435,6 +435,15 @@ export const PIPELINE_READY: Record<string, { testedOn: string; version: string 
   idba: { testedOn: "2026-12-28", version: "1.1.3" },
   "andersen-lab_ivar": { testedOn: "2026-12-28", version: "1.4.4" },
   assemblytics: { testedOn: "2026-12-28", version: "2.0.1" },
+  // Lot 8 of the complete records, tried on 2026-12-28.
+  snmf: { testedOn: "2026-12-28", version: "1.2" },
+  metaquast: { testedOn: "2026-12-28", version: "5.3.0" },
+  mstmap: { testedOn: "2026-12-28", version: "1.0" },
+  revbayes: { testedOn: "2026-12-28", version: "1.4.2" },
+  graphlan: { testedOn: "2026-12-28", version: "1.1.3" },
+  gerp: { testedOn: "2026-12-28", version: "2.1" },
+  searchgui: { testedOn: "2026-12-28", version: "4.3.15" },
+  carveme: { testedOn: "2026-12-28", version: "1.6.6" },
 };
 
 export function isPipelineReady(id: string): boolean {

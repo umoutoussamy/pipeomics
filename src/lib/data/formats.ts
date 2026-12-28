@@ -618,4 +618,16 @@ export const formats: Format[] = [
     example:
       "<spectrum_query start_scan=\"1\" assumed_charge=\"2\">\n  <search_result>\n    <search_hit hit_rank=\"1\" peptide=\"NEVEIIGWMTER\" protein=\"P0A6F5\">\n      <search_score name=\"expect\" value=\"2.1e-13\"/>\n    </search_hit>\n  </search_result>\n</spectrum_query>",
   },
+  {
+    id: "sbml",
+    name: "SBML",
+    fullName: "Systems Biology Markup Language model",
+    extensions: [".xml", ".sbml"],
+    binary: false,
+    summary: "A metabolic model: its reactions, the compounds they turn into each other, and the genes behind them.",
+    description:
+      "An XML file describing a model of a metabolism. It lists the compounds, in which compartment each one sits, and the reactions between them with their stoichiometry, their bounds and the genes whose products carry them. A solver reads it to predict which reactions can run together, and how fast a cell could grow.",
+    example:
+      "<model id=\"ecoli\">\n  <listOfSpecies>\n    <species id=\"M_glc__D_e\" compartment=\"C_e\"/>\n  </listOfSpecies>\n  <listOfReactions>\n    <reaction id=\"R_EX_glc__D_e\" reversible=\"true\"/>\n  </listOfReactions>\n</model>",
+  },
 ];

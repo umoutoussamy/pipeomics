@@ -630,3 +630,27 @@ export const AMPLICON: Setting = {
   required: true,
   default: "",
 };
+
+export const POPULATION_TYPE: Setting = {
+  id: "populationType",
+  kind: "choice",
+  label: "Type of cross",
+  help: "How the individuals were bred. RIL6 means recombinant inbred lines after six generations of selfing; DH means doubled haploids; BC1 means a first backcross.",
+  options: [
+    { value: "RIL6", label: "Recombinant inbred lines (RIL6)" },
+    { value: "RIL2", label: "Recombinant inbred lines (RIL2)" },
+    { value: "DH", label: "Doubled haploids" },
+    { value: "BC1", label: "First backcross" },
+  ],
+  default: "RIL6",
+};
+
+export const MCMC_GENERATIONS: Setting = {
+  id: "mcmcGenerations",
+  kind: "number",
+  label: "Generations of the chain",
+  help: "How many steps the Markov chain takes. More steps cost time but settle the tree; raise it until two runs agree.",
+  min: 1000,
+  max: 500000,
+  default: "20000",
+};
