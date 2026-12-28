@@ -570,4 +570,28 @@ export const formats: Format[] = [
     description:
       "An AB1 file holds the raw signal of the four dyes along the run, the peaks found in it, the bases called by the instrument and a quality for each. Reading the curves again, rather than the bases alone, is what lets a program see two peaks at one position, which is how a heterozygous site shows.",
   },
+  {
+    id: "infernal-tbl",
+    name: "Infernal table",
+    fullName: "Infernal per-hit table (--tblout)",
+    extensions: [".tbl", ".cmscan"],
+    binary: false,
+    summary: "Hits of an RNA family model on a genome, with their position and e-value.",
+    description:
+      "Infernal writes a space-delimited table with one line per hit: the model, the sequence searched, the first and last base of the hit, the strand, a score and an e-value. It looks like a HMMER table, with two extra columns for the strand and the truncation of the hit.",
+    example:
+      "#target name  accession query name  accession mdl mdl from   mdl to seq from   seq to strand trunc pass   gc  bias  score   E-value inc description\nNC_000913.3 - rrn16 - cm 1 1538 4035531 4033994 - no 1 0.54 0.0 1419.9 0 ! -",
+  },
+  {
+    id: "secondary-structure",
+    name: "Secondary structure",
+    fullName: "Predicted secondary structure of a protein (PSIPRED ss2)",
+    extensions: [".ss2", ".horiz", ".ss"],
+    binary: false,
+    summary: "Helix, strand or coil for each residue of a protein, with a confidence.",
+    description:
+      "One line per residue: its number, its amino acid, the state predicted for it (H for helix, E for strand, C for neither) and three numbers between 0 and 1, the confidence of each state. It says nothing about where the atoms are, only which local shape each stretch takes.",
+    example:
+      "# PSIPRED VFORMAT (PSIPRED V4.0)\n\n   1 M C   0.998  0.001  0.002\n   2 Q E   0.071  0.014  0.912\n   3 I E   0.016  0.009  0.978",
+  },
 ];

@@ -593,3 +593,29 @@ export const ASSEMBLY_KMER: Setting = {
   max: 63,
   default: "55",
 };
+
+export const POPULATIONS: Setting = {
+  id: "populations",
+  kind: "number",
+  label: "Ancestral populations (K)",
+  help: "How many populations the individuals are split into. Try several values and keep the one with the lowest cross-validation error.",
+  min: 2,
+  max: 12,
+  default: "3",
+};
+
+export const MITO_CODE: Setting = {
+  id: "mitoCode",
+  kind: "choice",
+  label: "Mitochondrial genetic code",
+  help: "Mitochondria read some codons differently, and not the same way in every branch of the tree.",
+  options: [
+    { value: "2", label: "Vertebrates" },
+    { value: "5", label: "Invertebrates" },
+    { value: "4", label: "Moulds, protozoa and coelenterates" },
+    { value: "9", label: "Echinoderms and flatworms" },
+    { value: "13", label: "Ascidians" },
+    { value: "14", label: "Alternative flatworms" },
+  ],
+  default: "2",
+};

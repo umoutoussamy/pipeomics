@@ -38,6 +38,16 @@ export const TOOL_LIMITS: Record<string, UseLimit> = {
     text: "The MEME Suite is free for education, research and non-profit use. A company needs a license from the University of Nevada, Reno.",
     source: read("https://meme-suite.org/meme/doc/copyright.html", "Read the license"),
   },
+  pear: {
+    title: NOT_FREE,
+    text: "PEAR is free for academic and non-commercial use. A company needs a license from the Heidelberg Institute for Theoretical Studies.",
+    source: read("https://www.h-its.org/software/pear-paired-end-read-merger/", "Read the license"),
+  },
+  admixture: {
+    title: NOT_FREE,
+    text: "ADMIXTURE is free for academic use. A company needs a license from the University of California, Los Angeles.",
+    source: read("https://dalexander.github.io/admixture/download.html", "Read the license"),
+  },
   thermorawfileparser: { title: LIMITED, text: THERMO, source: read("https://github.com/compomics/ThermoRawFileParser") },
   flashlfq: { title: LIMITED, text: THERMO, source: read("https://github.com/smith-chem-wisc/FlashLFQ", "See the source code") },
   alphadia: ALPHARAW,
