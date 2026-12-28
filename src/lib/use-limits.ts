@@ -152,6 +152,7 @@ const RECORD_LIMITS: Record<string, Pick<UseLimit, "title" | "text">> = {
   expansionhunter: { title: LIMITED, text: "Versions up to 5.0.0 are free for everyone (Apache-2.0). The current code is for non-commercial use only." },
   isaac: { title: LIMITED, text: "Versions up to 04.18.11.09 are under GPL-3.0, which allows commercial use. The current code is for non-commercial use only." },
   unirep: { title: LIMITED, text: "The code is under GPL-3.0, which allows commercial use, but the model weights are for non-commercial use only (CC BY-NC 4.0)." },
+  alphafold3: { title: LIMITED, text: "The code is under Apache-2.0, which allows commercial use, but the model weights are for non-commercial use only and must be requested from Google DeepMind." },
   "ril-contour": { title: LIMITED, text: `The license allows research purposes only, and no clinical use. ${ASK}` },
   bitenet: { title: NOT_FREE, text: "This tool has no open license. Ask the authors for an academic or commercial license before you use it." },
   "swiss-pdbviewer": { title: "Proprietary software", text: "It cannot be modified or redistributed without permission. Check its terms before any commercial use." },
