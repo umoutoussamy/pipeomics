@@ -150,6 +150,7 @@ const RECORD_LIMITS: Record<string, Pick<UseLimit, "title" | "text">> = {
   lucy: { title: UNCLEAR, text: `The sources disagree: the project page says GPL-2.0, but the package contains a notice that forbids selling or transferring it. ${ASK}` },
   metapath: { title: UNCLEAR, text: "The sources disagree: the LICENSE file says Apache-2.0, but the DESCRIPTION file says GPL-2. Both allow commercial use, with different obligations." },
   expansionhunter: { title: LIMITED, text: "Versions up to 5.0.0 are free for everyone (Apache-2.0). The current code is for non-commercial use only." },
+  manta9235: { title: LIMITED, text: "Bioconda says its package is under GPL-3.0, which allows commercial use. The current code is for non-commercial use only." },
   isaac: { title: LIMITED, text: "Versions up to 04.18.11.09 are under GPL-3.0, which allows commercial use. The current code is for non-commercial use only." },
   unirep: { title: LIMITED, text: "The code is under GPL-3.0, which allows commercial use, but the model weights are for non-commercial use only (CC BY-NC 4.0)." },
   pocketoptimizer: { title: LIMITED, text: "The code is under GPL-3.0, which allows commercial use, but its authors warn that the HTMD library it needs is for academic use only." },
