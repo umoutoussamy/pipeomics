@@ -10,18 +10,25 @@ import {
   BIN_PREFERENCE,
   CELL_CHEMISTRY,
   CLUSTER_IDENTITY,
+  CNV_BIN,
+  COMPONENTS,
   CONTROL,
   CORE_SHARE,
   COUNT_TEST_ENGINE,
   COVERAGE,
+  DECONV_METHOD,
   DISTANCE,
   ENZYME,
+  EPIALLELE_THRESHOLD,
   FEATURE,
+  FEATURES_KEPT,
   FRAGMENT_LENGTH,
   FRAGMENT_TOLERANCE,
   FRAGMENTATION,
   FULL_ADAPTER,
+  GENE_EXTENSION,
   GENETIC_CODE,
+  GENOME_PACKAGE,
   GENOME_SIZE,
   GO_BRANCH,
   HIC_CUT_SITE,
@@ -31,6 +38,7 @@ import {
   LONG_READ_MODEL,
   LONG_READ_PLATFORM,
   LONG_READS,
+  MARKER_METHOD,
   MASS_SPECTROMETER,
   MAX_CLUSTERS,
   MAX_INDEX_MISMATCH,
@@ -38,6 +46,8 @@ import {
   MAX_P,
   MCMC_GENERATIONS,
   METHIONINE,
+  METHYLATION_BIN,
+  METHYLATION_CONTEXT,
   MIN_BLOCK,
   MIN_CLUSTER_HEIGHT,
   MIN_CONTIG,
@@ -58,6 +68,7 @@ import {
   ORGANISM,
   OUTGROUP,
   PATTERN,
+  PERMUTATIONS,
   PHOSPHORYLATION,
   PLOIDY,
   PLOIDY_1_OR_2,
@@ -11233,6 +11244,720 @@ print("unproducible targets in the draft: %d" % len(missing))
     language: "Python",
     homepage: "https://github.com/oschwengers/bakta",
     citation: "Schwengers O. et al. (2021) Bakta: rapid and standardized annotation of bacterial genomes via alignment-free sequence identification. Microbial Genomics 7(11):000685.",
+    popularity: 0,
+  },
+  {
+    id: "variancepartition",
+    name: "variancePartition",
+    dataTypes: ["RNA", "Proteins"],
+    category: "Differential expression",
+    summary: "Says how much of each gene's variation comes from each part of the design.",
+    description:
+      "An experiment usually holds several sources of variation at once: the donor, the tissue, the batch, the treatment. variancePartition fits a mixed model per gene and splits its variation between those sources, so you can see what the experiment is really measuring before testing anything. A gene whose variation is mostly batch is a warning; a gene whose variation is mostly donor cannot carry a treatment effect. Give a table with one row per gene and one column per sample, and a sample sheet whose other columns are the factors to weigh. Raw counts are turned into log2 counts per million by the step.",
+    inputs: ["expression-matrix", "tsv", "csv"],
+    outputs: ["tsv"],
+    extraInputs: [{ label: "Sample sheet with one column per factor", formats: ["tsv"] }],
+    install: {
+      conda: "conda install -c conda-forge -c bioconda bioconductor-variancepartition",
+      docker: "docker pull quay.io/biocontainers/bioconductor-variancepartition:<tag>",
+      source: "https://bioconductor.org/packages/variancePartition",
+    },
+    command:
+      "Rscript variancepartition_run.R {in} {ref} {out}",
+    script: { name: "variancepartition_run.R", code: `
+# Measures how much of each gene's variation comes from each column of the sample sheet.
+# Usage: variancepartition_run.R table sheet out
+suppressMessages({library(variancePartition); library(BiocParallel)})
+a <- commandArgs(trailingOnly = TRUE)
+tablePath <- a[1]; sheetPath <- a[2]; outPath <- a[3]
+sep <- if (grepl("\\\\.(tsv|txt)$", tablePath)) "\\t" else ","
+d <- read.delim(tablePath, sep = sep, row.names = 1, check.names = FALSE)
+sheet <- read.delim(sheetPath, sep = "\\t", check.names = FALSE)
+if (!"sample" %in% colnames(sheet)) stop("The sample sheet needs a sample column.")
+missing <- setdiff(sheet$sample, colnames(d))
+if (length(missing)) stop(paste("Samples missing from the table:", paste(missing, collapse = ", ")))
+dat <- as.matrix(d[, as.character(sheet$sample)])
+mode(dat) <- "numeric"
+if (min(dat, na.rm = TRUE) >= 0 && max(dat, na.rm = TRUE) > 1000) {
+  cat("The values look like counts, so they are turned into log2 counts per million.\\n")
+  lib <- colSums(dat); lib[lib == 0] <- 1
+  dat <- log2(t(t(dat) / lib) * 1e6 + 1)
+}
+info <- as.data.frame(sheet[, setdiff(colnames(sheet), "sample"), drop = FALSE])
+rownames(info) <- as.character(sheet$sample)
+keep <- names(info)[sapply(info, function(x) length(unique(x)) > 1 && length(unique(x)) < nrow(info))]
+if (!length(keep)) stop("No column of the sample sheet holds more than one group.")
+cat("Factors read from the sheet:", paste(keep, collapse = ", "), "\\n")
+for (k in keep) info[[k]] <- factor(info[[k]])
+form <- as.formula(paste("~", paste(sprintf("(1|%s)", keep), collapse = " + ")))
+vp <- fitExtractVarPartModel(dat, form, info, BPPARAM = SerialParam())
+res <- as.data.frame(sortCols(vp))
+res <- cbind(gene = rownames(res), round(res, 5))
+write.table(res, outPath, sep = "\\t", quote = FALSE, row.names = FALSE)
+cat("Genes measured:", nrow(res), "\\n")
+for (k in c(keep, "Residuals")) if (k %in% colnames(res))
+  cat(sprintf("  %s: median share %.3f\\n", k, median(res[[k]])))
+` },
+    license: "GPL-2",
+    language: "R",
+    homepage: "https://bioconductor.org/packages/variancePartition",
+    citation: "Hoffman G.E. and Schadt E.E. (2016) variancePartition: interpreting drivers of variation in complex gene expression studies. BMC Bioinformatics 17:483.",
+    popularity: 0,
+  },
+  {
+    id: "mixomics",
+    name: "mixOmics",
+    dataTypes: ["RNA", "Proteins"],
+    category: "Clustering",
+    summary: "Finds the features of two tables that separate the groups together.",
+    description:
+      "When the same samples are measured twice, by RNA and by protein for instance, looking at each table on its own misses what the two agree on. mixOmics fits both tables at once and keeps, on each component, a short list of features of each table that together separate the groups. The short list is the point: it is what a biologist can check at the bench. Give one table per block, with one row per sample and one column per feature, and a sample sheet whose second column holds the group of each sample. The second block is optional: with one table the step runs sparse PLS-DA instead.",
+    inputs: ["tsv", "csv", "expression-matrix"],
+    outputs: ["tsv"],
+    extraInputs: [{ label: "Sample sheet with the group of each sample", formats: ["tsv"] }, { label: "Second block measured on the same samples", formats: ["tsv", "csv", "expression-matrix"] }],
+    install: {
+      conda: "conda install -c conda-forge -c bioconda bioconductor-mixomics",
+      docker: "docker pull quay.io/biocontainers/bioconductor-mixomics:<tag>",
+      source: "https://bioconductor.org/packages/mixOmics",
+    },
+    settings: [{ setting: COMPONENTS, text: "{value}" }, { setting: FEATURES_KEPT, text: "{value}" }],
+    command:
+      "Rscript mixomics_run.R {in} {ref} {set.components} {set.featuresKept} {out} {annot}",
+    script: { name: "mixomics_run.R", code: `
+# Finds the features of two tables that separate the sample groups together.
+# Usage: mixomics_run.R block1 sheet components keep out [block2]
+suppressMessages(library(mixOmics))
+a <- commandArgs(trailingOnly = TRUE)
+p1 <- a[1]; sheetPath <- a[2]; ncomp <- as.integer(a[3]); keepn <- as.integer(a[4]); outPath <- a[5]
+p2 <- if (length(a) >= 6 && nzchar(a[6]) && file.exists(a[6])) a[6] else NA
+readTable <- function(p) {
+  sep <- if (grepl("\\\\.(tsv|txt)$", p)) "\\t" else ","
+  m <- as.matrix(read.delim(p, sep = sep, check.names = FALSE))
+  mode(m) <- "numeric"; m
+}
+sheet <- read.delim(sheetPath, sep = "\\t", check.names = FALSE)
+grpCol <- setdiff(colnames(sheet), "sample")[1]
+if (is.na(grpCol)) stop("The sample sheet needs a column of groups beside sample.")
+y <- factor(as.character(sheet[[grpCol]]))
+X1 <- readTable(p1)
+if (nrow(X1) != length(y)) stop(sprintf("The first table has %d rows and the sheet %d samples.", nrow(X1), length(y)))
+rownames(X1) <- as.character(sheet$sample)
+blocks <- list(block1 = X1)
+if (!is.na(p2)) {
+  X2 <- readTable(p2)
+  if (nrow(X2) != length(y)) stop("The second table does not have one row per sample.")
+  rownames(X2) <- as.character(sheet$sample)
+  blocks$block2 <- X2
+}
+keep <- lapply(blocks, function(b) rep(min(keepn, ncol(b)), ncomp))
+if (length(blocks) == 1) {
+  fit <- splsda(blocks[[1]], y, ncomp = ncomp, keepX = keep[[1]])
+  loads <- list(block1 = selectVar(fit, comp = 1)$name)
+  for (k in seq_len(ncomp)) loads[[paste0("block1_comp", k)]] <- selectVar(fit, comp = k)$name
+} else {
+  fit <- block.splsda(blocks, y, ncomp = ncomp, keepX = keep)
+  loads <- list()
+  for (b in names(blocks)) for (k in seq_len(ncomp))
+    loads[[paste0(b, "_comp", k)]] <- selectVar(fit, block = b, comp = k)[[b]]$name
+}
+rows <- do.call(rbind, lapply(names(loads), function(n) {
+  parts <- strsplit(n, "_comp")[[1]]
+  data.frame(block = parts[1], component = parts[2], feature = loads[[n]])
+}))
+write.table(rows, outPath, sep = "\\t", quote = FALSE, row.names = FALSE)
+cat("Features kept:", nrow(rows), "over", length(blocks), "table(s).\\n")
+` },
+    license: "GPL (>= 2)",
+    language: "R",
+    homepage: "https://bioconductor.org/packages/mixOmics",
+    citation: "Rohart F. et al. (2017) mixOmics: an R package for 'omics feature selection and multiple data integration. PLoS Computational Biology 13(11):e1005752.",
+    popularity: 0,
+  },
+  {
+    id: "microbiomemarker",
+    name: "microbiomeMarker",
+    dataTypes: ["Metagenomics"],
+    category: "Differential expression",
+    summary: "Picks the taxa whose abundance separates two groups of samples.",
+    description:
+      "Finding which bacteria differ between two groups is done in a dozen ways, and the answers rarely agree, because a microbiome table is compositional: when one taxon rises, every other share falls. microbiomeMarker puts the usual methods behind one interface, with the same input and the same output, so that two of them can be run on the same table and compared. The step reports, for each taxon kept, the group it is enriched in, the size of the effect and the corrected p value. Give a table of counts with one row per taxon, a sample sheet whose second column holds the group, and, when you have it, a taxonomy table.",
+    inputs: ["expression-matrix", "tsv", "csv"],
+    outputs: ["tsv"],
+    extraInputs: [{ label: "Sample sheet with the group of each sample", formats: ["tsv"] }, { label: "Taxonomy of each taxon", formats: ["tsv"] }],
+    install: {
+      conda: "conda install -c conda-forge -c bioconda bioconductor-microbiomemarker",
+      docker: "docker pull quay.io/biocontainers/bioconductor-microbiomemarker:<tag>",
+      source: "https://www.bioconductor.org/packages/microbiomeMarker",
+    },
+    settings: [{ setting: MARKER_METHOD, text: "{value}" }],
+    command:
+      "Rscript microbiomemarker_run.R {in} {ref} {set.markerMethod} {out} {annot}",
+    script: { name: "microbiomemarker_run.R", code: `
+# Finds the taxa whose abundance differs between the groups of the sample sheet.
+# Usage: microbiomemarker_run.R counts sheet method out [taxonomy]
+suppressMessages({library(microbiomeMarker); library(phyloseq)})
+a <- commandArgs(trailingOnly = TRUE)
+countPath <- a[1]; sheetPath <- a[2]; method <- a[3]; outPath <- a[4]
+taxPath <- if (length(a) >= 5 && nzchar(a[5]) && file.exists(a[5])) a[5] else NA
+sep <- if (grepl("\\\\.(tsv|txt)$", countPath)) "\\t" else ","
+cnt <- read.delim(countPath, sep = sep, row.names = 1, check.names = FALSE)
+cnt <- as.matrix(cnt); mode(cnt) <- "numeric"
+sheet <- read.delim(sheetPath, sep = "\\t", check.names = FALSE)
+if (!"sample" %in% colnames(sheet)) stop("The sample sheet needs a sample column.")
+grpCol <- setdiff(colnames(sheet), "sample")[1]
+if (is.na(grpCol)) stop("The sample sheet needs a column of groups beside sample.")
+missing <- setdiff(sheet$sample, colnames(cnt))
+if (length(missing)) stop(paste("Samples missing from the table:", paste(missing, collapse = ", ")))
+cnt <- cnt[, as.character(sheet$sample)]
+meta <- data.frame(group = factor(as.character(sheet[[grpCol]])))
+rownames(meta) <- as.character(sheet$sample)
+if (nlevels(meta$group) != 2) stop("This step compares exactly two groups.")
+args <- list(otu_table(cnt, taxa_are_rows = TRUE), sample_data(meta))
+if (!is.na(taxPath)) {
+  tx <- read.delim(taxPath, sep = "\\t", row.names = 1, check.names = FALSE)
+  tx <- tx[rownames(cnt), , drop = FALSE]
+  tx$Species <- rownames(tx)
+  args[[length(args) + 1]] <- tax_table(as.matrix(tx))
+}
+ps <- do.call(phyloseq, args)
+res <- switch(method,
+  "lefse" = run_lefse(ps, group = "group", norm = "CPM", kw_cutoff = 0.05,
+                      lda_cutoff = 2, taxa_rank = "none"),
+  "aldex" = run_aldex(ps, group = "group", taxa_rank = "none"),
+  "deseq2" = run_deseq2(ps, group = "group", taxa_rank = "none"),
+  "edger" = run_edger(ps, group = "group", taxa_rank = "none"),
+  stop(paste("Unknown method:", method)))
+tab <- marker_table(res)
+# marker_table extends data.frame but refuses to be subset down to nothing,
+# so rebuild a plain data frame column by column before writing it.
+mk <- as.data.frame(lapply(seq_len(ncol(tab)), function(i) tab[[i]]),
+                    col.names = colnames(tab), stringsAsFactors = FALSE)
+if (!nrow(mk)) {
+  cat("No taxon passed the thresholds.\\n")
+  write.table(data.frame(), outPath, sep = "\\t", quote = FALSE)
+} else {
+  write.table(mk, outPath, sep = "\\t", quote = FALSE, row.names = FALSE)
+  cat("Taxa reported:", nrow(mk), "\\n")
+  print(utils::head(mk, 5))
+}
+` },
+    license: "GPL-3",
+    language: "R",
+    homepage: "https://www.bioconductor.org/packages/microbiomeMarker",
+    citation: "Cao Y. et al. (2022) microbiomeMarker: an R/Bioconductor package for microbiome marker identification and visualization. Bioinformatics 38(16):4027-4029.",
+    popularity: 132,
+  },
+  {
+    id: "mutational",
+    name: "MutationalPatterns",
+    dataTypes: ["DNA"],
+    category: "Variant annotation",
+    summary: "Counts the 96 mutation types of a sample and fits known signatures to them.",
+    description:
+      "Every process that damages DNA leaves its own pattern: which base changed, into what, and what sits on either side. Counting the 96 possible types of a sample gives that pattern, and comparing it with signatures already described says which processes were at work. MutationalPatterns does both, from a VCF and a reference genome. The step writes the 96 counts, and, when a table of signatures is given, the share of mutations each signature explains. The reference genome package has to be the one the variants were called against, and it has to be installed beside the tool.",
+    inputs: ["vcf"],
+    outputs: ["tsv"],
+    extraInputs: [{ label: "Table of signatures to fit, 96 rows", formats: ["tsv"] }],
+    install: {
+      conda: "conda install -c conda-forge -c bioconda bioconductor-mutationalpatterns bioconductor-bsgenome.hsapiens.ucsc.hg38",
+      docker: "docker pull quay.io/biocontainers/bioconductor-mutationalpatterns:<tag>",
+      source: "https://bioconductor.org/packages/MutationalPatterns",
+    },
+    settings: [{ setting: GENOME_PACKAGE, text: "{value}" }],
+    command:
+      "Rscript mutationalpatterns_run.R {in} {set.genomePackage} {out} {ref}",
+    script: { name: "mutationalpatterns_run.R", code: `
+# Counts the 96 mutation types of a VCF and, when signatures are given, the share of each.
+# Usage: mutationalpatterns_run.R vcf genomePackage out [signatures.tsv]
+suppressMessages({library(MutationalPatterns); library(GenomicRanges)})
+a <- commandArgs(trailingOnly = TRUE)
+vcfPath <- a[1]; genomePkg <- a[2]; outPath <- a[3]
+sigPath <- if (length(a) >= 4 && nzchar(a[4]) && file.exists(a[4])) a[4] else NA
+if (!requireNamespace(genomePkg, quietly = TRUE))
+  stop(paste("The reference genome package", genomePkg, "is not installed."))
+suppressMessages(library(genomePkg, character.only = TRUE))
+gr <- read_vcfs_as_granges(vcfPath, "sample", genomePkg, type = "snv")
+cat("Single base substitutions read:", length(gr[[1]]), "\\n")
+mat <- mut_matrix(vcf_list = gr, ref_genome = genomePkg)
+out <- data.frame(mutation_type = rownames(mat), count = as.integer(mat[, 1]))
+write.table(out, outPath, sep = "\\t", quote = FALSE, row.names = FALSE)
+top <- out[order(-out$count), ][1:5, ]
+cat("Most frequent types:\\n"); print(top, row.names = FALSE)
+if (!is.na(sigPath)) {
+  sigs <- as.matrix(read.delim(sigPath, row.names = 1, check.names = FALSE))
+  common <- intersect(rownames(mat), rownames(sigs))
+  if (length(common) < 96) cat("Warning: only", length(common), "of the 96 types are in the signature table.\\n")
+  fit <- fit_to_signatures(mat[common, , drop = FALSE], sigs[common, , drop = FALSE])
+  contrib <- fit$contribution[, 1]
+  share <- contrib / sum(contrib)
+  sharePath <- sub("\\\\.(tsv|txt)$", "", outPath)
+  write.table(data.frame(signature = names(share), mutations = round(contrib, 1),
+                         share = round(share, 4)),
+              paste0(sharePath, "_signatures.tsv"), sep = "\\t", quote = FALSE, row.names = FALSE)
+  cat("Share of each signature:\\n")
+  for (s in names(share)) cat(sprintf("  %s: %.3f\\n", s, share[[s]]))
+}
+` },
+    license: "MIT",
+    language: "R",
+    homepage: "https://bioconductor.org/packages/MutationalPatterns",
+    citation: "Manders F. et al. (2022) MutationalPatterns: the one stop shop for the analysis of mutational processes. BMC Genomics 23:134.",
+    popularity: 212,
+  },
+  {
+    id: "dmrcaller",
+    name: "DMRcaller",
+    dataTypes: ["DNA"],
+    category: "Methylation",
+    summary: "Finds the regions whose methylation differs between two conditions.",
+    description:
+      "A single cytosine rarely tells much, because its depth is small and its level moves on its own. What matters is a stretch of neighbouring cytosines that all move the same way. DMRcaller cuts the genome into bins, compares the methylation of the two conditions in each bin, keeps the bins that pass the tests and merges the neighbours into regions. It works in the CG context like the animal tools, and also in CHG and CHH, which plants need. Give a sample sheet with the columns sample, condition and file, each file being a cytosine report; the replicates of a condition are pooled.",
+    inputs: ["cytosine-report"],
+    outputs: ["tsv"],
+    comparesSamples: true,
+    install: {
+      conda: "conda install -c conda-forge -c bioconda bioconductor-dmrcaller",
+      docker: "docker pull quay.io/biocontainers/bioconductor-dmrcaller:<tag>",
+      source: "https://bioconductor.org/packages/DMRcaller",
+    },
+    settings: [{ setting: METHYLATION_CONTEXT, text: "{value}" }, { setting: METHYLATION_BIN, text: "{value}" }],
+    command:
+      "Rscript dmrcaller_run.R {in} {set.methylationContext} {set.methylationBin} {out}",
+    script: { name: "dmrcaller_run.R", code: `
+# Compares the methylation of two conditions and reports the differentially methylated regions.
+# Usage: dmrcaller_run.R sheet context binSize out
+# The sheet holds the columns sample, condition and file (a Bismark CX report).
+suppressMessages({library(DMRcaller); library(GenomicRanges)})
+a <- commandArgs(trailingOnly = TRUE)
+sheetPath <- a[1]; context <- a[2]; binSize <- as.integer(a[3]); outPath <- a[4]
+sheet <- read.delim(sheetPath, sep = "\\t", check.names = FALSE)
+for (col in c("sample", "condition", "file"))
+  if (!col %in% colnames(sheet)) stop(paste("The sample sheet needs the column", col))
+conds <- unique(as.character(sheet$condition))
+if (length(conds) != 2) stop("This step compares exactly two conditions.")
+pool <- function(files) {
+  gr <- lapply(files, function(f) readBismark(f))
+  if (length(gr) == 1) gr[[1]] else poolMethylationDatasets(GRangesList(gr))
+}
+a1 <- pool(as.character(sheet$file[sheet$condition == conds[1]]))
+a2 <- pool(as.character(sheet$file[sheet$condition == conds[2]]))
+cat("Cytosines read:", length(a1), "and", length(a2), "\\n")
+dmrs <- computeDMRs(a1, a2, context = context, method = "bins", binSize = binSize,
+                    test = "score", pValueThreshold = 0.01, minCytosinesCount = 4,
+                    minProportionDifference = 0.2, minGap = 200, minSize = 500,
+                    minReadsPerCytosine = 4, cores = 1)
+if (!length(dmrs)) {
+  cat("No region passed the thresholds.\\n")
+  write.table(data.frame(), outPath, sep = "\\t", quote = FALSE)
+} else {
+  df <- data.frame(chrom = as.character(seqnames(dmrs)), start = start(dmrs), end = end(dmrs),
+                   cytosines = dmrs$cytosinesCount, difference = round(dmrs$proportion2 - dmrs$proportion1, 4),
+                   direction = ifelse(dmrs$proportion2 > dmrs$proportion1, "hyper", "hypo"),
+                   pValue = signif(dmrs$pValue, 3))
+  write.table(df, outPath, sep = "\\t", quote = FALSE, row.names = FALSE)
+  cat("Regions reported:", nrow(df), "in the", context, "context.\\n")
+  print(utils::head(df[order(df$pValue), ], 5), row.names = FALSE)
+}
+` },
+    license: "GPL-3",
+    language: "R",
+    homepage: "https://bioconductor.org/packages/DMRcaller",
+    citation: "Catoni M. et al. (2018) DMRcaller: a versatile R/Bioconductor package for detection and visualization of differentially methylated regions in CpG and non-CpG contexts. Nucleic Acids Research 46(19):e114.",
+    popularity: 0,
+  },
+  {
+    id: "epialleler",
+    name: "epialleleR",
+    dataTypes: ["DNA"],
+    category: "Methylation",
+    summary: "Reads the methylation of each molecule, not only the average of each site.",
+    description:
+      "Averaging the reads at a cytosine hides how the methylation is spread: ten half-methylated molecules and five fully methylated ones among ten give the same average, and only the second case is an epimutation. epialleleR reads each aligned read as a whole, counts how many of its cytosines are methylated, and calls the read methylated when that share passes a threshold. The step writes the usual report per cytosine and the frequency of methylated epialleles, which is what finds a rare methylated clone in a mixture. The BAM has to come from a bisulfite mapper, with the methylation call string Bismark writes.",
+    inputs: ["bam"],
+    outputs: ["tsv"],
+    extraInputs: [{ label: "Regions to report on", formats: ["bed"] }],
+    install: {
+      conda: "conda install -c conda-forge -c bioconda bioconductor-epialleler",
+      docker: "docker pull quay.io/biocontainers/bioconductor-epialleler:<tag>",
+      source: "http://bioconductor.org/packages/epialleleR/",
+    },
+    settings: [{ setting: EPIALLELE_THRESHOLD, text: "{value}" }],
+    command:
+      "Rscript epialleler_run.R {in} {set.epialleleThreshold} {out} {ref}",
+    script: { name: "epialleler_run.R", code: `
+# Reads the methylation of each cytosine and the share of reads that carry a
+# methylated epiallele, from a BAM aligned by a bisulfite mapper (Bismark tags).
+# Usage: epialleler_run.R bam threshold out [regions.bed]
+suppressMessages(library(epialleleR))
+a <- commandArgs(trailingOnly = TRUE)
+bamPath <- a[1]; thr <- as.numeric(a[2]); outPath <- a[3]
+bedPath <- if (length(a) >= 4 && nzchar(a[4]) && file.exists(a[4])) a[4] else NA
+cyt <- generateCytosineReport(bamPath, threshold.reads = FALSE, report.context = "CG")
+cyt <- cyt[!is.na(cyt$meth) & (cyt$meth + cyt$unmeth) > 0, ]
+df <- data.frame(chrom = as.character(cyt$rname), position = cyt$pos,
+                 context = as.character(cyt$context),
+                 methylated = cyt$meth, unmethylated = cyt$unmeth)
+df$level <- round(df$methylated / (df$methylated + df$unmethylated), 4)
+write.table(df, outPath, sep = "\\t", quote = FALSE, row.names = FALSE)
+cat("Cytosines reported:", nrow(df), "\\n")
+cat("Average methylation:", round(sum(df$methylated) / sum(df$methylated + df$unmethylated), 4), "\\n")
+# frequence des epialleles (VEF) : par cytosine, la part des lectures dont la
+# proportion de CpG methylees passe le seuil
+hyper <- generateCytosineReport(bamPath, threshold.reads = TRUE, threshold.context = "CG",
+                                min.context.beta = thr, report.context = "CG")
+hyper <- hyper[!is.na(hyper$meth) & (hyper$meth + hyper$unmeth) > 0, ]
+if (nrow(hyper)) {
+  share <- sum(hyper$meth) / sum(hyper$meth + hyper$unmeth)
+  cat("Average epiallele frequency at the threshold of", thr, ":", round(share, 4), "\\n")
+  write.table(data.frame(threshold = thr, average_epiallele_frequency = round(share, 4)),
+              sub("\\\\.(tsv|txt)$", "_epialleles.tsv", outPath), sep = "\\t",
+              quote = FALSE, row.names = FALSE)
+}
+if (!is.na(bedPath)) {
+  bed <- generateBedReport(bamPath, bed = bedPath, report.type = "VEF",
+                           threshold.reads = TRUE, min.context.beta = thr)
+  write.table(as.data.frame(bed), sub("\\\\.(tsv|txt)$", "_regions.tsv", outPath),
+              sep = "\\t", quote = FALSE, row.names = FALSE)
+  cat("Regions reported:", nrow(as.data.frame(bed)), "\\n")
+}
+` },
+    license: "Artistic-2.0",
+    language: "R",
+    homepage: "http://bioconductor.org/packages/epialleleR/",
+    citation: "Nikolaienko O. et al. (2022) epialleleR: an R/Bioconductor package for sensitive allele-specific methylation analysis in NGS data. GigaScience 12:giad087.",
+    popularity: 24,
+  },
+  {
+    id: "aneufinder",
+    name: "AneuFinder",
+    dataTypes: ["DNA"],
+    category: "Structural variants",
+    summary: "Reads the number of copies of each part of the genome of one cell.",
+    description:
+      "A single cell is sequenced shallowly, so its copy number cannot be read from the depth at one position; it has to come from the number of reads falling in wide bins. AneuFinder counts the reads per bin, finds where the count jumps, and gives each segment a whole number of copies, which is what a karyotype is. It was written for single cells and tolerates the uneven coverage they give. The step reports the segments with their number of copies and the count of each bin. Give an aligned BAM of one cell and choose a bin wide enough for the number of reads it holds.",
+    inputs: ["bam"],
+    outputs: ["tsv"],
+    install: {
+      conda: "conda install -c conda-forge -c bioconda bioconductor-aneufinder",
+      docker: "docker pull quay.io/biocontainers/bioconductor-aneufinder:<tag>",
+      source: "http://bioconductor.org/packages/release/bioc/html/AneuFinder.html",
+    },
+    settings: [{ setting: CNV_BIN, text: "{value}" }],
+    command:
+      "Rscript aneufinder_run.R {in} {set.cnvBin} {out}",
+    script: { name: "aneufinder_run.R", code: `
+# Finds the copy number of each part of the genome from the reads of a single cell.
+# Usage: aneufinder_run.R bam binSize out [blacklist.bed]
+suppressMessages({library(AneuFinder); library(GenomicRanges)})
+a <- commandArgs(trailingOnly = TRUE)
+# A size can be written 200k or 2M, so read the suffix.
+readSize <- function(x) {
+  x <- trimws(x)
+  mult <- c(k = 1e3, K = 1e3, m = 1e6, M = 1e6, g = 1e9, G = 1e9)
+  last <- substr(x, nchar(x), nchar(x))
+  if (last %in% names(mult)) round(as.numeric(substr(x, 1, nchar(x) - 1)) * mult[[last]])
+  else round(as.numeric(x))
+}
+bamPath <- a[1]; binSize <- readSize(a[2]); outPath <- a[3]
+work <- file.path(dirname(outPath), "aneufinder_work")
+dir.create(work, showWarnings = FALSE, recursive = TRUE)
+bins <- binReads(bamPath, assembly = NULL, binsizes = binSize, chromosomes = NULL,
+                 pairedEndReads = FALSE)
+cat("Bins of", binSize, "bases:", length(bins[[1]]), "\\n")
+model <- findCNVs(bins[[1]], eps = 0.01, max.time = 300, method = "edivisive")
+seg <- model$segments
+df <- data.frame(chrom = as.character(seqnames(seg)), start = start(seg), end = end(seg),
+                 copies = as.integer(sub("-somy", "", as.character(seg$state))),
+                 state = as.character(seg$state))
+write.table(df, outPath, sep = "\\t", quote = FALSE, row.names = FALSE)
+cat("Segments found:", nrow(df), "\\n")
+print(df, row.names = FALSE)
+binsOut <- sub("\\\\.(tsv|txt)$", "_bins.tsv", outPath)
+b <- model$bins
+write.table(data.frame(chrom = as.character(seqnames(b)), start = start(b), end = end(b),
+                       reads = b$counts, state = as.character(b$state)),
+            binsOut, sep = "\\t", quote = FALSE, row.names = FALSE)
+` },
+    license: "Artistic-2.0",
+    language: "R",
+    homepage: "http://bioconductor.org/packages/release/bioc/html/AneuFinder.html",
+    citation: "Bakker B. et al. (2016) Single-cell sequencing reveals karyotype heterogeneity in murine and human malignancies. Genome Biology 17:115.",
+    popularity: 70,
+  },
+  {
+    id: "bamsignals",
+    name: "bamsignals",
+    dataTypes: ["DNA", "RNA"],
+    category: "Genome arithmetic",
+    summary: "Counts the reads of a BAM in each region, without writing a coverage file.",
+    description:
+      "Many analyses need nothing more than the number of reads in each region, or their profile along it, and writing a whole coverage track to get there wastes time and disk. bamsignals reads the indexed BAM directly and gives the count of every region, which is what a count table, a quality check or a quick comparison between regions needs. The counts are exact: a read is counted where its start falls, as the samtools count does. Give an indexed BAM and a BED whose fourth column names the regions; the step also writes the number of reads per kilobase.",
+    inputs: ["bam"],
+    outputs: ["tsv"],
+    extraInputs: [{ label: "Regions to count in", formats: ["bed"] }],
+    install: {
+      conda: "conda install -c conda-forge -c bioconda bioconductor-bamsignals",
+      docker: "docker pull quay.io/biocontainers/bioconductor-bamsignals:<tag>",
+      source: "https://bioconductor.org/packages/bamsignals",
+    },
+    command:
+      "Rscript bamsignals_run.R {in} {ref} {out}",
+    script: { name: "bamsignals_run.R", code: `
+# Counts the reads of a BAM in each region, and their profile along it.
+# Usage: bamsignals_run.R bam regions.bed out [minMapq]
+suppressMessages({library(bamsignals); library(GenomicRanges)})
+a <- commandArgs(trailingOnly = TRUE)
+bamPath <- a[1]; bedPath <- a[2]; outPath <- a[3]
+mapq <- if (length(a) >= 4 && nzchar(a[4])) as.integer(a[4]) else 0
+d <- read.delim(bedPath, header = FALSE, comment.char = "#")
+gr <- GRanges(as.character(d[[1]]), IRanges(d[[2]] + 1, d[[3]]))
+names(gr) <- if (ncol(d) >= 4) as.character(d[[4]]) else paste0("region", seq_along(gr))
+if (ncol(d) >= 6) GenomicRanges::strand(gr) <- as.character(d[[6]])
+cat("Regions read:", length(gr), "\\n")
+counts <- bamCount(bamPath, gr, mapqual = mapq, verbose = FALSE)
+df <- data.frame(region = names(gr), chrom = as.character(seqnames(gr)),
+                 start = start(gr) - 1, end = end(gr), reads = as.integer(counts))
+df$reads_per_kb <- round(df$reads / ((df$end - df$start) / 1000), 3)
+write.table(df, outPath, sep = "\\t", quote = FALSE, row.names = FALSE)
+cat("Reads counted:", sum(df$reads), "over", nrow(df), "regions.\\n")
+print(utils::head(df, 5), row.names = FALSE)
+` },
+    license: "GPL-2",
+    language: "R",
+    homepage: "https://bioconductor.org/packages/bamsignals",
+    citation: "Mammana A. and Helmuth J. (2025) bamsignals: extract read count signals from bam files. Bioconductor package.",
+    popularity: 0,
+  },
+  {
+    id: "ccrepe",
+    name: "ccrepe",
+    dataTypes: ["Metagenomics"],
+    category: "Functional analysis",
+    summary: "Finds the taxa that really covary, despite the compositional effect.",
+    description:
+      "In a microbiome table every column adds up to one, so when one taxon rises every other share falls: a plain correlation finds pairs that move together only because of that constraint. ccrepe compares the correlation of each pair with what renormalised, permuted data of the same shape would give, and keeps only what stands out from it. The step reports every pair with its similarity, its p value and its corrected q value. Give a table with one row per taxon and one column per sample; shares and counts both work, since the step renormalises the columns itself.",
+    inputs: ["expression-matrix", "tsv", "csv"],
+    outputs: ["tsv"],
+    install: {
+      conda: "conda install -c conda-forge -c bioconda bioconductor-ccrepe",
+      docker: "docker pull quay.io/biocontainers/bioconductor-ccrepe:<tag>",
+      source: "https://bioconductor.org/packages/ccrepe",
+    },
+    settings: [{ setting: PERMUTATIONS, text: "{value}" }],
+    command:
+      "Rscript ccrepe_run.R {in} {set.permutations} {out}",
+    script: { name: "ccrepe_run.R", code: `
+# Finds the pairs of taxa that really covary, despite the compositional effect.
+# Usage: ccrepe_run.R table iterations out
+suppressMessages(library(ccrepe))
+a <- commandArgs(trailingOnly = TRUE)
+tablePath <- a[1]; iters <- as.integer(a[2]); outPath <- a[3]
+sep <- if (grepl("\\\\.(tsv|txt)$", tablePath)) "\\t" else ","
+d <- read.delim(tablePath, sep = sep, row.names = 1, check.names = FALSE)
+m <- t(as.matrix(d)); mode(m) <- "numeric"     # ccrepe reads samples in rows
+cat("Samples:", nrow(m), " features:", ncol(m), "\\n")
+rs <- rowSums(m, na.rm = TRUE)
+if (max(rs) > 1.5) {
+  cat("The rows do not add up to one, so the table is turned into shares.\\n")
+  m <- m / rs
+}
+res <- ccrepe(x = m, sim.score = cor, iterations = iters, min.subj = 5, verbose = FALSE)
+idx <- which(upper.tri(res$sim.score), arr.ind = TRUE)
+df <- data.frame(feature1 = colnames(m)[idx[, 1]], feature2 = colnames(m)[idx[, 2]],
+                 similarity = round(res$sim.score[idx], 4),
+                 p_value = signif(res$p.values[idx], 4),
+                 q_value = signif(res$q.values[idx], 4))
+df <- df[!is.na(df$q_value), ]
+df <- df[order(df$q_value, df$p_value), ]
+write.table(df, outPath, sep = "\\t", quote = FALSE, row.names = FALSE)
+cat("Pairs tested:", nrow(df), " under q = 0.05:", sum(df$q_value < 0.05), "\\n")
+print(utils::head(df, 5), row.names = FALSE)
+` },
+    license: "MIT",
+    language: "R",
+    homepage: "https://bioconductor.org/packages/ccrepe",
+    citation: "Schwager E. et al. (2024) ccrepe: compositionality corrected by permutation and renormalization. Bioconductor package.",
+    popularity: 0,
+  },
+  {
+    id: "rgreat",
+    name: "rGREAT",
+    dataTypes: ["DNA"],
+    category: "Functional analysis",
+    summary: "Tests which gene sets are enriched near a list of regions.",
+    description:
+      "A list of peaks says nothing by itself; what it means comes from the genes they sit near. Testing that properly is not a matter of counting genes, because a long gene catches more peaks than a short one: the test has to weigh each gene by the share of the genome it governs. rGREAT does that locally, with the regions, the gene starts and the gene sets you give it, so nothing leaves the machine. The step reports, per gene set, the share of the genome it covers, the number of regions that hit it, the enrichment and the corrected p value.",
+    inputs: ["bed"],
+    outputs: ["tsv"],
+    extraInputs: [{ label: "Gene sets to test", formats: ["gmt"] }, { label: "Start of each gene, name in the fourth column and strand in the sixth", formats: ["bed"] }],
+    install: {
+      conda: "conda install -c conda-forge -c bioconda bioconductor-rgreat",
+      docker: "docker pull quay.io/biocontainers/bioconductor-rgreat:<tag>",
+      source: "https://bioconductor.org/packages/rGREAT",
+    },
+    settings: [{ setting: GENE_EXTENSION, text: "{value}" }],
+    command:
+      "Rscript rgreat_run.R {in} {ref} {annot} {out} {set.geneExtension}",
+    script: { name: "rgreat_run.R", code: `
+# Tests which gene sets are enriched near a list of regions, without any web service.
+# Usage: rgreat_run.R regions.bed geneSets.gmt tss.bed out [extension]
+suppressMessages({library(rGREAT); library(GenomicRanges)})
+a <- commandArgs(trailingOnly = TRUE)
+regPath <- a[1]; gmtPath <- a[2]; tssPath <- a[3]; outPath <- a[4]
+# A size can be written 200k or 2M, so read the suffix.
+readSize <- function(x) {
+  x <- trimws(x)
+  mult <- c(k = 1e3, K = 1e3, m = 1e6, M = 1e6, g = 1e9, G = 1e9)
+  last <- substr(x, nchar(x), nchar(x))
+  if (last %in% names(mult)) round(as.numeric(substr(x, 1, nchar(x) - 1)) * mult[[last]])
+  else round(as.numeric(x))
+}
+ext <- if (length(a) >= 5 && nzchar(a[5])) readSize(a[5]) else 50000
+sizePath <- if (length(a) >= 6 && nzchar(a[6]) && file.exists(a[6])) a[6] else NA
+readBed <- function(p) {
+  d <- read.delim(p, header = FALSE, comment.char = "#")
+  gr <- GRanges(as.character(d[[1]]), IRanges(d[[2]] + 1, d[[3]]))
+  if (ncol(d) >= 4) names(gr) <- as.character(d[[4]])
+  # rGREAT wants a real strand on the TSS, so take column 6 when it is there.
+  if (ncol(d) >= 6) GenomicRanges::strand(gr) <- as.character(d[[6]])
+  gr
+}
+reg <- readBed(regPath)
+tss <- readBed(tssPath)
+if (is.null(names(tss))) stop("The TSS file needs the gene name in its fourth column.")
+# rGREAT reads the gene name in the meta column gene_id.
+GenomicRanges::mcols(tss)$gene_id <- names(tss)
+if (!is.na(sizePath)) {
+  sz <- read.delim(sizePath, header = FALSE)
+  v <- setNames(as.numeric(sz[[2]]), as.character(sz[[1]]))
+  common <- intersect(names(v), GenomeInfoDb::seqlevels(tss))
+  GenomeInfoDb::seqlengths(tss)[common] <- v[common]
+}
+sets <- lapply(strsplit(readLines(gmtPath), "\\t"), function(x) x[-(1:2)])
+names(sets) <- sapply(strsplit(readLines(gmtPath), "\\t"), function(x) x[1])
+sets <- sets[sapply(sets, length) > 0]
+cat("Regions:", length(reg), " genes:", length(tss), " gene sets:", length(sets), "\\n")
+res <- great(reg, sets, tss, extend_from = "TSS",
+             basal_upstream = 5000, basal_downstream = 1000, extension = ext,
+             # exclude = NULL keeps the step offline: the default asks UCSC for the
+             # list of assembly gaps.
+             exclude = NULL, verbose = FALSE)
+tb <- getEnrichmentTable(res)
+write.table(tb, outPath, sep = "\\t", quote = FALSE, row.names = FALSE)
+cat("Gene sets tested:", nrow(tb), "\\n")
+print(utils::head(tb[, c("id", "genome_fraction", "observed_region_hits", "fold_enrichment", "p_adjust")], 5),
+      row.names = FALSE)
+` },
+    license: "MIT + file LICENSE",
+    language: "R",
+    homepage: "https://bioconductor.org/packages/rGREAT",
+    citation: "Gu Z. and Hubschmann D. (2023) rGREAT: an R/Bioconductor package for functional enrichment on genomic regions. Bioinformatics 39(1):btac745.",
+    popularity: 0,
+  },
+  {
+    id: "immunedeconv",
+    name: "immunedeconv",
+    dataTypes: ["RNA"],
+    category: "Quantification",
+    summary: "Estimates the share of each immune cell type in a bulk sample.",
+    description:
+      "A piece of tissue read by RNA-seq mixes the messages of every cell it held. Several methods undo that mixture, each with its own reference profiles and its own output: some give shares that add up to one and can be compared between cell types, others give scores that can only be compared between samples. immunedeconv runs them through one interface with one input, which is the only honest way to see how much a conclusion depends on the method chosen. Give a table of expression in TPM with gene symbols in the first column, and read the result as the methods intend.",
+    inputs: ["expression-matrix", "tsv", "csv"],
+    outputs: ["tsv"],
+    install: {
+      conda: "conda install -c conda-forge -c bioconda r-immunedeconv",
+      docker: "docker pull quay.io/biocontainers/r-immunedeconv:<tag>",
+      source: "https://github.com/grst/immune_deconvolution_benchmark",
+    },
+    settings: [{ setting: DECONV_METHOD, text: "{value}" }],
+    command:
+      "Rscript immunedeconv_run.R {in} {set.deconvMethod} {out}",
+    script: { name: "immunedeconv_run.R", code: `
+# Estimates the share of each immune cell type in every sample of an expression table.
+# Usage: immunedeconv_run.R table method out
+suppressMessages(library(immunedeconv))
+a <- commandArgs(trailingOnly = TRUE)
+tablePath <- a[1]; method <- a[2]; outPath <- a[3]
+sep <- if (grepl("\\\\.(tsv|txt)$", tablePath)) "\\t" else ","
+d <- read.delim(tablePath, sep = sep, row.names = 1, check.names = FALSE)
+m <- as.matrix(d); mode(m) <- "numeric"
+cat("Genes:", nrow(m), " samples:", ncol(m), " method:", method, "\\n")
+res <- deconvolute(m, method)
+res <- as.data.frame(res)
+write.table(res, outPath, sep = "\\t", quote = FALSE, row.names = FALSE)
+cat("Cell types reported:", nrow(res), "\\n")
+num <- res[, -1, drop = FALSE]
+cat("Average share of each cell type:\\n")
+for (i in seq_len(nrow(res)))
+  cat(sprintf("  %s: %.4f\\n", res[[1]][i], mean(as.numeric(num[i, ]))))
+` },
+    license: "BSD-3-Clause",
+    language: "R",
+    homepage: "https://github.com/grst/immune_deconvolution_benchmark",
+    citation: "Sturm G. et al. (2019) Comprehensive evaluation of transcriptome-based cell-type quantification methods for immuno-oncology. Bioinformatics 35(14):i436-i445.",
+    popularity: 100,
+  },
+  {
+    id: "pwmenrich",
+    name: "PWMEnrich",
+    dataTypes: ["DNA"],
+    category: "Motif discovery",
+    summary: "Tells whether a binding site is over-represented in a set of sequences.",
+    description:
+      "Scanning sequences for a motif always finds hits, because a short pattern turns up by chance; the question is whether there are more of them than the sequences would give on their own. PWMEnrich answers it by first learning, on a background set, how the score of that motif is distributed, and then scoring the sequences of interest against that. The step gives a p value for the whole set and one per sequence, so a list of peaks can be sorted by how well it carries the site. Give the matrix with one line per base, in the order A, C, G, T, and a background set of sequences; without one the step shuffles the input, which is a weaker control.",
+    inputs: ["fasta"],
+    outputs: ["tsv"],
+    extraInputs: [{ label: "Position weight matrix of the site", formats: ["pwm-matrix"] }, { label: "Background sequences", formats: ["fasta"] }],
+    install: {
+      conda: "conda install -c conda-forge -c bioconda bioconductor-pwmenrich",
+      docker: "docker pull quay.io/biocontainers/bioconductor-pwmenrich:<tag>",
+      source: "https://bioconductor.org/packages/PWMEnrich",
+    },
+    command:
+      "Rscript pwmenrich_run.R {in} {ref} {out} {annot}",
+    script: { name: "pwmenrich_run.R", code: `
+# Tells whether a binding site is over-represented in a set of sequences.
+# Usage: pwmenrich_run.R sequences.fa matrix out [background.fa]
+suppressMessages({library(PWMEnrich); library(Biostrings)})
+a <- commandArgs(trailingOnly = TRUE)
+seqPath <- a[1]; matPath <- a[2]; outPath <- a[3]
+bgPath <- if (length(a) >= 4 && nzchar(a[4]) && file.exists(a[4])) a[4] else NA
+seqs <- readDNAStringSet(seqPath)
+cat("Sequences read:", length(seqs), "\\n")
+m <- as.matrix(read.table(matPath))
+if (nrow(m) != 4) stop("The matrix needs one line per base, in the order A, C, G, T.")
+rownames(m) <- c("A", "C", "G", "T")
+# toPWM turns the counts into a weight matrix and keeps the name of the motif.
+pwm <- toPWM(list(motif = m), ids = "motif", targets = "motif")[[1]]
+if (!is.na(bgPath)) {
+  bg <- readDNAStringSet(bgPath)
+  cat("Background sequences:", length(bg), "\\n")
+} else {
+  cat("No background given, so the sequences themselves are shuffled to make one.\\n")
+  bg <- DNAStringSet(sapply(as.character(seqs), function(s)
+    paste(sample(strsplit(s, "")[[1]]), collapse = "")))
+}
+bgModel <- makeBackground(list(pwm), bg.seq = bg, type = "logn", algorithm = "human",
+                          verbose = FALSE)
+res <- motifEnrichment(seqs, bgModel, verbose = FALSE)
+grp <- groupReport(res)
+seqScores <- data.frame(sequence = names(seqs),
+                        raw_score = as.numeric(res$sequence.nobg[, 1]),
+                        p_value = signif(as.numeric(res$sequence.bg[, 1]), 4))
+seqScores <- seqScores[order(seqScores$p_value), ]
+write.table(seqScores, outPath, sep = "\\t", quote = FALSE, row.names = FALSE)
+cat("Group p-value for the whole set:", signif(grp$p.value[1], 4), "\\n")
+cat("Sequences under p = 0.01:", sum(seqScores$p_value < 0.01), "\\n")
+write.table(data.frame(motif = "motif", group_p_value = signif(grp$p.value[1], 4),
+                       sequences_below_0.01 = sum(seqScores$p_value < 0.01),
+                       sequences = nrow(seqScores)),
+            sub("\\\\.(tsv|txt)$", "_summary.tsv", outPath), sep = "\\t",
+            quote = FALSE, row.names = FALSE)
+` },
+    license: "LGPL (>= 2)",
+    language: "R",
+    homepage: "https://bioconductor.org/packages/PWMEnrich",
+    citation: "Stojnic R. and Diez D. (2015) PWMEnrich: PWM enrichment analysis. Bioconductor package.",
     popularity: 0,
   },
 ];

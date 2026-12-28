@@ -990,3 +990,129 @@ export const COUNT_TEST_ENGINE: Setting = {
   ],
   default: "DESeq2",
 };
+
+export const MARKER_METHOD: Setting = {
+  id: "markerMethod",
+  kind: "choice",
+  label: "Method that picks the taxa",
+  help: "LEfSe ranks the taxa by the strength of the difference; the other three fit a count model and give a p value. Run two of them and keep what both find.",
+  options: [
+    { value: "lefse", label: "LEfSe" },
+    { value: "aldex", label: "ALDEx2" },
+    { value: "deseq2", label: "DESeq2" },
+    { value: "edger", label: "edgeR" },
+  ],
+  default: "lefse",
+};
+
+export const METHYLATION_CONTEXT: Setting = {
+  id: "methylationContext",
+  kind: "choice",
+  label: "Context of the cytosines",
+  help: "In animals almost all methylation sits in CG. Plants also methylate CHG and CHH, which have to be looked at on their own.",
+  options: [
+    { value: "CG", label: "CG" },
+    { value: "CHG", label: "CHG" },
+    { value: "CHH", label: "CHH" },
+  ],
+  default: "CG",
+};
+
+export const METHYLATION_BIN: Setting = {
+  id: "methylationBin",
+  kind: "number",
+  label: "Width of the bins compared",
+  help: "The genome is cut into bins of this many bases and each bin is compared between the two conditions. Small bins find short regions but need more cytosines covered.",
+  min: 100,
+  max: 100000,
+  default: "1000",
+};
+
+export const EPIALLELE_THRESHOLD: Setting = {
+  id: "epialleleThreshold",
+  kind: "choice",
+  label: "Share of methylated sites that makes a read methylated",
+  help: "A read counts as carrying a methylated epiallele when this share of its cytosines is methylated. Lower it to catch partly methylated molecules.",
+  options: [
+    { value: "0.3", label: "0.3" },
+    { value: "0.5", label: "0.5" },
+    { value: "0.7", label: "0.7" },
+  ],
+  default: "0.5",
+};
+
+export const CNV_BIN: Setting = {
+  id: "cnvBin",
+  kind: "size",
+  label: "Width of the bins counted",
+  help: "The reads of the cell are counted in bins of this width. Take 200k for a shallow single-cell library and 1M when there are few reads.",
+  required: true,
+  default: "200k",
+};
+
+export const COMPONENTS: Setting = {
+  id: "components",
+  kind: "number",
+  label: "Number of components",
+  help: "How many directions of variation the model keeps. Two is enough to separate two groups; take more when there are several groups.",
+  min: 1,
+  max: 10,
+  default: "2",
+};
+
+export const FEATURES_KEPT: Setting = {
+  id: "featuresKept",
+  kind: "number",
+  label: "Features kept per component",
+  help: "Each component keeps only this many features of each table, which is what makes the result readable. Too small a value drops true signal.",
+  min: 5,
+  max: 500,
+  default: "25",
+};
+
+export const GENE_EXTENSION: Setting = {
+  id: "geneExtension",
+  kind: "size",
+  label: "How far a gene reaches",
+  help: "A region counts for a gene when it falls in the gene's own neighbourhood or within this distance of it. The published default is 1M for human.",
+  required: true,
+  default: "50k",
+};
+
+export const GENOME_PACKAGE: Setting = {
+  id: "genomePackage",
+  kind: "choice",
+  label: "Reference genome package",
+  help: "The sequence around each mutation is read from this package, so it has to be the genome the variants were called against, and it has to be installed beside the tool.",
+  options: [
+    { value: "BSgenome.Hsapiens.UCSC.hg38", label: "Human, hg38" },
+    { value: "BSgenome.Hsapiens.UCSC.hg19", label: "Human, hg19" },
+    { value: "BSgenome.Mmusculus.UCSC.mm10", label: "Mouse, mm10" },
+    { value: "BSgenome.Scerevisiae.UCSC.sacCer3", label: "Yeast, sacCer3" },
+  ],
+  default: "BSgenome.Hsapiens.UCSC.hg38",
+};
+
+export const PERMUTATIONS: Setting = {
+  id: "permutations",
+  kind: "number",
+  label: "Number of permutations",
+  help: "The p value is read from permuted data, so a small number gives a coarse p value. A thousand is the usual choice; a hundred is only for a first look.",
+  min: 50,
+  max: 10000,
+  default: "1000",
+};
+
+export const DECONV_METHOD: Setting = {
+  id: "deconvMethod",
+  kind: "choice",
+  label: "Method of deconvolution",
+  help: "quanTIseq and EPIC give shares that add up to one, so they can be compared between cell types. MCP-counter and xCell give scores that can only be compared between samples.",
+  options: [
+    { value: "quantiseq", label: "quanTIseq" },
+    { value: "epic", label: "EPIC" },
+    { value: "mcp_counter", label: "MCP-counter" },
+    { value: "xcell", label: "xCell" },
+  ],
+  default: "quantiseq",
+};

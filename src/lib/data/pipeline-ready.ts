@@ -523,6 +523,19 @@ export const PIPELINE_READY: Record<string, { testedOn: string; version: string 
   jass: { testedOn: "2026-12-28", version: "2.2" },
   meneco: { testedOn: "2026-12-28", version: "1.5.2" },
   bakta: { testedOn: "2026-12-28", version: "1.11.0" },
+  // Lot 15 of the complete records: 2026-12-28
+  variancepartition: { testedOn: "2026-12-28", version: "1.40.2" },
+  mixomics: { testedOn: "2026-12-28", version: "6.34.0" },
+  microbiomemarker: { testedOn: "2026-12-28", version: "1.8.0" },
+  mutational: { testedOn: "2026-12-28", version: "3.20.1" },
+  dmrcaller: { testedOn: "2026-12-28", version: "1.42.0" },
+  epialleler: { testedOn: "2026-12-28", version: "1.10.0" },
+  aneufinder: { testedOn: "2026-12-28", version: "1.30.0" },
+  bamsignals: { testedOn: "2026-12-28", version: "1.42.0" },
+  ccrepe: { testedOn: "2026-12-28", version: "1.46.0" },
+  rgreat: { testedOn: "2026-12-28", version: "2.12.2" },
+  immunedeconv: { testedOn: "2026-12-28", version: "2.1.0" },
+  pwmenrich: { testedOn: "2026-12-28", version: "4.46.0" },
 };
 
 export function isPipelineReady(id: string): boolean {
