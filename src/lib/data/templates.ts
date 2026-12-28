@@ -454,6 +454,7 @@ export const templates: PipelineTemplate[] = [
       { name: "Map of the samples", steps: ["bioconductor-pcatools"] },
       { name: "Heat map", steps: ["pheatmap"] },
     ],
+    tested: "Run on six simulated samples made from human chromosome 22, with 60 genes changed in level. DESeq2 found 58 of them, with 2 others. The 4 pathways built from the changed genes came first in both pathway branches; fgsea also reported 1 of the 40 random ones. The two conditions are apart on the map of the samples and on the heat map. It took 4 minutes.",
     basedOn: [
       { title: "Love et al. 2015, RNA-Seq workflow: gene-level exploratory analysis and differential expression", doi: "10.12688/f1000research.7035.1" },
       { title: "Conesa et al. 2016, A survey of best practices for RNA-seq data analysis", doi: "10.1186/s13059-016-0881-8" },
@@ -574,6 +575,7 @@ export const templates: PipelineTemplate[] = [
         { name: "Quality of the assembly", steps: ["quast"] },
       ] },
     ],
+    tested: "Run on a simulated mix of four known bacteria. Bracken gives 49%, 30%, 15% and 5% of the reads, for a true 50%, 30%, 15% and 5%; the other species it names are all under 1%. The assembly branch found 25 of the 29 resistance genes that ABRicate finds in the complete genomes. The 4 missing ones all belong to the rarest species. It took 18 minutes and 8 GB of memory.",
     basedOn: [
       { title: "Krakau et al. 2022, nf-core/mag: a best-practice pipeline for metagenome hybrid assembly and binning", doi: "10.1093/nargab/lqac007" },
       { title: "Quince et al. 2017, Shotgun metagenomics, from sampling to analysis", doi: "10.1038/nbt.3935" },
