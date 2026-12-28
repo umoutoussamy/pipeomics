@@ -8,11 +8,13 @@ import {
   BASE_MODIFICATION,
   BIN,
   BIN_PREFERENCE,
+  BIN_RESOLUTION,
   CAPTURE_EFFICIENCY,
   CELL_CHEMISTRY,
   CLUSTER_IDENTITY,
   CNV_BIN,
   COMPONENTS,
+  CONTACT_DISTANCE,
   CONTROL,
   CORE_SHARE,
   COUNT_TEST_ENGINE,
@@ -47,6 +49,7 @@ import {
   MAX_MITO,
   MAX_P,
   MCMC_GENERATIONS,
+  MCMC_ITERATIONS,
   METHIONINE,
   METHYLATION_BIN,
   METHYLATION_CONTEXT,
@@ -87,6 +90,7 @@ import {
   SAMPLING_PROBABILITY,
   SEED_COMPOUNDS,
   SEURAT_RESOLUTION,
+  SOM_GRID,
   STRAIN_COUNT,
   STRAND,
   SUBMISSION_PROJECT,
@@ -12677,5 +12681,796 @@ if (!is.na(figPath)) {
     homepage: "https://github.com/grunwaldlab/metacoder",
     citation: "Foster Z.S.L. et al. (2017) Metacoder: an R package for visualization and manipulation of community taxonomic diversity data. PLoS Computational Biology 13(2):e1005404.",
     popularity: 474,
+  },
+  {
+    id: "basics",
+    name: "BASiCS",
+    dataTypes: ["RNA"],
+    category: "Single cell",
+    summary: "Separates the cell-to-cell noise of a gene from its mean level.",
+    description:
+      "Two genes expressed at the same average level can behave very differently: one steady in every cell, the other switched high in a few and off in the rest. BASiCS fits both the mean and the spread of every gene at once, and uses the spike-in controls to tell technical noise from real variability. The residual overdispersion it reports is what is left once the usual link between mean and variance is taken out, so it can be compared between genes of different levels. Give the raw counts with the spike-in rows kept in, and the number of molecules of each spike-in.",
+    inputs: ["expression-matrix", "tsv", "csv"],
+    outputs: ["tsv"],
+    extraInputs: [{ label: "Molecules of each spike-in", formats: ["tsv", "csv"] }],
+    install: {
+      conda: "conda install -c conda-forge -c bioconda bioconductor-basics",
+      docker: "docker pull quay.io/biocontainers/bioconductor-basics:<tag>",
+      source: "https://bioconductor.org/packages/BASiCS",
+    },
+    settings: [{ setting: MCMC_ITERATIONS, text: "{value}" }],
+    command:
+      "Rscript basics_run.R {in} {ref} {set.mcmcIterations} {out}",
+    script: { name: "basics_run.R", code: `
+# Separates the cell-to-cell noise of a gene from its mean level, using spike-ins.
+# Usage: basics_run.R counts spikes.tsv iterations out
+suppressMessages({library(BASiCS); library(SingleCellExperiment)})
+a <- commandArgs(trailingOnly = TRUE)
+countPath <- a[1]; spikePath <- a[2]; iterations <- a[3]; outPath <- a[4]
+readSize <- function(x) {
+  x <- trimws(x); mult <- c(k = 1e3, K = 1e3, m = 1e6, M = 1e6)
+  last <- substr(x, nchar(x), nchar(x))
+  if (last %in% names(mult)) round(as.numeric(substr(x, 1, nchar(x) - 1)) * mult[[last]])
+  else round(as.numeric(x))
+}
+n <- readSize(iterations)
+sep <- if (grepl("\\\\.(tsv|txt)$", countPath)) "\\t" else ","
+d <- read.delim(countPath, sep = sep, row.names = 1, check.names = FALSE)
+m <- as.matrix(d); mode(m) <- "integer"
+cat("Rows:", nrow(m), " cells:", ncol(m), "\\n")
+spikeTable <- NULL
+if (length(a) >= 2 && nzchar(spikePath) && file.exists(spikePath)) {
+  s <- read.delim(spikePath, sep = "\\t", check.names = FALSE)
+  if (ncol(s) < 2) stop("The spike-in file needs a name column and a column of molecules.")
+  spikeTable <- data.frame(name = as.character(s[[1]]), molecules = as.numeric(s[[2]]))
+  spikeTable <- spikeTable[spikeTable$name %in% rownames(m), ]
+}
+if (is.null(spikeTable) || nrow(spikeTable) < 2) {
+  stop("BASiCS needs the spike-ins and the number of molecules added to each cell.")
+}
+isSpike <- rownames(m) %in% spikeTable$name
+cat("Spike-ins found:", sum(isSpike), "\\n")
+sce <- SingleCellExperiment(assays = list(counts = m[!isSpike, , drop = FALSE]))
+altExp(sce, "spike-ins") <- SummarizedExperiment(
+  assays = list(counts = m[isSpike, , drop = FALSE]))
+rowData(altExp(sce, "spike-ins")) <- spikeTable[match(rownames(altExp(sce, "spike-ins")),
+                                                      spikeTable$name), ]
+set.seed(1)
+# the chain is short on purpose: a real study runs far more iterations
+fit <- BASiCS_MCMC(sce, N = n, Thin = max(2, round(n / 100)), Burn = max(2, round(n / 2)),
+                   WithSpikes = TRUE, Regression = TRUE, PrintProgress = FALSE)
+sum <- Summary(fit)
+mu <- displaySummaryBASiCS(sum, "mu")
+delta <- displaySummaryBASiCS(sum, "delta")
+epsilon <- displaySummaryBASiCS(sum, "epsilon")
+res <- data.frame(gene = rownames(mu), mean = round(mu[, 1], 4),
+                  overdispersion = round(delta[, 1], 4),
+                  residual_overdispersion = round(epsilon[, 1], 4))
+res <- res[order(-res$residual_overdispersion), ]
+write.table(res, outPath, sep = "\\t", quote = FALSE, row.names = FALSE)
+cat("Genes summarised:", nrow(res), "\\n")
+print(utils::head(res, 5), row.names = FALSE)
+` },
+    license: "GPL-3",
+    language: "R",
+    homepage: "https://bioconductor.org/packages/BASiCS",
+    citation: "Vallejos C.A. et al. (2015) BASiCS: Bayesian analysis of single-cell sequencing data. PLoS Computational Biology 11(6):e1004333.",
+    popularity: 236,
+  },
+  {
+    id: "fateid",
+    name: "FateID",
+    dataTypes: ["RNA"],
+    category: "Single cell",
+    summary: "Says, for every cell, which of the mature fates it is already leaning towards.",
+    description:
+      "In a tissue that keeps renewing itself, the interesting cells are the ones that have not committed yet. FateID works backwards from the mature groups: it trains a classifier on the cells that are clearly one fate or the other, then asks of every earlier cell how much it already looks like each of them. The result is a probability per fate and per cell, which can be read along a trajectory. Give a table of counts and the cluster of each cell; the largest cluster is taken as the starting population and the others as the fates.",
+    inputs: ["expression-matrix", "tsv", "csv"],
+    outputs: ["tsv"],
+    extraInputs: [{ label: "Cluster of each cell", formats: ["tsv", "csv"] }],
+    install: {
+      conda: "conda install -c conda-forge -c bioconda r-fateid",
+      docker: "docker pull quay.io/biocontainers/r-fateid:<tag>",
+      source: "https://github.com/dgrun/FateID",
+    },
+    command:
+      "Rscript fateid_run.R {in} {ref} {out}",
+    script: { name: "fateid_run.R", code: `
+# Says, for every cell, which of the mature fates it is already leaning towards.
+# Usage: fateid_run.R counts clusters.tsv out
+suppressMessages(library(FateID))
+a <- commandArgs(trailingOnly = TRUE)
+countPath <- a[1]; clusterPath <- a[2]; outPath <- a[3]
+sep <- if (grepl("\\\\.(tsv|txt)$", countPath)) "\\t" else ","
+d <- read.delim(countPath, sep = sep, row.names = 1, check.names = FALSE)
+x <- as.data.frame(d)
+cl <- read.delim(clusterPath, sep = "\\t", check.names = FALSE)
+if (ncol(cl) < 2) stop("The cluster file needs a cell column and a cluster column.")
+names(cl)[1:2] <- c("cell", "cluster")
+cl <- cl[match(colnames(x), as.character(cl$cell)), ]
+if (any(is.na(cl$cluster))) stop("Every cell of the table needs a cluster.")
+y <- as.numeric(factor(cl$cluster))
+names(y) <- colnames(x)
+levels <- levels(factor(cl$cluster))
+cat("Cells:", ncol(x), " clusters:", length(levels), "\\n")
+# the mature fates are the clusters holding the fewest cells in common with the rest:
+# here every cluster but the largest one is treated as a target
+sizes <- table(y)
+targets <- as.numeric(names(sizes)[names(sizes) != names(which.max(sizes))])
+cat("Target clusters:", paste(levels[targets], collapse = ", "), "\\n")
+set.seed(1)
+fb <- fateBias(x, y, targets, minnr = 5, minnrh = 10, nbfactor = 5, use.dist = FALSE,
+               seed = 1, nbtree = 100)
+p <- as.data.frame(fb$probs)
+res <- data.frame(cell = rownames(p), cluster = levels[y[rownames(p)]])
+for (t in targets) {
+  res[[paste0("towards_", levels[t])]] <- round(p[[paste0("t", t)]], 4)
+}
+res$leaning <- levels[targets][apply(p[, paste0("t", targets), drop = FALSE], 1, which.max)]
+write.table(res, outPath, sep = "\\t", quote = FALSE, row.names = FALSE)
+cat("Cells with a fate bias:", nrow(res), "\\n")
+print(utils::head(res, 5), row.names = FALSE)
+` },
+    license: "GPL-3",
+    language: "R",
+    homepage: "https://github.com/dgrun/FateID",
+    citation: "Herman J.S. et al. (2018) FateID infers cell fate bias in multipotent progenitors from single-cell RNA-seq data. Nature Methods 15(5):379-386.",
+    popularity: 216,
+  },
+  {
+    id: "sartools",
+    name: "SARTools",
+    dataTypes: ["RNA"],
+    category: "Differential expression",
+    summary: "Runs the whole differential expression analysis the way a laboratory would.",
+    description:
+      "SARTools wraps DESeq2 and edgeR in the sequence a careful analysis follows: it checks the counts, normalises them, fits the model, and reports every gene with its fold change and its corrected p value. Using it rather than calling the engine directly means the same steps, in the same order, for every experiment, which is what makes two analyses comparable. Give a table of raw counts, genes in rows and samples in columns, and a sample sheet holding exactly two conditions.",
+    inputs: ["expression-matrix", "tsv", "csv"],
+    outputs: ["tsv"],
+    extraInputs: [{ label: "Sample sheet with the condition of each sample", formats: ["tsv", "csv"] }],
+    install: {
+      conda: "conda install -c conda-forge -c bioconda r-sartools",
+      docker: "docker pull quay.io/biocontainers/r-sartools:<tag>",
+      source: "https://github.com/PF2-pasteur-fr/SARTools",
+    },
+    settings: [{ setting: COUNT_TEST_ENGINE, text: "{value}" }],
+    command:
+      "Rscript sartools_run.R {in} {ref} {set.countTestEngine} {out}",
+    script: { name: "sartools_run.R", code: `
+# Runs the whole differential expression analysis and writes the report of the run.
+# Usage: sartools_run.R counts sheet.tsv engine out
+suppressMessages(library(SARTools))
+a <- commandArgs(trailingOnly = TRUE)
+countPath <- a[1]; sheetPath <- a[2]; engine <- tolower(a[3]); outPath <- a[4]
+sep <- if (grepl("\\\\.(tsv|txt)$", countPath)) "\\t" else ","
+d <- read.delim(countPath, sep = sep, row.names = 1, check.names = FALSE)
+m <- as.matrix(d); mode(m) <- "integer"
+sheet <- read.delim(sheetPath, sep = "\\t", check.names = FALSE)
+if (!"sample" %in% colnames(sheet)) stop("The sample sheet needs a sample column.")
+grpCol <- setdiff(colnames(sheet), c("sample", "file"))[1]
+if (is.na(grpCol)) stop("The sample sheet needs a column of conditions beside sample.")
+sheet <- sheet[match(colnames(m), as.character(sheet$sample)), ]
+if (any(is.na(sheet[[grpCol]]))) stop("Every sample of the table needs a condition.")
+cat("Genes:", nrow(m), " samples:", ncol(m), "\\n")
+# SARTools reads one count file per sample, so the table is written out that way
+dir.create("sartools_counts", showWarnings = FALSE)
+for (s in colnames(m)) {
+  write.table(data.frame(rownames(m), m[, s]), file.path("sartools_counts", paste0(s, ".txt")),
+              sep = "\\t", quote = FALSE, row.names = FALSE, col.names = FALSE)
+}
+target <- data.frame(label = colnames(m), files = paste0(colnames(m), ".txt"),
+                     group = factor(as.character(sheet[[grpCol]])))
+write.table(target, "sartools_target.txt", sep = "\\t", quote = FALSE, row.names = FALSE)
+conditions <- levels(target$group)
+if (length(conditions) != 2) stop("The sheet has to hold exactly two conditions.")
+reference <- conditions[1]
+cat("Conditions:", paste(conditions, collapse = " against "), "; reference", reference, "\\n")
+counts <- loadCountData(target = target, rawDir = "sartools_counts", skip = 0,
+                        featuresToRemove = NULL)
+# edgeRD is edgeR with the dispersion estimated gene by gene
+if (engine %in% c("edger", "edgerd")) {
+  out <- run.edgeR(counts = counts, target = target, varInt = "group",
+                   condRef = reference, cpmCutoff = 1, normalizationMethod = "TMM",
+                   pAdjustMethod = "BH")
+  # with export = FALSE the function returns one table per comparison, and nothing else
+  tables <- exportResults.edgeR(out, group = target$group, counts = counts, alpha = 0.05,
+                                export = FALSE)
+} else {
+  # run.DESeq2 takes no reference argument: it uses the first level of the factor
+  out <- run.DESeq2(counts = counts, target = target, varInt = "group",
+                    fitType = "parametric", cooksCutoff = TRUE,
+                    independentFiltering = TRUE, alpha = 0.05, pAdjustMethod = "BH",
+                    locfunc = "median")
+  tables <- exportResults.DESeq2(out, group = target$group, alpha = 0.05,
+                                 export = FALSE)
+}
+tb <- as.data.frame(tables[[1]])
+# the identifier sits in an Id column, not in the row names
+res <- data.frame(gene = if ("Id" %in% colnames(tb)) as.character(tb$Id) else rownames(tb),
+                  baseMean = round(tb$baseMean, 3),
+                  log2FoldChange = round(tb$log2FoldChange, 4),
+                  pValue = signif(tb$pvalue, 4), fdr = signif(tb$padj, 4))
+res <- res[order(res$fdr, na.last = TRUE), ]
+write.table(res, outPath, sep = "\\t", quote = FALSE, row.names = FALSE)
+cat("Genes under an FDR of 0.05:", sum(res$fdr < 0.05, na.rm = TRUE), "\\n")
+print(utils::head(res, 5), row.names = FALSE)
+` },
+    license: "GPL-2.0-or-later",
+    language: "R",
+    homepage: "https://github.com/PF2-pasteur-fr/SARTools",
+    citation: "Varet H. et al. (2016) SARTools: a DESeq2- and edgeR-based R pipeline for comprehensive differential analysis of RNA-seq data. PLoS ONE 11(6):e0157022.",
+    popularity: 202,
+  },
+  {
+    id: "erccdashboard",
+    name: "erccdashboard",
+    dataTypes: ["RNA"],
+    category: "Quality control",
+    summary: "Measures what the spike-in controls say about the sensitivity of the experiment.",
+    description:
+      "The spike-in controls are added to every sample at known amounts and in known ratios between the two mixes, so they are the only part of an experiment whose answer is known in advance. erccdashboard reads them and says what the experiment could actually see: the ratio it recovers between the two mixes, how well it separates a true change from no change at each ratio, and the smallest count at which a change of a given size starts being detected. Give a table of counts whose spike-in rows are named ERCC- and a sample sheet with two conditions.",
+    inputs: ["expression-matrix", "tsv", "csv"],
+    outputs: ["tsv"],
+    extraInputs: [{ label: "Sample sheet with the mix of each sample", formats: ["tsv", "csv"] }],
+    install: {
+      conda: "conda install -c conda-forge -c bioconda bioconductor-erccdashboard",
+      docker: "docker pull quay.io/biocontainers/bioconductor-erccdashboard:<tag>",
+      source: "https://bioconductor.org/packages/erccdashboard",
+    },
+    command:
+      "Rscript erccdashboard_run.R {in} {ref} {out}",
+    script: { name: "erccdashboard_run.R", code: `
+# Measures what the spike-in controls say about the sensitivity of the experiment.
+# Usage: erccdashboard_run.R counts sheet.tsv out
+suppressMessages(library(erccdashboard))
+a <- commandArgs(trailingOnly = TRUE)
+countPath <- a[1]; sheetPath <- a[2]; outPath <- a[3]
+sep <- if (grepl("\\\\.(tsv|txt)$", countPath)) "\\t" else ","
+d <- read.delim(countPath, sep = sep, check.names = FALSE)
+names(d)[1] <- "Feature"
+spikes <- grepl("^ERCC-", d$Feature)
+if (sum(spikes) < 20) stop("The table holds no ERCC spike-in rows (names starting with ERCC-).")
+cat("Rows:", nrow(d), " spike-in rows:", sum(spikes), "\\n")
+sheet <- read.delim(sheetPath, sep = "\\t", check.names = FALSE)
+if (!"sample" %in% colnames(sheet)) stop("The sample sheet needs a sample column.")
+grpCol <- setdiff(colnames(sheet), c("sample", "file"))[1]
+if (is.na(grpCol)) stop("The sample sheet needs a column of conditions beside sample.")
+sheet <- sheet[match(setdiff(colnames(d), "Feature"), as.character(sheet$sample)), ]
+conditions <- unique(as.character(sheet[[grpCol]]))
+if (length(conditions) != 2) stop("The sheet has to hold exactly two conditions.")
+# the package names the samples after the two mixes it compares
+mixA <- conditions[1]; mixB <- conditions[2]
+newNames <- c("Feature")
+counters <- c(0, 0)
+for (i in seq_len(nrow(sheet))) {
+  if (as.character(sheet[[grpCol]][i]) == mixA) {
+    counters[1] <- counters[1] + 1
+    newNames <- c(newNames, paste0(mixA, "_", counters[1]))
+  } else {
+    counters[2] <- counters[2] + 1
+    newNames <- c(newNames, paste0(mixB, "_", counters[2]))
+  }
+}
+names(d) <- newNames
+cat("Conditions:", mixA, "against", mixB, "\\n")
+# geneExprTest keeps its p values in files named after the root, and reuses them:
+# an old run would otherwise be read back instead of this one
+for (f in list.files(".", pattern = "^ercc\\\\.", full.names = TRUE)) file.remove(f)
+exDat <- initDat(datType = "count", isNorm = FALSE, exTable = d,
+                 filenameRoot = "ercc", sample1Name = mixA, sample2Name = mixB,
+                 erccmix = "RatioPair", erccdilution = 1, spikeVol = 1,
+                 totalRNAmass = 1, choseFDR = 0.05)
+exDat <- est_r_m(exDat)
+exDat <- dynRangePlot(exDat)
+exDat <- geneExprTest(exDat)
+exDat <- erccROC(exDat)
+exDat <- estLODR(exDat, kind = "ERCC", prob = 0.9)
+res <- data.frame(measure = character(), value = character())
+add <- function(k, v) res[nrow(res) + 1, ] <<- c(k, as.character(v))
+add("spike-in rows", sum(spikes))
+add("mixture ratio estimated (r_m)", round(2 ^ exDat$Results$r_m.res$r_m.mn, 4))
+auc <- exDat$Results$AUCdat
+for (i in seq_len(nrow(auc))) add(paste("AUC for a true ratio of", auc$Ratio[i]), paste0(round(auc$AUC[i], 4), " (", auc$Detected[i], " of ", auc$Spiked[i], " detected)"))
+# the table of the smallest count detected is kept under a name that varies by version
+lodr <- NULL
+for (n in names(exDat$Results)) {
+  v <- exDat$Results[[n]]
+  if (is.data.frame(v) && "Ratio" %in% colnames(v) &&
+      any(grepl("LODR|Estimate", colnames(v)))) lodr <- v
+}
+if (!is.null(lodr)) {
+  col <- grep("LODR|Estimate", colnames(lodr), value = TRUE)[1]
+  for (i in seq_len(nrow(lodr))) {
+    add(paste("smallest count detected for a ratio of", lodr$Ratio[i]), lodr[[col]][i])
+  }
+}
+write.table(res, outPath, sep = "\\t", quote = FALSE, row.names = FALSE)
+print(res, row.names = FALSE)
+` },
+    license: "GPL (>=2)",
+    language: "R",
+    homepage: "https://bioconductor.org/packages/erccdashboard",
+    citation: "Munro S.A. et al. (2014) Assessing technical performance in differential gene expression experiments with external spike-in RNA control ratio mixtures. Nature Communications 5:5125.",
+    popularity: 114,
+  },
+  {
+    id: "dnashaper",
+    name: "DNAshapeR",
+    dataTypes: ["DNA"],
+    category: "Sequence processing",
+    summary: "Predicts the shape of the double helix along every sequence given.",
+    description:
+      "Two sequences can carry the same letters in different order and present a very different surface to a protein. DNAshapeR predicts, base by base, the width of the minor groove, the twist and roll between the bases, the propeller twist and the electrostatic potential, from the tables built on molecular simulations. Those values explain binding that the letters alone miss, and they can be fed to a model as features. Give the sequences in a FASTA, usually the peaks of an experiment widened to a fixed size.",
+    inputs: ["fasta"],
+    outputs: ["tsv"],
+    install: {
+      conda: "conda install -c conda-forge -c bioconda bioconductor-dnashaper",
+      docker: "docker pull quay.io/biocontainers/bioconductor-dnashaper:<tag>",
+      source: "https://bioconductor.org/packages/DNAshapeR",
+    },
+    command:
+      "Rscript dnashaper_run.R {in} {out}",
+    script: { name: "dnashaper_run.R", code: `
+# Predicts the shape of the double helix along every sequence given.
+# Usage: dnashaper_run.R sequences.fa out
+suppressMessages(library(DNAshapeR))
+a <- commandArgs(trailingOnly = TRUE)
+faPath <- a[1]; outPath <- a[2]
+# the tool writes one file per feature beside the FASTA, so it works on a copy
+work <- file.path(getwd(), "dnashape_input.fa")
+file.copy(faPath, work, overwrite = TRUE)
+pred <- getShape(work)
+features <- names(pred)
+cat("Features predicted:", paste(features, collapse = ", "), "\\n")
+# the matrices are numbered, so the names are read back from the FASTA itself
+fa <- readLines(work)
+names <- sub("^>", "", fa[grepl("^>", fa)])
+if (length(names) != nrow(pred[[1]])) names <- as.character(seq_len(nrow(pred[[1]])))
+rows <- list()
+for (f in features) {
+  m <- pred[[f]]
+  rows[[f]] <- rowMeans(m, na.rm = TRUE)
+}
+res <- data.frame(sequence = names)
+for (f in features) res[[f]] <- round(rows[[f]], 4)
+write.table(res, outPath, sep = "\\t", quote = FALSE, row.names = FALSE)
+# the value of every position is written too, so a region can be looked at on its own
+long <- NULL
+for (f in features) {
+  m <- pred[[f]]
+  long <- rbind(long, data.frame(sequence = rep(names, ncol(m)),
+                                 position = rep(seq_len(ncol(m)), each = nrow(m)),
+                                 feature = f, value = round(as.vector(m), 4)))
+}
+write.table(long, sub("\\\\.(tsv|txt)$", "_positions.tsv", outPath), sep = "\\t",
+            quote = FALSE, row.names = FALSE)
+cat("Sequences:", nrow(res), "\\n")
+print(utils::head(res, 4), row.names = FALSE)
+` },
+    license: "GPL-2",
+    language: "R",
+    homepage: "https://bioconductor.org/packages/DNAshapeR",
+    citation: "Chiu T.-P. et al. (2016) DNAshapeR: an R/Bioconductor package for DNA shape prediction and feature encoding. Bioinformatics 32(8):1211-1213.",
+    popularity: 157,
+  },
+  {
+    id: "hicrep",
+    name: "hicrep",
+    dataTypes: ["DNA"],
+    category: "Genome arithmetic",
+    summary: "Says how alike two contact maps are, which is what tells a replicate from another condition.",
+    description:
+      "A plain correlation between two Hi-C maps is almost always high, because both are dominated by the fact that near regions touch more often. hicrep compares the two maps distance by distance, smooths them first, and weighs each distance by how much signal it carries. The number it gives behaves like a correlation but separates replicates of the same sample from maps of different conditions, which a plain correlation does not. Give the two maps as tables of pairs, with the chromosome, the two positions and the count.",
+    inputs: ["tsv", "csv"],
+    outputs: ["tsv"],
+    extraInputs: [{ label: "Second contact map", formats: ["tsv", "csv"] }],
+    install: {
+      conda: "conda install -c conda-forge -c bioconda bioconductor-hicrep",
+      docker: "docker pull quay.io/biocontainers/bioconductor-hicrep:<tag>",
+      source: "https://bioconductor.org/packages/hicrep",
+    },
+    settings: [{ setting: BIN_RESOLUTION, text: "{value}" }, { setting: CONTACT_DISTANCE, text: "{value}" }],
+    command:
+      "Rscript hicrep_run.R {in} {ref} {set.binResolution} {set.contactDistance} {out}",
+    script: { name: "hicrep_run.R", code: `
+# Says how alike two contact maps are, which is what tells a replicate from another condition.
+# Usage: hicrep_run.R first.tsv second.tsv resolution maxDistance out
+suppressMessages(library(hicrep))
+a <- commandArgs(trailingOnly = TRUE)
+firstPath <- a[1]; secondPath <- a[2]; resolution <- a[3]; maxDist <- a[4]; outPath <- a[5]
+readSize <- function(x) {
+  x <- trimws(x); mult <- c(k = 1e3, K = 1e3, m = 1e6, M = 1e6)
+  last <- substr(x, nchar(x), nchar(x))
+  if (last %in% names(mult)) round(as.numeric(substr(x, 1, nchar(x) - 1)) * mult[[last]])
+  else round(as.numeric(x))
+}
+resol <- readSize(resolution); maxD <- readSize(maxDist)
+# hicrep reads three BED columns followed by the square matrix, so a list of pairs
+# has to be spread out first
+dense <- function(path) {
+  d <- read.delim(path, header = TRUE, check.names = FALSE)
+  if (ncol(d) < 4) stop("A contact file needs a chromosome, two positions and a count.")
+  names(d)[1:4] <- c("chrom", "start1", "start2", "count")
+  chrom <- as.character(d$chrom[1])
+  n <- max(d$start1, d$start2) / resol + 1
+  m <- matrix(0, n, n)
+  i <- d$start1 / resol + 1
+  j <- d$start2 / resol + 1
+  m[cbind(i, j)] <- d$count
+  m[cbind(j, i)] <- d$count
+  cbind(data.frame(chrom = chrom, start = (seq_len(n) - 1) * resol,
+                   end = seq_len(n) * resol), as.data.frame(m))
+}
+one <- dense(firstPath)
+two <- dense(secondPath)
+if (nrow(one) != nrow(two)) stop("The two maps have to hold the same bins.")
+cat("Bins:", nrow(one), " resolution:", resol, " distance looked at:", maxD, "\\n")
+h <- htrain(one, two, resol = resol, max = maxD, range = 0:5)
+cat("Smoothing chosen:", h, "\\n")
+pre <- prep(one, two, resol = resol, h = h, max = maxD)
+scc <- get.scc(pre, resol = resol, max = maxD)
+res <- data.frame(measure = c("smoothing", "stratum-adjusted correlation", "standard deviation"),
+                  value = c(h, round(scc$scc, 4), round(scc$std, 4)))
+write.table(res, outPath, sep = "\\t", quote = FALSE, row.names = FALSE)
+print(res, row.names = FALSE)
+` },
+    license: "GPL-2.0-or-later",
+    language: "R",
+    homepage: "http://bioconductor.org/packages/release/bioc/html/hicrep.html",
+    citation: "Yang T. et al. (2017) HiCRep: assessing the reproducibility of Hi-C data using a stratum-adjusted correlation coefficient. Genome Research 27(11):1939-1949.",
+    popularity: 272,
+  },
+  {
+    id: "customprodb",
+    name: "customProDB",
+    dataTypes: ["DNA", "Proteins"],
+    category: "Peptide identification",
+    summary: "Writes the protein database that matches the variants of this very sample.",
+    description:
+      "A search engine can only find a peptide that is written in the database it is given, so a peptide carrying a variant of the sample is invisible against the reference proteome. customProDB takes the variants called on that sample, places them back on the coding sequences, translates what changes, and writes a FASTA where the variant proteins sit beside the reference ones. Give the variants as a VCF and the folder of annotation tables built for the genome they were called against.",
+    inputs: ["vcf", "bcf"],
+    outputs: ["fasta"],
+    extraInputs: [{ label: "Folder of annotation tables", formats: ["tsv"] }],
+    install: {
+      conda: "conda install -c conda-forge -c bioconda bioconductor-customprodb",
+      docker: "docker pull quay.io/biocontainers/bioconductor-customprodb:<tag>",
+      source: "https://bioconductor.org/packages/customProDB",
+    },
+    command:
+      "Rscript customprodb_run.R {in} {ref} {out}",
+    script: { name: "customprodb_run.R", code: `
+# Writes the protein database that matches the variants of this very sample.
+# Usage: customprodb_run.R variants.vcf annotationFolder out
+suppressMessages({library(customProDB); library(GenomicRanges)})
+a <- commandArgs(trailingOnly = TRUE)
+vcfPath <- a[1]; annoDir <- a[2]; outPath <- a[3]
+if (!dir.exists(annoDir)) {
+  stop("The annotation folder has to hold exon_anno.RData, ids.RData, procodingseq.RData and proseq.RData.")
+}
+need <- c("exon_anno.RData", "ids.RData", "procodingseq.RData", "proseq.RData")
+missing <- need[!file.exists(file.path(annoDir, need))]
+if (length(missing)) stop(paste("The annotation folder is missing", paste(missing, collapse = ", ")))
+for (f in need) load(file.path(annoDir, f))
+cat("Transcripts in the annotation:", nrow(ids), "\\n")
+vcf <- InputVcf(vcfPath)
+sampleName <- names(vcf)[1]
+cat("Variants read for", sampleName, ":", length(vcf[[1]]), "\\n")
+v <- vcf[[1]]
+index <- which(values(v)[["INDEL"]] == TRUE)
+snv <- v[-index]
+if (length(index) == 0) snv <- v
+cat("Substitutions:", length(snv), " insertions and deletions:", length(index), "\\n")
+post <- Positionincoding(snv, exon)
+written <- 0
+if (!is.null(post) && nrow(post) > 0) {
+  txlist <- unique(post[, "txid"])
+  cat("Transcripts touched:", length(txlist), "\\n")
+  coding <- procodingseq[procodingseq[, "tx_id"] %in% txlist, ]
+  mtab <- aaVariation(post, coding)
+  OutputVarproseq(mtab, proteinseq, outPath, ids, lablersid = FALSE,
+                  RPKM = NULL, filter = FALSE)
+  fa <- readLines(outPath)
+  written <- sum(grepl("^>", fa))
+  cat("Protein entries written:", written, "\\n")
+  summary <- data.frame(measure = c("variants read", "substitutions", "transcripts touched",
+                                    "amino acid changes", "protein entries written"),
+                        value = c(length(v), length(snv), length(txlist),
+                                  sum(mtab$vartype == "non-synonymous", na.rm = TRUE), written))
+} else {
+  summary <- data.frame(measure = "variants in coding regions", value = 0)
+}
+write.table(summary, sub("\\\\.(fasta|fa)$", "_summary.tsv", outPath), sep = "\\t",
+            quote = FALSE, row.names = FALSE)
+print(summary, row.names = FALSE)
+` },
+    license: "Artistic-2.0",
+    language: "R",
+    homepage: "https://bioconductor.org/packages/customProDB",
+    citation: "Wang X. and Zhang B. (2013) customProDB: an R package to generate customized protein databases from RNA-Seq data for proteomics search. Bioinformatics 29(24):3235-3237.",
+    popularity: 140,
+  },
+  {
+    id: "globalancova",
+    name: "GlobalAncova",
+    dataTypes: ["RNA", "Proteins"],
+    category: "Functional analysis",
+    summary: "Tests whole gene sets at once, instead of testing every gene on its own.",
+    description:
+      "Testing thousands of genes and then asking which pathways the significant ones belong to loses the sets whose genes each move a little. GlobalAncova turns the question round: it asks of a set, as a whole, whether the group explains any of its expression, in a single linear model. A set of fifty genes that all shift slightly can come out significant while none of its genes would on its own. Give a table of expression, a sample sheet with the groups, and the sets as a GMT file.",
+    inputs: ["expression-matrix", "tsv", "csv"],
+    outputs: ["tsv"],
+    extraInputs: [{ label: "Sample sheet with the group of each sample", formats: ["tsv", "csv"] }, { label: "Gene sets", formats: ["gmt"] }],
+    install: {
+      conda: "conda install -c conda-forge -c bioconda bioconductor-globalancova",
+      docker: "docker pull quay.io/biocontainers/bioconductor-globalancova:<tag>",
+      source: "https://bioconductor.org/packages/GlobalAncova",
+    },
+    command:
+      "Rscript globalancova_run.R {in} {ref} {annot} {out}",
+    script: { name: "globalancova_run.R", code: `
+# Tests whole gene sets at once, instead of testing every gene on its own.
+# Usage: globalancova_run.R counts sheet.tsv sets.gmt out
+suppressMessages(library(GlobalAncova))
+a <- commandArgs(trailingOnly = TRUE)
+countPath <- a[1]; sheetPath <- a[2]; setPath <- a[3]; outPath <- a[4]
+sep <- if (grepl("\\\\.(tsv|txt)$", countPath)) "\\t" else ","
+d <- read.delim(countPath, sep = sep, row.names = 1, check.names = FALSE)
+m <- as.matrix(d); mode(m) <- "numeric"
+if (max(m, na.rm = TRUE) > 50) {
+  cat("The values look like counts, so each column is scaled to its total and logged.\\n")
+  tot <- colSums(m); tot[tot == 0] <- 1
+  m <- log2(t(t(m) / tot) * mean(tot) + 1)
+}
+sheet <- read.delim(sheetPath, sep = "\\t", check.names = FALSE)
+if (!"sample" %in% colnames(sheet)) stop("The sample sheet needs a sample column.")
+grpCol <- setdiff(colnames(sheet), c("sample", "file"))[1]
+if (is.na(grpCol)) stop("The sample sheet needs a column of groups beside sample.")
+sheet <- sheet[match(colnames(m), as.character(sheet$sample)), ]
+group <- factor(as.character(sheet[[grpCol]]))
+cat("Genes:", nrow(m), " samples:", ncol(m), " groups:", paste(levels(group), collapse = ", "), "\\n")
+lines <- strsplit(readLines(setPath), "\\t")
+sets <- list()
+for (l in lines) {
+  if (length(l) < 3) next
+  genes <- intersect(l[-c(1, 2)], rownames(m))
+  if (length(genes) >= 2) sets[[l[1]]] <- genes
+}
+if (!length(sets)) stop("None of the gene sets holds two genes of the table.")
+cat("Gene sets tested:", length(sets), "\\n")
+pheno <- data.frame(group = group)
+res <- GlobalAncova(xx = m, group = group, test.genes = sets, method = "approx",
+                    perm = 1000)
+out <- data.frame(set = rownames(res), genes = vapply(sets[rownames(res)], length, 1L),
+                  statistic = round(res[, "F.value"], 4),
+                  pValue = signif(res[, "p.approx"], 4))
+out <- out[order(out$pValue), ]
+write.table(out, outPath, sep = "\\t", quote = FALSE, row.names = FALSE)
+print(out, row.names = FALSE)
+` },
+    license: "GPL-2.0-or-later",
+    language: "R",
+    homepage: "https://bioconductor.org/packages/GlobalAncova",
+    citation: "Hummel M. et al. (2008) GlobalANCOVA: exploration and assessment of gene group effects. Bioinformatics 24(1):78-85.",
+    popularity: 94,
+  },
+  {
+    id: "rtn",
+    name: "RTN",
+    dataTypes: ["RNA"],
+    category: "Pathway analysis",
+    summary: "Builds the network of a set of regulators and the targets they drive.",
+    description:
+      "A transcription factor leaves its mark in the data as a group of genes that move with it across the samples. RTN measures that association for every regulator given, keeps what survives permutation and resampling, and then drops the targets that two regulators only seem to share because they explain each other, which is what makes the result a network rather than a list of correlations. Give a table of expression over many samples, the more the steadier, and the list of regulators to test.",
+    inputs: ["expression-matrix", "tsv", "csv"],
+    outputs: ["tsv"],
+    extraInputs: [{ label: "List of regulators", formats: ["tsv", "csv"] }],
+    install: {
+      conda: "conda install -c conda-forge -c bioconda bioconductor-rtn",
+      docker: "docker pull quay.io/biocontainers/bioconductor-rtn:<tag>",
+      source: "https://bioconductor.org/packages/RTN",
+    },
+    settings: [{ setting: PERMUTATIONS, text: "{value}" }],
+    command:
+      "Rscript rtn_run.R {in} {ref} {set.permutations} {out}",
+    script: { name: "rtn_run.R", code: `
+# Builds the network of a set of regulators and the targets they drive.
+# Usage: rtn_run.R expression regulators.txt permutations out
+suppressMessages({library(RTN); library(snow)})
+a <- commandArgs(trailingOnly = TRUE)
+exprPath <- a[1]; regPath <- a[2]; permutations <- a[3]; outPath <- a[4]
+readSize <- function(x) {
+  x <- trimws(x); mult <- c(k = 1e3, K = 1e3, m = 1e6, M = 1e6)
+  last <- substr(x, nchar(x), nchar(x))
+  if (last %in% names(mult)) round(as.numeric(substr(x, 1, nchar(x) - 1)) * mult[[last]])
+  else round(as.numeric(x))
+}
+nperm <- readSize(permutations)
+sep <- if (grepl("\\\\.(tsv|txt)$", exprPath)) "\\t" else ","
+d <- read.delim(exprPath, sep = sep, row.names = 1, check.names = FALSE)
+m <- as.matrix(d); mode(m) <- "numeric"
+if (max(m, na.rm = TRUE) > 50) {
+  cat("The values look like counts, so each column is scaled to its total and logged.\\n")
+  tot <- colSums(m); tot[tot == 0] <- 1
+  m <- log2(t(t(m) / tot) * mean(tot) + 1)
+}
+regulators <- trimws(readLines(regPath))
+regulators <- intersect(regulators[nzchar(regulators)], rownames(m))
+if (!length(regulators)) stop("None of the regulators given is a row of the table.")
+cat("Genes:", nrow(m), " samples:", ncol(m), " regulators:", length(regulators), "\\n")
+rowAnnotation <- data.frame(PROBEID = rownames(m), SYMBOL = rownames(m),
+                            stringsAsFactors = FALSE)
+rtni <- tni.constructor(expData = m, regulatoryElements = regulators,
+                        rowAnnotation = rowAnnotation)
+rtni <- tni.permutation(rtni, nPermutations = nperm, pValueCutoff = 0.01, verbose = FALSE)
+rtni <- tni.bootstrap(rtni, nBootstraps = 50, verbose = FALSE)
+# the three-way filter drops a target that two regulators explain through each other
+rtni <- tni.dpi.filter(rtni, verbose = FALSE)
+net <- tni.get(rtni, what = "refregulons")
+edges <- tni.get(rtni, what = "tnet")
+rows <- NULL
+for (r in names(net)) {
+  for (t in net[[r]]) {
+    rows <- rbind(rows, data.frame(regulator = r, target = t,
+                                   strength = round(edges[t, r], 4)))
+  }
+}
+if (is.null(rows)) rows <- data.frame(regulator = character(), target = character(),
+                                      strength = numeric())
+rows <- rows[order(rows$regulator, -abs(rows$strength)), ]
+write.table(rows, outPath, sep = "\\t", quote = FALSE, row.names = FALSE)
+cat("Edges kept:", nrow(rows), "\\n")
+print(table(rows$regulator))
+` },
+    license: "Artistic-2.0",
+    language: "R",
+    homepage: "https://bioconductor.org/packages/RTN",
+    citation: "Fletcher M.N.C. et al. (2013) Master regulators of FGFR2 signalling and breast cancer risk. Nature Communications 4:2464.",
+    popularity: 211,
+  },
+  {
+    id: "readqpcr",
+    name: "ReadqPCR",
+    dataTypes: ["RNA"],
+    category: "Quantification",
+    summary: "Reads a qPCR plate and gathers the replicates of every sample and target.",
+    description:
+      "A qPCR run comes out of the machine as a long list of wells, with the technical replicates of each sample and target spread through it. ReadqPCR reads that list into one object, keeps the replicates together, and gives the cycle of every well back in order, so the averaging and the spread of the replicates can be seen before anything is normalised. Give a table with three columns: the sample, the target and the cycle of each well.",
+    inputs: ["tsv", "csv"],
+    outputs: ["tsv"],
+    install: {
+      conda: "conda install -c conda-forge -c bioconda bioconductor-readqpcr",
+      docker: "docker pull quay.io/biocontainers/bioconductor-readqpcr:<tag>",
+      source: "https://bioconductor.org/packages/ReadqPCR",
+    },
+    command:
+      "Rscript readqpcr_run.R {in} {out}",
+    script: { name: "readqpcr_run.R", code: `
+# Reads a qPCR plate and gathers the replicates of every sample and target.
+# Usage: readqpcr_run.R plate out
+suppressMessages({library(ReadqPCR); library(Biobase)})
+a <- commandArgs(trailingOnly = TRUE)
+platePath <- a[1]; outPath <- a[2]
+# the reader wants the three columns Sample, Detector and Ct, in that order
+head <- strsplit(readLines(platePath, n = 1), "\\t")[[1]]
+if (length(head) < 3) stop("The plate file needs the columns Sample, Detector and Ct.")
+work <- file.path(getwd(), "qpcr_plate.txt")
+d <- read.delim(platePath, sep = "\\t", check.names = FALSE)
+names(d)[1:3] <- c("Sample", "Detector", "Cq")
+write.table(d[, 1:3], work, sep = "\\t", quote = FALSE, row.names = FALSE)
+set <- read.qPCR(work)
+cat("Samples:", length(sampleNames(set)), " targets:", length(featureNames(set)), "\\n")
+m <- exprs(set)
+res <- NULL
+for (g in rownames(m)) {
+  for (s in colnames(m)) {
+    v <- m[g, s]
+    # a technical replicate becomes its own row named target_TechReps.N
+    res <- rbind(res, data.frame(target = sub("_TechReps\\\\.[0-9]+$", "", g),
+                                 sample = s, cycles = round(v, 3)))
+  }
+}
+# the replicates of a well sit side by side in the object, so they are averaged here
+agg <- aggregate(cycles ~ target + sample, data = res, FUN = function(x) c(mean(x), sd(x), length(x)))
+out <- data.frame(target = agg$target, sample = agg$sample,
+                  mean_cycles = round(agg$cycles[, 1], 3),
+                  sd_cycles = round(agg$cycles[, 2], 3),
+                  replicates = agg$cycles[, 3])
+out <- out[order(out$target, out$sample), ]
+write.table(out, outPath, sep = "\\t", quote = FALSE, row.names = FALSE)
+cat("Rows written:", nrow(out), "\\n")
+print(utils::head(out, 5), row.names = FALSE)
+` },
+    license: "LGPL-3",
+    language: "R",
+    homepage: "https://bioconductor.org/packages/ReadqPCR",
+    citation: "Perkins J.R. et al. (2012) ReadqPCR and NormqPCR: R packages for the reading, quality checking and normalisation of RT-qPCR quantification cycle (Cq) data. BMC Genomics 13:296.",
+    popularity: 215,
+  },
+  {
+    id: "opossom",
+    name: "oposSOM",
+    dataTypes: ["RNA", "Proteins"],
+    category: "Clustering",
+    summary: "Draws every sample as a map of its expression, and names the regions that stand out.",
+    description:
+      "oposSOM trains a self-organising map on the genes, so that genes behaving alike end up next to each other, and then paints every sample on that same grid. Two samples of the same kind give the same picture, and a group of genes switched on together shows up as a bright patch, which the tool reports as a spot with the list of its genes. It is a way of looking at a whole experiment at once before testing anything. Give a table of expression and, if there are groups, the group of each sample.",
+    inputs: ["expression-matrix", "tsv", "csv"],
+    outputs: ["tsv"],
+    extraInputs: [{ label: "Group of each sample", formats: ["tsv", "csv"] }],
+    install: {
+      conda: "conda install -c conda-forge -c bioconda bioconductor-opossom",
+      docker: "docker pull quay.io/biocontainers/bioconductor-opossom:<tag>",
+      source: "https://bioconductor.org/packages/oposSOM",
+    },
+    settings: [{ setting: SOM_GRID, text: "{value}" }],
+    command:
+      "Rscript opossom_run.R {in} {ref} {set.somGrid} {out}",
+    script: { name: "opossom_run.R", code: `
+# Draws every sample as a map of its expression, and names the regions that stand out.
+# Usage: opossom_run.R expression groups.tsv gridSize out
+suppressMessages(library(oposSOM))
+a <- commandArgs(trailingOnly = TRUE)
+exprPath <- a[1]; groupPath <- a[2]; gridSize <- a[3]; outPath <- a[4]
+sep <- if (grepl("\\\\.(tsv|txt)$", exprPath)) "\\t" else ","
+d <- read.delim(exprPath, sep = sep, row.names = 1, check.names = FALSE)
+m <- as.matrix(d); mode(m) <- "numeric"
+if (max(m, na.rm = TRUE) > 50) {
+  cat("The values look like counts, so each column is scaled to its total and logged.\\n")
+  tot <- colSums(m); tot[tot == 0] <- 1
+  m <- log2(t(t(m) / tot) * mean(tot) + 1)
+}
+grid <- as.integer(gridSize)
+if (is.na(grid) || grid < 5) stop("The grid has to be at least 5 by 5.")
+cat("Genes:", nrow(m), " samples:", ncol(m), " grid:", grid, "by", grid, "\\n")
+env <- opossom.new(list(dataset.name = "pipeline", dim.1stLvlSom = grid,
+                        activated.modules = list(reporting = FALSE, primary.analysis = TRUE,
+                                                 sample.similarity.analysis = TRUE,
+                                                 geneset.analysis = FALSE,
+                                                 psf.analysis = FALSE,
+                                                 group.analysis = TRUE,
+                                                 difference.analysis = FALSE)))
+env$indata <- m
+if (nzchar(groupPath) && file.exists(groupPath)) {
+  sheet <- read.delim(groupPath, sep = "\\t", check.names = FALSE)
+  if (ncol(sheet) >= 2) {
+    sheet <- sheet[match(colnames(m), as.character(sheet[[1]])), ]
+    groups <- as.character(sheet[[2]])
+    names(groups) <- colnames(m)
+    env$group.labels <- groups
+    cat("Groups:", paste(unique(groups), collapse = ", "), "\\n")
+  }
+}
+opossom.run(env)
+# every sample becomes a point of the map: the metagenes are what the modules are made of
+meta <- env$metadata
+# the metagenes carry no names, so they are numbered as they sit on the grid
+res <- data.frame(metagene = if (!is.null(rownames(meta))) rownames(meta)
+                             else paste0("M", seq_len(nrow(meta))))
+for (s in colnames(meta)) res[[s]] <- round(meta[, s], 4)
+write.table(res, outPath, sep = "\\t", quote = FALSE, row.names = FALSE)
+cat("Metagenes:", nrow(meta), " samples placed:", ncol(meta), "\\n")
+spots <- env$spot.list.overexpression$spots
+if (length(spots)) {
+  info <- data.frame(spot = names(spots),
+                     metagenes = vapply(spots, function(x) length(x$metagenes), 1L),
+                     genes = vapply(spots, function(x) length(x$genes), 1L))
+  write.table(info, sub("\\\\.(tsv|txt)$", "_spots.tsv", outPath), sep = "\\t",
+              quote = FALSE, row.names = FALSE)
+  genes <- NULL
+  for (n in names(spots)) {
+    g <- spots[[n]]$genes
+    genes <- rbind(genes, data.frame(spot = n, gene = as.character(g)))
+  }
+  write.table(genes, sub("\\\\.(tsv|txt)$", "_spot_genes.tsv", outPath), sep = "\\t",
+              quote = FALSE, row.names = FALSE)
+  cat("Over-expression spots found:", nrow(info), "\\n")
+  print(info, row.names = FALSE)
+}
+` },
+    license: "GPL-2.0-or-later",
+    language: "R",
+    homepage: "https://bioconductor.org/packages/oposSOM",
+    citation: "Loffler-Wirth H. et al. (2015) oposSOM: R-package for high-dimensional portraying of genome-wide expression landscapes on Bioconductor. Bioinformatics 31(19):3225-3227.",
+    popularity: 96,
   },
 ];

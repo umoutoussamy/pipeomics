@@ -548,6 +548,18 @@ export const PIPELINE_READY: Record<string, { testedOn: string; version: string 
   bbcanalyzer: { testedOn: "2026-12-28", version: "1.38.0" },
   genomicinteractions: { testedOn: "2026-12-28", version: "1.42.0" },
   metacoder: { testedOn: "2026-12-28", version: "0.3.9" },
+  // Lot 17 of the complete records (2026-12-28)
+  basics: { testedOn: "2026-12-28", version: "2.18.0" },
+  fateid: { testedOn: "2026-12-28", version: "0.2.2" },
+  sartools: { testedOn: "2026-12-28", version: "1.8.2" },
+  erccdashboard: { testedOn: "2026-12-28", version: "1.40.0" },
+  dnashaper: { testedOn: "2026-12-28", version: "1.18.0" },
+  hicrep: { testedOn: "2026-12-28", version: "1.11.0" },
+  customprodb: { testedOn: "2026-12-28", version: "1.46.0" },
+  globalancova: { testedOn: "2026-12-28", version: "4.24.0" },
+  rtn: { testedOn: "2026-12-28", version: "2.34.1" },
+  readqpcr: { testedOn: "2026-12-28", version: "1.56.0" },
+  opossom: { testedOn: "2026-12-28", version: "2.6.0" },
 };
 
 export function isPipelineReady(id: string): boolean {
