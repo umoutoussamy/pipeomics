@@ -591,7 +591,7 @@ export const tools: Tool[] = [
       docker: "docker pull multiqc/multiqc",
       source: "https://github.com/MultiQC/MultiQC",
     },
-    command: "multiqc . -o multiqc_report",
+    command: "multiqc {logs} -o multiqc_report",
     outputFiles: { html: "multiqc_report/multiqc_report.html" },
     license: "GPL-3.0",
     language: "Python",

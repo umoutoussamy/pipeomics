@@ -1,14 +1,30 @@
 import { converters, getConverter, getFormat, getTool, impossibleReason, formatName } from "./catalog";
 import { settingLabel, settingProblem, settingText, type SettingValues } from "./settings";
-import type { Converter, Setting, Tool, ToolSetting } from "./types";
+import type { Converter, PipelineTemplate, Setting, TemplateLine, Tool, ToolSetting } from "./types";
 
 export type Step =
   | { uid: string; kind: "tool"; toolId: string; output: string; settings?: SettingValues }
   | { uid: string; kind: "converter"; converterId: string; acceptedLoss?: boolean };
 
-export interface Pipeline {
-  input: string;
+/** Steps that follow each other. They may end in branches, which all start from the data of the last step. */
+export interface Line {
   steps: Step[];
+  /** Two or more, or absent. */
+  branches?: Branch[];
+}
+
+export interface Branch extends Line {
+  uid: string;
+  /** Chosen by the user. Without it, the branch is named after its last tool. */
+  name?: string;
+}
+
+/** The analysis can split, and each branch can split once more. */
+export const MAX_DEPTH = 2;
+export const MAX_BRANCHES = 6;
+
+export interface Pipeline extends Line {
+  input: string;
   /** The FASTQ input is paired-end reads, in two files. Single-cell reads always are. */
   paired?: boolean;
   /** Settings that describe the data, for all the steps that use them. */
@@ -19,9 +35,35 @@ export function isPaired(p: Pipeline): boolean {
   return p.input === "cell-reads" || (p.input === "fastq" && !!p.paired);
 }
 
+/** Every line of the pipeline: the shared steps, then each branch followed by its own branches. */
+export function allLines(line: Line): Line[] {
+  return [line, ...(line.branches ?? []).flatMap(allLines)];
+}
+
+/** Every step, in the order in which the script runs them. */
+export function allSteps(line: Line): Step[] {
+  return allLines(line).flatMap((l) => l.steps);
+}
+
+/** The steps that the data goes through before this one. */
+function stepsBefore(line: Line, step: Step): Step[] | null {
+  const i = line.steps.indexOf(step);
+  if (i >= 0) return line.steps.slice(0, i);
+  for (const b of line.branches ?? []) {
+    const before = stepsBefore(b, step);
+    if (before) return [...line.steps, ...before];
+  }
+  return null;
+}
+
+/** The letter of a branch, or its letter and number inside another branch: A, B, A1, A2. */
+export function branchLabel(parent: string, index: number): string {
+  return parent ? `${parent}${index + 1}` : "ABCDEFGHIJ"[index];
+}
+
 /** The pipeline compares samples: its input is a sample sheet, and the steps before the comparison run once per sample. */
 export function comparesSamples(p: Pipeline): boolean {
-  return p.steps.some(isComparison);
+  return allSteps(p).some(isComparison);
 }
 
 function isComparison(step: Step): boolean {
@@ -36,7 +78,7 @@ function pairedCommand(step: Step, twoFiles: boolean): string | undefined {
 
 /** The format that a step receives: that of the last step that changed the data. */
 function incomingFormat(p: Pipeline, step: Step): string {
-  const before = p.steps.slice(0, p.steps.indexOf(step)).filter((s) => !isReportOnly(s));
+  const before = (stepsBefore(p, step) ?? []).filter((s) => !isReportOnly(s));
   return before.length ? stepOutput(before[before.length - 1]) : p.input;
 }
 
@@ -57,7 +99,7 @@ export function stepSettings(p: Pipeline, step: Step): ToolSetting[] {
 
 /** The settings of the whole pipeline: those that describe the data, once each. */
 export function sharedSettings(p: Pipeline): Setting[] {
-  const all = p.steps.flatMap((step) => stepSettings(p, step)).map((s) => s.setting);
+  const all = allSteps(p).flatMap((step) => stepSettings(p, step)).map((s) => s.setting);
   return all.filter((s, i) => s.shared && all.findIndex((o) => o.id === s.id) === i);
 }
 
@@ -68,7 +110,7 @@ export function settingValues(p: Pipeline, step: Step, setting: Setting): Settin
 
 /** The settings that must be corrected before the pipeline can run. */
 export function settingProblems(p: Pipeline): { step: string; label: string; problem: string }[] {
-  return p.steps.flatMap((step) =>
+  return allSteps(p).flatMap((step) =>
     stepSettings(p, step).flatMap(({ setting }) => {
       const problem = settingProblem(setting, settingValues(p, step, setting)?.[setting.id]);
       return problem ? [{ step: stepName(step), label: setting.label, problem }] : [];
@@ -76,16 +118,14 @@ export function settingProblems(p: Pipeline): { step: string; label: string; pro
   );
 }
 
-/** The step that compares the sample with a control, or -1. */
-function controlIndex(p: Pipeline): number {
-  return p.steps.findIndex((step) =>
-    stepSettings(p, step).some(({ setting }) => setting.kind === "control" && settingValues(p, step, setting)?.[setting.id] === "yes"),
-  );
+/** The step compares the sample with a control. */
+function readsControl(p: Pipeline, step: Step): boolean {
+  return stepSettings(p, step).some(({ setting }) => setting.kind === "control" && settingValues(p, step, setting)?.[setting.id] === "yes");
 }
 
 /** The script takes a control sample next to the sample. */
 export function usesControl(p: Pipeline): boolean {
-  return controlIndex(p) >= 0;
+  return allSteps(p).some((step) => readsControl(p, step));
 }
 
 /** How the data coming out of the previous step reaches a given step. */
@@ -136,12 +176,35 @@ export function stepName(step: Step): string {
 }
 
 /**
- * Position of each step as the user counts them: tools are numbered 1, 2, 3…, and a converter
- * has no number of its own. It carries the number of the tool before it (0 at the start).
+ * Position of each step as the user counts them, by uid: tools are numbered 1, 2, 3…, and go on in each branch
+ * with its label (4A, 5A, 4B). A converter has no number of its own. It carries the number of the tool before it.
  */
-export function toolNumbers(steps: Step[]): number[] {
-  let n = 0;
-  return steps.map((s) => (s.kind === "tool" ? ++n : n));
+export function stepNumbers(p: Pipeline): Map<string, string> {
+  const numbers = new Map<string, string>();
+  const go = (line: Line, label: string, from: number) => {
+    let n = from;
+    for (const s of line.steps) numbers.set(s.uid, `${s.kind === "tool" ? ++n : n}${label}`);
+    line.branches?.forEach((b, i) => go(b, branchLabel(label, i), n));
+  };
+  go(p, "", 0);
+  return numbers;
+}
+
+/**
+ * The names of the branches of a line: the user's, or what the last tool that changes the data is for.
+ * Branches of the same kind take the name of that tool instead, so that they can be told apart.
+ */
+export function branchNames(line: Line): string[] {
+  const own = (line.branches ?? []).map((b) => {
+    const tools = b.steps.flatMap((s) => (s.kind === "tool" ? getTool(s.toolId) ?? [] : []));
+    return tools.filter((t) => !t.reportOnly).at(-1) ?? tools.at(-1);
+  });
+  return (line.branches ?? []).map((b, i) => {
+    const tool = own[i];
+    if (b.name?.trim()) return b.name.trim();
+    if (!tool) return "New branch";
+    return own.filter((t) => t?.category === tool.category).length > 1 ? tool.name : tool.category;
+  });
 }
 
 export function isLossy(step: Step): boolean {
@@ -208,57 +271,130 @@ export function analyseLink(format: string, step: Step): Link {
   return { status: "blocked", format, reason };
 }
 
+/** What comes out at the end of a line. */
+export interface Result {
+  /** The uid of the branch. Null for the steps that all the branches share. */
+  branch: string | null;
+  /** A, B, A1… Empty for the shared steps. */
+  label: string;
+  name: string;
+  formats: string[];
+  /** The line goes on in branches: these are the reports it wrote on the way. */
+  onTheWay: boolean;
+}
+
 export interface Analysis {
-  links: Link[];
-  /** Format of the data that continues after each step. */
-  passedOn: string[];
+  /** How the data reaches each step, by its uid. */
+  links: Map<string, Link>;
+  /** Format of the data that continues after each step, by its uid. */
+  passedOn: Map<string, string>;
+  /** Format of the data at the start and at the end of each line, by the uid of the branch ("" for the shared steps). */
+  lines: Map<string, { label: string; name: string; start: string; end: string; ready: boolean }>;
   /** What the pipeline produces: its data, and the reports written along the way. */
   results: string[];
+  resultsByLine: Result[];
+  /** Branches without any step. */
+  emptyBranches: number;
+  /** Every link is compatible, no branch is empty and no setting needs a correction. */
   ready: boolean;
   lossySteps: Step[];
 }
 
+/** What travels along the pipeline, from one step to the next. */
+interface Flow {
+  format: string;
+  /** An earlier tool wrote logs that MultiQC can collect. */
+  logs: boolean;
+  /** The reads travel as two files. */
+  twoFiles: boolean;
+}
+
+function linkTo(p: Pipeline, step: Step, flow: Flow): Link {
+  const { format } = flow;
+  const readsLogs = flow.logs && stepAccepts(step).includes("qc-logs");
+  const oneFileOnly = flow.twoFiles && !readsLogs && !pairedCommand(step, true);
+  const pairMissing = !flow.twoFiles && step.kind === "tool" && !!getTool(step.toolId)?.pairsOnly;
+  const direct: Link = pairMissing
+    ? { status: "blocked", format, reason: `${stepName(step)} joins the two reads of a pair, so it needs two files. ${p.input === "fastq" ? "Set the input to paired reads, and put this step before the reads become one file." : "Start the pipeline from paired reads."}` }
+    : oneFileOnly
+      ? { status: "blocked", format, reason: `${stepName(step)} cannot take paired reads (two files) in the builder yet. Remove this step, or set the input to one file.` }
+      : analyseLink(format, step);
+  // MultiQC collects the logs of all earlier tools, whatever data is being passed on.
+  return direct.status !== "ok" && readsLogs ? { status: "ok", format: "qc-logs" } : direct;
+}
+
+function flowAfter(step: Step, flow: Flow): Flow {
+  const logs = flow.logs || stepOutputs(step).includes("qc-logs");
+  if (isReportOnly(step)) return { ...flow, logs };
+  return { format: stepOutput(step), logs, twoFiles: flow.twoFiles && !!pairedCommand(step, true)?.includes("{out1}") };
+}
+
 export function analyse(p: Pipeline): Analysis {
-  let fmt = p.input;
-  const links: Link[] = [];
-  const passedOn: string[] = [];
-  const reports = new Set<string>();
-  let logs = false; // an earlier tool wrote logs that MultiQC can collect
-  let produced = false; // the data is no longer just the user's input
-  let twoFiles = isPaired(p); // the reads travel as two files
-  for (const step of p.steps) {
-    const readsLogs = logs && stepAccepts(step).includes("qc-logs");
-    const oneFileOnly = twoFiles && !readsLogs && !pairedCommand(step, true);
-    const pairMissing = !twoFiles && step.kind === "tool" && !!getTool(step.toolId)?.pairsOnly;
-    const direct: Link = pairMissing
-      ? { status: "blocked", format: fmt, reason: `${stepName(step)} joins the two reads of a pair, so it needs two files. ${p.input === "fastq" ? "Set the input to paired reads, and put this step before the reads become one file." : "Start the pipeline from paired reads."}` }
-      : oneFileOnly
-      ? { status: "blocked", format: fmt, reason: `${stepName(step)} cannot take paired reads (two files) in the builder yet. Remove this step, or set the input to one file.` }
-      : analyseLink(fmt, step);
-    // MultiQC collects the logs of all earlier tools, whatever data is being passed on.
-    links.push(direct.status !== "ok" && readsLogs ? { status: "ok", format: "qc-logs" } : direct);
-    if (isReportOnly(step)) {
-      reports.add(stepOutputs(step)[0]);
-    } else {
-      fmt = stepOutput(step);
-      produced = true;
-      twoFiles = twoFiles && !!pairedCommand(step, true)?.includes("{out1}");
+  const links: Analysis["links"] = new Map();
+  const passedOn: Analysis["passedOn"] = new Map();
+  const lines: Analysis["lines"] = new Map();
+  const resultsByLine: Result[] = [];
+  let emptyBranches = 0;
+
+  /** Follows one line, then its branches. Tells whether all of them are ready. */
+  const follow = (line: Line, branch: Branch | null, label: string, name: string, start: Flow): boolean => {
+    let flow = start;
+    let produced = false; // this line made new data
+    let ready = true;
+    const reports: string[] = [];
+    const place = { label, name, start: start.format, end: "", ready: true };
+    lines.set(branch?.uid ?? "", place);
+    for (const step of line.steps) {
+      const link = linkTo(p, step, flow);
+      links.set(step.uid, link);
+      ready &&= link.status === "ok";
+      if (isReportOnly(step)) reports.push(stepOutputs(step)[0]);
+      else produced = true;
+      flow = flowAfter(step, flow);
+      passedOn.set(step.uid, flow.format);
     }
-    if (stepOutputs(step).includes("qc-logs")) logs = true;
-    passedOn.push(fmt);
-  }
+    place.end = flow.format;
+    const onTheWay = !!line.branches;
+    const formats = [...new Set(produced && !onTheWay ? [flow.format, ...reports] : reports)];
+    if (formats.length) resultsByLine.push({ branch: branch?.uid ?? null, label, name, formats, onTheWay });
+    if (branch && line.steps.length === 0 && !line.branches) {
+      emptyBranches++;
+      ready = false;
+    }
+    const names = branchNames(line);
+    line.branches?.forEach((b, i) => {
+      if (!follow(b, b, branchLabel(label, i), names[i], flow)) ready = false;
+    });
+    place.ready = ready;
+    return ready;
+  };
+
+  const compatible = follow(p, null, "", "Shared steps", { format: p.input, logs: false, twoFiles: isPaired(p) });
+  const steps = allSteps(p);
   return {
     links,
     passedOn,
-    results: [...new Set(produced ? [fmt, ...reports] : reports)],
-    ready: p.steps.length > 0 && links.every((l) => l.status === "ok") && settingProblems(p).length === 0,
-    lossySteps: p.steps.filter(isLossy),
+    lines,
+    results: [...new Set(resultsByLine.flatMap((r) => r.formats))],
+    resultsByLine,
+    emptyBranches,
+    ready: steps.length > 0 && compatible && settingProblems(p).length === 0,
+    lossySteps: steps.filter(isLossy),
   };
 }
 
 /** A tool step, using the tool's main (first) output by default. */
 export function toolStep(toolId: string, output = getTool(toolId)?.outputs[0] ?? "", settings?: SettingValues): Step {
   return { uid: newUid(), kind: "tool", toolId, output, ...(settings && { settings }) };
+}
+
+/** The pipeline of a ready-made one, with new steps. */
+export function templatePipeline(t: PipelineTemplate): Pipeline {
+  const line = (l: TemplateLine): Line => ({
+    steps: l.steps.map((id) => toolStep(id, l.outputs?.[id], l.settings?.[id])),
+    ...(l.branches && { branches: l.branches.map((b) => ({ uid: newUid(), ...(b.name && { name: b.name }), ...line(b) })) }),
+  });
+  return { input: t.input, ...line(t) };
 }
 
 export function converterStep(c: Converter, acceptedLoss = false): Step {
@@ -273,12 +409,12 @@ function ext(formatId: string): string {
 
 /** With TMT labels, one file holds several samples: its line in the sheet lists the condition of each channel. */
 function isLabelled(p: Pipeline): boolean {
-  return p.steps.some((step) => stepOutput(step) === "tmt-table");
+  return allSteps(p).some((step) => stepOutput(step) === "tmt-table");
 }
 
 /** Every comparison of this pipeline puts the samples side by side, whatever their condition: a tree, a table of distances. */
 function isUngrouped(p: Pipeline): boolean {
-  const comparing = p.steps.filter(isComparison);
+  const comparing = allSteps(p).filter(isComparison);
   return comparing.length > 0 && comparing.every((step) => step.kind === "tool" && !!getTool(step.toolId)?.ungrouped);
 }
 
@@ -448,15 +584,49 @@ own_database() {
 }
 `;
 
-/** A shell script that runs the pipeline. */
+/** With branches, each one works in its own folder: what the user put next to the script is found from there too. */
+const OWN_DATABASE_FROM_BRANCH = `own_database() {
+  if [ ! -e "$1" ] && [ -e "$RUN/$1" ]; then ln -sfn "$RUN/$1" "$1"; fi
+  [ -e "$1" ] || { echo "Put your database in $RUN/$1 first." >&2; exit 1; }
+}
+`;
+
+/** The place of the script in a line, with the data that waits there for the next step. */
+interface Place {
+  line: Line;
+  label: string;
+  /** Of the branch. */
+  name: string;
+  /** The folders of the branches beside this one, whose logs are not its own. */
+  others: string[];
+  /** Folders of the branches, from the folder of the run or of the sample. */
+  folders: string[];
+  next: number;
+  /** The data on its way to the next step: one file, or two for paired reads. */
+  current: string[];
+  format: string;
+  /** Since the last tool, to keep file names unique. */
+  conversions: number;
+  /** The file of the control sample, after the step that reads it. */
+  controlFile: string;
+}
+
+/**
+ * A shell script that runs the pipeline. The shared steps run once, then each branch runs in a folder of its own
+ * (branch_A, branch_B…). When samples are compared, or a control is used, the steps before that run once per sample.
+ */
 export function toShellScript(p: Pipeline, name = "pipeline"): string {
   const paired = isPaired(p);
-  const comparison = p.steps.findIndex(isComparison);
+  const steps = allSteps(p);
+  const branched = !!p.branches;
+  const comparing = steps.some(isComparison);
+  const controlled = !comparing && usesControl(p);
+  /** Where the samples come together: the steps before it run once per sample. */
+  const gathers = (step: Step) => (comparing ? isComparison(step) : controlled && readsControl(p, step));
   const lines = ["#!/usr/bin/env bash", `# ${name}, generated by PipeOmics`, "# Check each command and adjust parameters before running it on real data.", "set -euo pipefail", ""];
-  const control = controlIndex(p);
-  if (comparison >= 0) {
+  if (comparing) {
     lines.push(...sampleSheetLines(p));
-  } else if (control >= 0) {
+  } else if (controlled) {
     lines.push(...controlLines(p));
   } else if (paired) {
     lines.push(
@@ -475,21 +645,23 @@ export function toShellScript(p: Pipeline, name = "pipeline"): string {
       "SAMPLE=${SAMPLE:-sample}",
     );
   }
+  if (branched && !comparing && !controlled) {
+    // Each branch works in its own folder, so the files must be found from anywhere.
+    const start = lines.findIndex((l) => /^INPUT1?=/.test(l));
+    for (let i = start; i < lines.length; i++) lines[i] = lines[i].replace(/^(INPUT[12]?|REF|ANNOT)=(.*)$/, '$1=$(abspath "$2")');
+    lines.splice(start, 0, ABSPATH);
+    lines.push("RUN=$PWD");
+  }
   const uses = (placeholder: string) =>
-    p.steps.some((step) => {
+    steps.some((step) => {
       const tool = step.kind === "tool" ? getTool(step.toolId) : undefined;
       return !!tool && JSON.stringify([tool.command, tool.commandFrom, tool.pairedCommand, tool.prepare]).includes(placeholder);
     });
-  if (uses("{sets}")) lines.push("# The gene sets to look for (GMT format), unless you set GENE_SETS.", "GENE_SETS=${GENE_SETS:-gene_sets.gmt}");
+  if (uses("{sets}")) lines.push("# The gene sets to look for (GMT format), unless you set GENE_SETS.", branched ? 'GENE_SETS=$(abspath "${GENE_SETS:-gene_sets.gmt}")' : "GENE_SETS=${GENE_SETS:-gene_sets.gmt}");
   if (uses("{threads}")) lines.push("# Every core of the machine, unless you set THREADS.", "THREADS=${THREADS:-$(getconf _NPROCESSORS_ONLN)}");
   lines.push("");
 
-  // The data on its way to the next step: one file, or two for paired reads.
-  let current = paired ? ['"$INPUT1"', '"$INPUT2"'] : ['"$INPUT"'];
-  let format = p.input;
-  const numbers = toolNumbers(p.steps);
-  let conversions = 0; // since the last tool, to keep file names unique
-  let table = ""; // the samples to compare, with the file that the last step before the comparison wrote for each
+  const numbers = stepNumbers(p);
 
   // One command per line: `set -e` does not stop the script when the first half of `a && b` fails.
   const commands = (template: string) =>
@@ -510,64 +682,23 @@ export function toShellScript(p: Pipeline, name = "pipeline"): string {
     const prepare = step.kind === "tool" && getTool(step.toolId)?.prepare;
     return prepare ? commands(withSettings(prepare, step)) : [];
   };
-  if (p.steps.some((step) => prepareLines(step).some((line) => /^(get|own)_database /.test(line)))) lines.push(DATABASE_FUNCTIONS);
+  if (steps.some((step) => prepareLines(step).some((line) => /^(get|own)_database /.test(line)))) {
+    lines.push(branched ? DATABASE_FUNCTIONS.replace(/own_database\(\) \{[^]*?\n\}\n/, () => OWN_DATABASE_FROM_BRANCH) : DATABASE_FUNCTIONS);
+  }
 
-  if (comparison >= 0) {
-    const inputs = paired ? ["INPUT1", "INPUT2"] : ["INPUT"];
-    table = `step${numbers[comparison]}_samples.tsv`;
-    for (const step of p.steps.slice(0, comparison)) {
-      const prepare = prepareLines(step);
-      if (prepare.length) lines.push(`# Once for all samples: ${stepName(step)}`, ...prepare, "");
-    }
-    lines.push(
-      `printf 'sample\\tcondition\\tfile\\n' > ${table}`,
-      "# The sheet is read on its own channel (3), so that no tool can swallow the list of samples.",
-      `while IFS=$'\\t' read -r SAMPLE CONDITION ${inputs.join(" ")} <&3 || [ -n "$SAMPLE" ]; do`,
-      '[ -n "$SAMPLE" ] || continue',
-      ...inputs.map((v) => `${v}=$(abspath "$${v}")`),
-      'echo "== Sample $SAMPLE" >&2',
-      'mkdir -p "$SAMPLE"',
-      'cd "$SAMPLE"',
-      "",
-    );
-  }
-  let controlFile = '"$CONTROL"';
-  if (control > 0) {
-    const inputs = paired ? ["INPUT1", "INPUT2"] : ["INPUT"];
-    for (const step of p.steps.slice(0, control)) {
-      const prepare = prepareLines(step);
-      if (prepare.length) lines.push(`# Once for the sample and its control: ${stepName(step)}`, ...prepare, "");
-    }
-    lines.push(
-      "# The sample and its control go through the same steps, each in its own folder.",
-      "NAME=$SAMPLE",
-      ...inputs.map((v) => `SAMPLE_${v}=$${v}`),
-      "for ROLE in sample control; do",
-      'if [ "$ROLE" = control ]; then',
-      '  SAMPLE="${NAME}_control"',
-      ...inputs.map((v) => `  ${v}=$${v.replace("INPUT", "CONTROL")}`),
-      "fi",
-      'echo "== $SAMPLE" >&2',
-      'mkdir -p "$RUN/$ROLE"',
-      'cd "$RUN/$ROLE"',
-      "",
-    );
-  }
-  p.steps.forEach((step, i) => {
-    const perSample = i < comparison || i < control;
-    if (i === comparison) {
-      const file = current[0].startsWith('"$') ? current[0] : `"$PWD/${current[0]}"`;
-      lines.push(`printf '%s\\t%s\\t%s\\n' "$SAMPLE" "$CONDITION" ${file} >> "$RUN/${table}"`, 'cd "$RUN"', `done 3< <(tail -n +2 "$SAMPLES" | tr -d '\\r')`, "");
-      current = [table];
-    }
-    if (i === control && control > 0) {
-      lines.push('cd "$RUN"', "done", "SAMPLE=$NAME", "");
-      const untouched = current[0].startsWith('"$'); // only reports so far: the data is still the user's file
-      controlFile = untouched ? '"$CONTROL"' : `control/${current[0]}`;
-      current = [untouched ? '"$SAMPLE_INPUT"' : `sample/${current[0]}`];
-    }
-    conversions = step.kind === "tool" ? 0 : conversions + 1;
-    const prefix = step.kind === "tool" ? `step${numbers[i]}` : `step${numbers[i]}_conv${conversions}`;
+  const inputs = paired ? ["INPUT1", "INPUT2"] : ["INPUT"];
+  const home = (folders: string[]) => ["$RUN", ...folders].join("/");
+  /** The folder of a line while the samples are handled one by one. */
+  const sampleHome = (folders: string[]) => ["$RUN", comparing ? "$SAMPLE" : "$ROLE", ...folders].join("/");
+  /** A file of this folder, named so that it can be read from any other folder. */
+  const from = (folder: string, file: string) => (/^"?\$/.test(file) ? file : `"${folder}/${file}"`);
+  const tableOf = (place: Place) => `step${numbers.get(place.line.steps[place.next].uid)}_samples.tsv`;
+
+  const writeStep = (place: Place, step: Step, perSample: boolean) => {
+    const { current, format, folders, controlFile } = place;
+    const number = numbers.get(step.uid);
+    place.conversions = step.kind === "tool" ? 0 : place.conversions + 1;
+    const prefix = step.kind === "tool" ? `step${number}` : `step${number}_conv${place.conversions}`;
     const base = `${prefix}_${step.kind === "tool" ? step.toolId : step.converterId}`;
     const out = `${base}${ext(stepOutput(step))}`;
     const outs = [1, 2].map((n) => `${base}_${n}${ext(stepOutput(step))}`);
@@ -575,9 +706,14 @@ export function toShellScript(p: Pipeline, name = "pipeline"): string {
     const template =
       (current.length === 1 && tool?.commandFrom?.[format]) ||
       (paired && pairedCommand(step, current.length === 2)) || (step.kind === "tool" ? tool?.command : getConverter(step.converterId)?.command) || "";
+    // What a tool prepares is kept with its branch. The other files come from the user, next to the script.
+    const prepared = !!tool?.prepare?.length;
+    const shared = perSample || (folders.length > 0 && !prepared) ? `"$RUN"/${prepared && folders.length ? `${folders.join("/")}/` : ""}` : "";
+    // A branch also reports the steps that it shares with the others.
+    const logs = [folders.length ? `"${(perSample ? sampleHome : home)([])}"` : ".", ...place.others.map((o) => `--ignore ${o}`)].join(" ");
     lines.push(
       step.kind === "tool"
-        ? `# Step ${numbers[i]}: ${stepName(step)} (${isReportOnly(step) ? "report only, the data continues unchanged" : `${formatName(stepOutput(step))} out`})`
+        ? `# Step ${number}: ${stepName(step)} (${isReportOnly(step) ? "report only, the data continues unchanged" : `${formatName(stepOutput(step))} out`})`
         : `# Format conversion: ${stepName(step)}`,
     );
     if (isLossy(step)) lines.push(`# WARNING: lossy conversion. ${getConverter((step as { converterId: string }).converterId)?.loss}`);
@@ -594,16 +730,17 @@ export function toShellScript(p: Pipeline, name = "pipeline"): string {
         withSettings(template, step)
           .replaceAll("{control}", () => controlFile)
           .replaceAll("{format}", tool?.formatOptions?.[stepOutput(step)] ?? "")
-          .replaceAll("{in1}", current[0])
-          .replaceAll("{in2}", current[1] ?? "")
+          .replaceAll("{logs}", () => logs)
+          .replaceAll("{in1}", () => current[0])
+          .replaceAll("{in2}", () => current[1] ?? "")
           .replaceAll("{out1}", outs[0])
           .replaceAll("{out2}", outs[1])
-          .replaceAll("{in}", current[0])
+          .replaceAll("{in}", () => current[0])
           .replaceAll("{out}", out)
           // Closes the quote around it, if any: a variable is not read inside single quotes.
           .replaceAll(/'[^']*'/g, (quoted) => quoted.replaceAll("{sample}", `'"$SAMPLE"'`))
           .replaceAll("{sample}", '"$SAMPLE"')
-          .replaceAll("{shared}", perSample ? '"$RUN"/' : "")
+          .replaceAll("{shared}", () => shared)
           .replaceAll("{outdir}", `${prefix}_out`),
       ),
     );
@@ -611,10 +748,137 @@ export function toShellScript(p: Pipeline, name = "pipeline"): string {
     if (written) lines.push(`cp ${written} ${out}`);
     lines.push("");
     if (!isReportOnly(step)) {
-      current = template.includes("{out1}") ? outs : [out];
-      format = stepOutput(step);
+      place.current = template.includes("{out1}") ? outs : [out];
+      place.format = stepOutput(step);
     }
-  });
+  };
+
+  const branchesOf = (place: Place): Place[] => {
+    const names = branchNames(place.line);
+    const labels = names.map((_, i) => branchLabel(place.label, i));
+    return (place.line.branches ?? []).map((line, i) => ({
+      ...place,
+      line,
+      label: labels[i],
+      name: names[i],
+      folders: [...place.folders, `branch_${labels[i]}`],
+      others: [...place.others, ...labels.filter((_, j) => j !== i).map((l) => `branch_${l}`)],
+      next: 0,
+      conversions: 0,
+    }));
+  };
+
+  const open = ({ label, name, folders }: Place, perSample: boolean) => {
+    const into = (perSample ? sampleHome : home)(folders);
+    lines.push(`# ==== Branch ${label}: ${name.replace(/\s+/g, " ")}`, `mkdir -p "${into}"`, `cd "${into}"`, "");
+  };
+
+  /** Runs a line and its branches. Per sample, it stops where the samples come together, and gives those places back. */
+  const run = (place: Place, perSample: boolean): Place[] => {
+    const { line, folders } = place;
+    const folder = (perSample ? sampleHome : home)(folders);
+    for (; place.next < line.steps.length; place.next++) {
+      const step = line.steps[place.next];
+      if (perSample && gathers(step)) {
+        if (comparing) {
+          const [file] = place.current;
+          lines.push(`printf '%s\\t%s\\t%s\\n' "$SAMPLE" "$CONDITION" ${file.startsWith('"$') ? file : `"$PWD/${file}"`} >> "${home(folders)}/${tableOf(place)}"`);
+          if (branched) lines.push("");
+        }
+        return [place];
+      }
+      writeStep(place, step, perSample);
+    }
+    return branchesOf(place).flatMap((branch) => {
+      const inside = { ...branch, current: place.current.map((f) => from(folder, f)) };
+      const { steps } = inside.line;
+      // Nothing to do yet for a control and its sample when the branch starts with their comparison.
+      if (perSample && controlled && steps.length > 0 && gathers(steps[0])) return [inside];
+      open(inside, perSample);
+      return run(inside, perSample);
+    });
+  };
+
+  /** The steps before the samples come together, with the folders of their branch, and the places where they do. */
+  const before: { step: Step; folders: string[] }[] = [];
+  const meetings: Place[] = [];
+  const start: Place = { line: p, label: "", name: "", others: [], folders: [], next: 0, current: inputs.map((v) => `"$${v}"`), format: p.input, conversions: 0, controlFile: '"$CONTROL"' };
+  const look = (place: Place) => {
+    for (const [i, step] of place.line.steps.entries()) {
+      if (gathers(step)) return void meetings.push({ ...place, next: i });
+      before.push({ step, folders: place.folders });
+    }
+    branchesOf(place).forEach(look);
+  };
+  if (comparing || controlled) look(start);
+
+  // A control that is compared from the start needs no loop: both files are the user's.
+  if (!comparing && !(controlled && before.length)) {
+    run(start, false);
+    return lines.join("\n");
+  }
+
+  let folder = "";
+  const enter = (folders: string[]) => {
+    if (folders.join("/") === folder) return;
+    folder = folders.join("/");
+    lines.push(...(folder ? [`mkdir -p "${home(folders)}"`] : []), `cd "${home(folders)}"`);
+  };
+  for (const { step, folders } of before) {
+    const prepare = prepareLines(step);
+    if (!prepare.length) continue;
+    enter(folders);
+    lines.push(`# Once for ${comparing ? "all samples" : "the sample and its control"}: ${stepName(step)}`, ...prepare, "");
+  }
+  if (comparing) {
+    for (const place of meetings) {
+      enter(place.folders);
+      lines.push(`printf 'sample\\tcondition\\tfile\\n' > ${tableOf(place)}`);
+    }
+    enter([]);
+    lines.push(
+      "# The sheet is read on its own channel (3), so that no tool can swallow the list of samples.",
+      `while IFS=$'\\t' read -r SAMPLE CONDITION ${inputs.join(" ")} <&3 || [ -n "$SAMPLE" ]; do`,
+      '[ -n "$SAMPLE" ] || continue',
+      ...inputs.map((v) => `${v}=$(abspath "$${v}")`),
+      'echo "== Sample $SAMPLE" >&2',
+      'mkdir -p "$SAMPLE"',
+      'cd "$SAMPLE"',
+      "",
+    );
+  } else {
+    enter([]);
+    lines.push(
+      "# The sample and its control go through the same steps, each in its own folder.",
+      "NAME=$SAMPLE",
+      ...inputs.map((v) => `SAMPLE_${v}=$${v}`),
+      "for ROLE in sample control; do",
+      'if [ "$ROLE" = control ]; then',
+      '  SAMPLE="${NAME}_control"',
+      ...inputs.map((v) => `  ${v}=$${v.replace("INPUT", "CONTROL")}`),
+      "fi",
+      'echo "== $SAMPLE" >&2',
+      'mkdir -p "$RUN/$ROLE"',
+      'cd "$RUN/$ROLE"',
+      "",
+    );
+  }
+  const waiting = run(start, true);
+  lines.push('cd "$RUN"', ...(comparing ? [`done 3< <(tail -n +2 "$SAMPLES" | tr -d '\\r')`] : ["done", "SAMPLE=$NAME"]), "");
+
+  for (const place of waiting) {
+    if (comparing) {
+      place.current = [tableOf(place)];
+    } else {
+      const [file] = place.current;
+      const role = (r: string) => (file.startsWith('"$RUN') ? file.replace("$ROLE", r) : place.folders.length ? `"${["$RUN", r, ...place.folders].join("/")}/${file}"` : `${r}/${file}`);
+      const untouched = file.startsWith('"$INPUT'); // only reports so far: the data is still the user's file
+      place.controlFile = untouched ? '"$CONTROL"' : role("control");
+      place.current = [untouched ? '"$SAMPLE_INPUT"' : role("sample")];
+    }
+    if (place.folders.length) open(place, false);
+    run(place, false);
+  }
   return lines.join("\n");
 }
 
@@ -633,8 +897,15 @@ function cleanSettings(value: unknown): { settings?: SettingValues } {
  */
 export function parsePipeline(value: unknown): Pipeline | null {
   if (!value || typeof value !== "object") return null;
-  const { input, steps, paired, settings } = value as Record<string, unknown>;
-  if (!shortText(input) || !Array.isArray(steps) || steps.length > 200) return null;
+  const { input, paired, settings } = value as Record<string, unknown>;
+  const line = parseLine(value, 0);
+  if (!shortText(input) || !line || allSteps(line).length > 200) return null;
+  return { input, ...line, ...(paired === true && { paired }), ...cleanSettings(settings) };
+}
+
+function parseLine(value: unknown, depth: number): Line | null {
+  const { steps, branches } = value as Record<string, unknown>;
+  if (!Array.isArray(steps) || steps.length > 200) return null;
   const clean: Step[] = [];
   for (const s of steps as Record<string, unknown>[]) {
     if (!s || !shortText(s.uid)) return null;
@@ -644,5 +915,13 @@ export function parsePipeline(value: unknown): Pipeline | null {
       clean.push({ uid: s.uid, kind: "converter", converterId: s.converterId, acceptedLoss: s.acceptedLoss === true });
     } else return null;
   }
-  return { input, steps: clean, ...(paired === true && { paired }), ...cleanSettings(settings) };
+  if (branches === undefined) return { steps: clean };
+  if (!Array.isArray(branches) || branches.length < 2 || branches.length > MAX_BRANCHES || depth >= MAX_DEPTH) return null;
+  const parsed: Branch[] = [];
+  for (const b of branches as Record<string, unknown>[]) {
+    const line = b && typeof b === "object" && shortText(b.uid) ? parseLine(b, depth + 1) : null;
+    if (!line) return null;
+    parsed.push({ uid: b.uid as string, ...(shortText(b.name) && { name: b.name }), ...line });
+  }
+  return { steps: clean, branches: parsed };
 }

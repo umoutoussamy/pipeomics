@@ -19,7 +19,8 @@ import {
   stepSettings,
   usesControl,
   toShellScript,
-  toolNumbers,
+  stepNumbers,
+  templatePipeline,
   toolStep,
   type Link as PipeLink,
   type Pipeline,
@@ -51,7 +52,7 @@ function initialState(params: URLSearchParams, fromAccount: SavedPipeline | unde
   const add = params.get("add");
   if (templateId) {
     const t = getTemplate(templateId);
-    if (t) return { pipeline: { input: t.input, steps: t.steps.map((id) => toolStep(id, t.outputs?.[id], t.settings?.[id])) }, name: t.name, savedId: null };
+    if (t) return { pipeline: templatePipeline(t), name: t.name, savedId: null };
   } else if (fromAccount) {
     return { pipeline: fromAccount.pipeline, name: fromAccount.name, savedId: fromAccount.id };
   } else if (saved && typeof window !== "undefined") {
@@ -93,7 +94,7 @@ function BuilderView({ query, accounts, saved }: BuilderProps & { query: string 
   const analysis = useMemo(() => analyse(pipeline), [pipeline]);
   const shared = useMemo(() => sharedSettings(pipeline), [pipeline]);
   const problems = useMemo(() => settingProblems(pipeline), [pipeline]);
-  const numbers = toolNumbers(pipeline.steps);
+  const numbers = stepNumbers(pipeline);
   const toolCount = pipeline.steps.filter((s) => s.kind === "tool").length;
   const converterCount = pipeline.steps.length - toolCount;
 
@@ -223,7 +224,7 @@ function BuilderView({ query, accounts, saved }: BuilderProps & { query: string 
     download(toShellScript(pipeline, name), "text/x-shellscript", `${name.replace(/[^\w-]+/g, "_").toLowerCase() || "pipeline"}.sh`);
   }
 
-  const issues = analysis.links.filter((l) => l.status !== "ok").length;
+  const issues = [...analysis.links.values()].filter((l) => l.status !== "ok").length;
 
   return (
     <>
@@ -324,7 +325,7 @@ function BuilderView({ query, accounts, saved }: BuilderProps & { query: string 
           {pipeline.steps.map((step, i) => (
             <div key={step.uid} className="flex flex-col">
               <LinkView
-                link={analysis.links[i]}
+                link={analysis.links.get(step.uid)!}
                 besideConverter={step.kind === "converter" || pipeline.steps[i - 1]?.kind === "converter"}
                 onFix={(path) => requestConverters(i, path)}
               />
@@ -339,8 +340,8 @@ function BuilderView({ query, accounts, saved }: BuilderProps & { query: string 
               ) : (
                 <ToolCard
                   step={step}
-                  number={numbers[i]}
-                  passedOn={analysis.passedOn[i]}
+                  number={numbers.get(step.uid)!}
+                  passedOn={analysis.passedOn.get(step.uid)!}
                   index={i}
                   count={pipeline.steps.length}
                   onRemove={() => removeStep(step.uid)}
@@ -704,7 +705,7 @@ function ToolCard({
   ...controls
 }: {
   step: Extract<Step, { kind: "tool" }>;
-  number: number;
+  number: string;
   passedOn: string;
   onOutput: (o: string) => void;
   settings: Setting[];

@@ -145,6 +145,7 @@ export default async function ToolPage({ params }: PageProps<"/tools/[id]">) {
                 .replaceAll("{sample}", "sample1")
                 .replaceAll("{threads}", "4")
                 .replaceAll("{shared}", "")
+                .replaceAll("{logs}", ".")
                 .replaceAll("{outdir}", "results/")}
             />
             {tool.script && <CodeBlock label={tool.script.name} code={tool.script.code} />}
