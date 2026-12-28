@@ -88,6 +88,25 @@ export default async function TemplatePage({ params }: PageProps<"/pipelines/[id
             ))}
           </ul>
         </Card>
+        {t.tested && (
+          <Card className="flex flex-col gap-3">
+            <h2 className="font-display text-xl font-semibold m-0">Our test of the whole pipeline</h2>
+            <p className="m-0">{t.tested}</p>
+          </Card>
+        )}
+        {t.basedOn && (
+          <Card className="flex flex-col gap-3">
+            <h2 className="font-display text-xl font-semibold m-0">Based on</h2>
+            <ul className="m-0 pl-5 flex flex-col gap-1.5">
+              {t.basedOn.map((b) => (
+                <li key={b.doi}>
+                  <a className="link" href={`https://doi.org/${b.doi}`} target="_blank" rel="noopener noreferrer">{b.title}</a>
+                </li>
+              ))}
+            </ul>
+            <p className="m-0 text-sm text-mu">These publications describe this kind of analysis. The choice of tools and their settings are ours.</p>
+          </Card>
+        )}
       </Container>
     </>
   );

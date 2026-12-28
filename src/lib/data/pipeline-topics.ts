@@ -58,6 +58,9 @@ export interface PipelineInfo {
 /** Template id → its place on the page. Within a topic, the order here is the order of the page. */
 export const pipelineInfo: Record<string, PipelineInfo> = {
   // Gene expression (RNA-seq)
+  "rnaseq-complete": { topic: "expression", result: "table", youGet: "genes, pathways, volcano plot, heat map and map of the samples", twoConditions: true },
+  "rnaseq-genes-splicing": { topic: "expression", result: "table", youGet: "genes that change, exons used differently and a browser track", twoConditions: true },
+  "rnaseq-three-tests": { topic: "expression", result: "table", youGet: "genes that change, by three methods", twoConditions: true },
   "rnaseq-counts": { topic: "expression", result: "table", youGet: "genes that change", twoConditions: true },
   "rnaseq-edger": { topic: "expression", result: "table", youGet: "genes that change", twoConditions: true },
   "rnaseq-hidden-factors": { topic: "expression", result: "table", youGet: "genes that change, corrected", twoConditions: true },
@@ -72,10 +75,14 @@ export const pipelineInfo: Record<string, PipelineInfo> = {
   "rnaseq-heatmap": { topic: "expression", result: "figure", youGet: "heat map", twoConditions: true },
   "rnaseq-volcano": { topic: "expression", result: "figure", youGet: "volcano plot", twoConditions: true },
   // Single cells
+  "single-cell-complete": { topic: "single-cell", result: "table", youGet: "groups of cells by two methods, and cell types" },
   "single-cell-groups": { topic: "single-cell", result: "table", youGet: "groups of cells and marker genes" },
   "single-cell-types": { topic: "single-cell", result: "table", youGet: "type of each cell" },
   "single-cell-seurat": { topic: "single-cell", result: "table", youGet: "groups of cells and marker genes" },
   // Genetic variants
+  "germline-all-variants": { topic: "variants", result: "variants", youGet: "SNPs, indels, structural variants, copy number and depth" },
+  "long-read-all-variants": { topic: "variants", result: "variants", youGet: "structural variants, single-base changes and depth" },
+  "viral-diversity": { topic: "variants", result: "variants", youGet: "mutations of a viral population, by two callers" },
   "germline-variants": { topic: "variants", result: "variants", youGet: "annotated SNPs and indels" },
   "structural-variants-short": { topic: "variants", result: "variants", youGet: "large rearrangements" },
   "structural-variants": { topic: "variants", result: "variants", youGet: "large rearrangements" },
@@ -84,6 +91,7 @@ export const pipelineInfo: Record<string, PipelineInfo> = {
   "structural-variants-breakends": { topic: "variants", result: "variants", youGet: "exact breakpoints" },
   "viral-quasispecies": { topic: "variants", result: "variants", youGet: "rare mutations in a virus" },
   // DNA binding (ChIP-seq)
+  "chipseq-complete": { topic: "binding", result: "regions", youGet: "peaks and their genes, signal around the genes, quality" },
   "chip-peaks": { topic: "binding", result: "regions", youGet: "regions where the protein binds" },
   "chipseq-peak-genes": { topic: "binding", result: "table", youGet: "peaks with their nearest gene" },
   "chipseq-differential": { topic: "binding", result: "regions", youGet: "regions that bind more or less", twoConditions: true },
@@ -91,6 +99,7 @@ export const pipelineInfo: Record<string, PipelineInfo> = {
   "chipseq-profile": { topic: "binding", result: "figure", youGet: "average profile around genes" },
   "chipseq-heatmap": { topic: "binding", result: "figure", youGet: "signal, one line per gene" },
   // Proteomics
+  "proteomics-two-tests": { topic: "proteomics", result: "figure", youGet: "volcano plots by two methods", twoConditions: true },
   "proteomics-label-free": { topic: "proteomics", result: "table", youGet: "proteins that change", twoConditions: true },
   "proteomics-comet": { topic: "proteomics", result: "table", youGet: "proteins that change", twoConditions: true },
   "proteomics-rescored": { topic: "proteomics", result: "table", youGet: "proteins that change", twoConditions: true },
@@ -102,16 +111,19 @@ export const pipelineInfo: Record<string, PipelineInfo> = {
   "proteomics-phospho": { topic: "proteomics", result: "table", youGet: "kinases more or less active", twoConditions: true },
   "proteomics-report": { topic: "proteomics", result: "table", youGet: "proteins that change", twoConditions: true },
   // Genome assembly
+  "bacterial-isolate": { topic: "assembly", result: "genome", youGet: "genome with its genes, type, resistance and plasmids" },
   "bacterial-assembly": { topic: "assembly", result: "genome", youGet: "assembled and annotated genome" },
   "long-read-assembly": { topic: "assembly", result: "genome", youGet: "complete, annotated genome" },
   "assembly-scaffolds": { topic: "assembly", result: "genome", youGet: "assembly ordered along a close genome" },
   "pangenome": { topic: "assembly", result: "table", youGet: "genes shared by the strains" },
   "long-read-assembly-fast": { topic: "assembly", result: "genome", youGet: "assembled genome" },
   // Microbial communities
+  "metagenome-complete": { topic: "microbes", result: "table", youGet: "species, their abundance, and resistance genes" },
   "metagenome-profile": { topic: "microbes", result: "table", youGet: "organisms in the sample" },
   "metagenome-differential": { topic: "microbes", result: "table", youGet: "species that change", twoConditions: true },
   "resistance-genes": { topic: "microbes", result: "table", youGet: "resistance genes found" },
   // Evolution and comparison
+  "phylogeny-two-methods": { topic: "evolution", result: "tree", youGet: "two trees to compare" },
   "protein-phylogeny": { topic: "evolution", result: "tree", youGet: "tree of proteins" },
   "species-tree": { topic: "evolution", result: "tree", youGet: "tree of species" },
   "joined-genes-tree": { topic: "evolution", result: "tree", youGet: "tree of species" },
