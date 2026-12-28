@@ -403,6 +403,22 @@ export const PIPELINE_READY: Record<string, { testedOn: string; version: string 
   tracy: { testedOn: "2026-12-25", version: "0.9.1" },
   psmc: { testedOn: "2026-12-25", version: "0.6.5" },
   xtandem: { testedOn: "2026-12-25", version: "15.12.15.2" },
+  // Lot 6 of the complete records: reads, assembly, annotation, populations and communities
+  pear: { testedOn: "2026-12-28", version: "0.9.11" },
+  fasta: { testedOn: "2026-12-28", version: "36.3.8" },
+  gmap: { testedOn: "2026-12-28", version: "2025.07.31" },
+  primer3: { testedOn: "2026-12-28", version: "2.6.1" },
+  admixture: { testedOn: "2026-12-28", version: "1.3.0" },
+  kraken: { testedOn: "2026-12-28", version: "1.1.1" },
+  infernal: { testedOn: "2026-12-28", version: "1.1.5" },
+  "hh-suite": { testedOn: "2026-12-28", version: "3.3.0" },
+  psipred: { testedOn: "2026-12-28", version: "4.0" },
+  hifiasm: { testedOn: "2026-12-28", version: "0.25.0" },
+  canu: { testedOn: "2026-12-28", version: "2.3" },
+  vep: { testedOn: "2026-12-28", version: "116.3" },
+  mitos: { testedOn: "2026-12-28", version: "2.1.9" },
+  circos: { testedOn: "2026-12-28", version: "0.69.9" },
+  picrust2: { testedOn: "2026-12-28", version: "2.5.2" },
 };
 
 export function isPipelineReady(id: string): boolean {

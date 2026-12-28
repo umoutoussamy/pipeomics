@@ -33,6 +33,7 @@ import {
   minQuality,
   MISSED_CLEAVAGES,
   MISSED_CLEAVAGES_PREDICTED,
+  MITO_CODE,
   MOTIF_WIDTH,
   ORGANISM,
   OUTGROUP,
@@ -40,6 +41,7 @@ import {
   PHOSPHORYLATION,
   PLOIDY,
   PLOIDY_1_OR_2,
+  POPULATIONS,
   PRECURSOR_TOLERANCE,
   QUANT_TOLERANCE,
   READ_LENGTH,
@@ -7202,5 +7204,439 @@ for key in d.get("seq_regions", {}):
     homepage: "http://www.thegpm.org/TANDEM/",
     citation: "Craig R., Beavis R.C. (2004) TANDEM: matching proteins with tandem mass spectra. Bioinformatics 20(9):1466-1467.",
     popularity: 76,
+  },
+  {
+    id: "pear",
+    name: "PEAR",
+    dataTypes: ["DNA"],
+    category: "Read preparation",
+    summary: "Joins paired reads into one longer read where they overlap.",
+    description:
+      "PEAR merges the two reads of a pair wherever their ends overlap, which gives one read as long as the fragment. On 2,000 simulated pairs whose fragments were shorter than twice the read length it merged all 2,000, and 1,999 came out at exactly the right length. Reads whose pair does not overlap are dropped, so run it only on libraries with short fragments.",
+    inputs: ["fastq"],
+    outputs: ["fastq"],
+    pairsOnly: true,
+    install: {
+      conda: "conda install -c conda-forge -c bioconda pear",
+      docker: "docker pull quay.io/biocontainers/pear:<tag>",
+      source: "https://cme.h-its.org/exelixis/web/software/pear/",
+    },
+    command:
+      "pear -f {in1} -r {in2} -o pear_out -j {threads} && mv pear_out.assembled.fastq {out}",
+    pairedCommand:
+      "pear -f {in1} -r {in2} -o pear_out -j {threads} && mv pear_out.assembled.fastq {out}",
+    license: "CC-BY-NC-SA-3.0",
+    language: "C++",
+    homepage: "http://sco.h-its.org/exelixis/web/software/pear/",
+    citation: "Zhang J, Kobert K, Flouri T, Stamatakis A. PEAR: a fast and accurate Illumina Paired-End reAd mergeR. Bioinformatics. 2014;30(5):614-620.",
+    popularity: 3906,
+  },
+  {
+    id: "fasta",
+    name: "FASTA",
+    dataTypes: ["Proteins"],
+    category: "Sequence similarity search",
+    summary: "Finds which known proteins look like yours.",
+    description:
+      "FASTA (fasta36) compares every sequence you give it against a database of sequences and reports the closest matches with an e-value. On 40 proteins whose residues had been changed at random in 35 places out of a hundred, it put the right protein first for 39 of them, with a median e-value of 2e-78. Give the database as a FASTA file of proteins.",
+    inputs: ["fasta"],
+    outputs: ["blast-tab"],
+    extraInputs: [{ label: "Protein database", formats: ["fasta"] }],
+    install: {
+      conda: "conda install -c conda-forge -c bioconda fasta3",
+      docker: "docker pull quay.io/biocontainers/fasta3:<tag>",
+      source: "https://github.com/wrpearson/fasta36",
+    },
+    command:
+      "fasta36 -m 8C -E 1e-3 -T {threads} {in} {ref} > {out}",
+    license: "Apache-2.0",
+    language: "C",
+    homepage: "http://fasta.bioch.virginia.edu/",
+    citation: "Pearson WR, Lipman DJ. Improved tools for biological sequence comparison. PNAS. 1988;85(8):2444-2448.",
+    popularity: 14822,
+  },
+  {
+    id: "gmap",
+    name: "GMAP",
+    dataTypes: ["RNA"],
+    category: "Read alignment",
+    summary: "Places cDNA and transcript sequences on a genome.",
+    description:
+      "GMAP aligns long cDNA or transcript sequences to a genome and reports the exons it found. On 100 coding sequences taken from a bacterial genome it placed every one with the whole sequence covered, 99 of them at exactly the right first base, last base and strand; the hundredth sits on a second copy of the same gene, whose 906 bases are identical. It builds its own index of the reference once for all samples.",
+    inputs: ["fasta"],
+    outputs: ["gff3"],
+    install: {
+      conda: "conda install -c conda-forge -c bioconda gmap",
+      docker: "docker pull quay.io/biocontainers/gmap:<tag>",
+      source: "http://research-pub.gene.com/gmap/",
+    },
+    prepare: "gmap_build -d gmap_idx -D gmap_db {ref}",
+    command:
+      "gmap -d gmap_idx -D {shared}gmap_db -f gff3_gene -t {threads} {in} > {out}",
+    license: "Apache-2.0",
+    language: "C",
+    homepage: "http://research-pub.gene.com/gmap/",
+    citation: "Wu TD, Watanabe CK. GMAP: a genomic mapping and alignment program for mRNA and EST sequences. Bioinformatics. 2005;21(9):1859-1875.",
+    popularity: 3729,
+  },
+  {
+    id: "primer3",
+    name: "Primer3",
+    dataTypes: ["DNA"],
+    category: "Primers and probes",
+    summary: "Designs a pair of PCR primers for each sequence.",
+    description:
+      "Primer3 picks the two short oligonucleotides that will amplify a given sequence, respecting melting temperature, length and GC content. On 20 regions of a bacterial genome it returned a pair for every one, each primer found nowhere else in the genome, and each product exactly the announced length. The step writes one line per sequence with both primers, their melting temperatures and the product length.",
+    inputs: ["fasta"],
+    outputs: ["tsv"],
+    install: {
+      conda: "conda install -c conda-forge -c bioconda primer3",
+      docker: "docker pull quay.io/biocontainers/primer3:<tag>",
+      source: "https://github.com/primer3-org/primer3",
+    },
+    command:
+      "python3 run_primer3.py {in} {out}",
+    script: { name: "run_primer3.py", code: `
+"""Designs one pair of PCR primers for every sequence of a FASTA file."""
+import subprocess
+import sys
+
+fasta, out = sys.argv[1], sys.argv[2]
+
+sequences = []
+name = None
+parts = []
+for line in open(fasta):
+    line = line.strip()
+    if line.startswith(">"):
+        if name:
+            sequences.append((name, "".join(parts)))
+        name = line[1:].split()[0]
+        parts = []
+    elif line:
+        parts.append(line)
+if name:
+    sequences.append((name, "".join(parts)))
+if not sequences:
+    sys.exit("No sequence in " + fasta)
+
+records = []
+for name, sequence in sequences:
+    records.append(
+        "SEQUENCE_ID=%s\\nSEQUENCE_TEMPLATE=%s\\n"
+        "PRIMER_TASK=generic\\nPRIMER_PICK_LEFT_PRIMER=1\\nPRIMER_PICK_RIGHT_PRIMER=1\\n"
+        "PRIMER_NUM_RETURN=1\\nPRIMER_OPT_SIZE=20\\nPRIMER_MIN_SIZE=18\\nPRIMER_MAX_SIZE=25\\n"
+        "PRIMER_OPT_TM=60.0\\nPRIMER_MIN_TM=57.0\\nPRIMER_MAX_TM=63.0\\n"
+        "PRIMER_MIN_GC=30.0\\nPRIMER_MAX_GC=70.0\\nPRIMER_PRODUCT_SIZE_RANGE=100-1000\\n=\\n"
+        % (name, sequence)
+    )
+
+run = subprocess.run(
+    ["primer3_core"], input="".join(records), capture_output=True, text=True
+)
+if run.returncode != 0:
+    sys.exit(run.stderr.strip() or "primer3_core failed")
+
+fields = [
+    "PRIMER_LEFT_0_SEQUENCE",
+    "PRIMER_RIGHT_0_SEQUENCE",
+    "PRIMER_LEFT_0_TM",
+    "PRIMER_RIGHT_0_TM",
+    "PRIMER_PAIR_0_PRODUCT_SIZE",
+    "PRIMER_LEFT_0",
+    "PRIMER_RIGHT_0",
+]
+with open(out, "w") as handle:
+    handle.write(
+        "sequence\\tleft_primer\\tright_primer\\tleft_tm\\tright_tm\\tproduct_size\\t"
+        "left_position\\tright_position\\tnote\\n"
+    )
+    current = {}
+    for line in run.stdout.splitlines():
+        if line == "=":
+            if current:
+                values = [current.get(f, "") for f in fields]
+                note = current.get("PRIMER_ERROR", "") or (
+                    "" if values[0] else "no primer pair found"
+                )
+                handle.write(
+                    "\\t".join([current.get("SEQUENCE_ID", "")] + values + [note]) + "\\n"
+                )
+            current = {}
+        elif "=" in line:
+            key, value = line.split("=", 1)
+            current[key] = value
+print("Primers written for %d sequences" % len(sequences))
+` },
+    license: "GPLv2",
+    language: "C",
+    homepage: "http://primer3.ut.ee/",
+    citation: "Untergasser A, Cutcutache I, Koressaar T, et al. Primer3--new capabilities and interfaces. Nucleic Acids Res. 2012;40(15):e115.",
+    popularity: 12544,
+  },
+  {
+    id: "admixture",
+    name: "ADMIXTURE",
+    dataTypes: ["DNA"],
+    category: "Population genetics",
+    summary: "Splits individuals into a chosen number of ancestral populations.",
+    description:
+      "ADMIXTURE estimates, for each individual, which share of its genome comes from each of K ancestral populations. On 90 simulated individuals, 60 from two pure populations and 30 of mixed ancestry, the proportions it returned differed from the simulated ones by 0.0028 on average, and it gave every pure individual a share of 1.000. The step converts the variants to PLINK format itself.",
+    inputs: ["vcf"],
+    outputs: ["tsv"],
+    install: {
+      conda: "conda install -c conda-forge -c bioconda admixture plink2",
+      docker: "docker pull quay.io/biocontainers/admixture:<tag>",
+      source: "https://dalexander.github.io/admixture/",
+    },
+    settings: [{ setting: POPULATIONS, text: "{value}" }],
+    command:
+      "plink2 --vcf {in} --make-bed --out admixture_in --allow-extra-chr --max-alleles 2 --set-missing-var-ids @:# && admixture admixture_in.bed {set.populations} -j{threads} && (printf 'sample'; for k in $(seq 1 {set.populations}); do printf '\\tpopulation%s' \"$k\"; done; printf '\\n'; paste <(awk '{ print $2 }' admixture_in.fam) <(tr ' ' '\\t' < admixture_in.{set.populations}.Q)) > {out}",
+    license: "Free for academic use",
+    language: "C++",
+    homepage: "http://software.genetics.ucla.edu/admixture/",
+    citation: "Alexander DH, Novembre J, Lange K. Fast model-based estimation of ancestry in unrelated individuals. Genome Res. 2009;19(9):1655-1664.",
+    popularity: 7264,
+  },
+  {
+    id: "kraken",
+    name: "Kraken",
+    dataTypes: ["Metagenomics"],
+    category: "Taxonomic profiling",
+    summary: "Says which genome each read comes from, by exact k-mer matches.",
+    description:
+      "Kraken assigns every read to the genome whose 31-mers it shares, and falls back to a common ancestor when several genomes share them. On 100,000 reads drawn from two bacteria it classified all of them, 99,873 at the right genome and never at a wrong one; the other 127 fall to the node above both, since the index the step builds holds no taxonomy above the genomes you give it. Give the reference genomes as one FASTA holding one record per genome; the step builds the index itself, once for all samples.",
+    inputs: ["fastq"],
+    outputs: ["kraken-report"],
+    extraInputs: [{ label: "Reference genomes", formats: ["fasta"] }],
+    install: {
+      conda: "conda install -c conda-forge -c bioconda kraken jellyfish=1.1.11",
+      docker: "docker pull quay.io/biocontainers/kraken:<tag>",
+      source: "https://github.com/DerrickWood/kraken",
+    },
+    prepare: "rm -rf kraken_db && mkdir -p kraken_db/library kraken_db/taxonomy && printf '1\\t|\\t1\\t|\\tno rank\\t|\\n' > kraken_db/taxonomy/nodes.dmp && printf '1\\t|\\troot\\t|\\t\\t|\\tscientific name\\t|\\n' > kraken_db/taxonomy/names.dmp && awk '/^>/ { n++; id = substr($1, 2); printf(\"%d\\t|\\t1\\t|\\tspecies\\t|\\n\", n + 1) >> \"kraken_db/taxonomy/nodes.dmp\"; printf(\"%d\\t|\\t%s\\t|\\t\\t|\\tscientific name\\t|\\n\", n + 1, id) >> \"kraken_db/taxonomy/names.dmp\"; print \">kraken:taxid|\" n + 1 \"|\" id; next } { print }' {ref} > kraken_db/library/genomes.fa && kraken-build --add-to-library kraken_db/library/genomes.fa --db kraken_db && kraken-build --build --db kraken_db --threads {threads} --minimizer-len 12",
+    command:
+      "kraken --db {shared}kraken_db --threads {threads} --output kraken_hits.txt {in} && kraken-report --db {shared}kraken_db kraken_hits.txt > {out}",
+    license: "GPL-3.0-or-later",
+    language: "C++ and Perl",
+    homepage: "https://ccb.jhu.edu/software/kraken/",
+    citation: "Wood DE, Salzberg SL. Kraken: ultrafast metagenomic sequence classification using exact alignments. Genome Biol. 2014;15(3):R46.",
+    popularity: 9282,
+  },
+  {
+    id: "infernal",
+    name: "Infernal",
+    dataTypes: ["RNA"],
+    category: "RNA structure",
+    summary: "Finds the genes of an RNA family, by sequence and by shape.",
+    description:
+      "Infernal builds a covariance model from an aligned RNA family, which describes both the bases and the pairs that hold the molecule's shape, then searches a genome for other copies. A model built from three of the seven 16S ribosomal genes of Escherichia coli found all seven, each at exactly the annotated first and last base and on the right strand, with no false hit. A model without paired bases needs no calibration and searches at once; one that describes a real structure must be calibrated first, which the step does on its own and which can take hours for a long family.",
+    inputs: ["msa"],
+    outputs: ["infernal-tbl"],
+    extraInputs: [{ label: "Genome to search", formats: ["fasta"] }],
+    install: {
+      conda: "conda install -c conda-forge -c bioconda infernal",
+      docker: "docker pull quay.io/biocontainers/infernal:<tag>",
+      source: "http://eddylab.org/infernal/",
+    },
+    command:
+      "cmbuild -F infernal_model.cm {in} && { cmsearch --cpu {threads} --tblout {out} infernal_model.cm {ref} > infernal_hits.txt || { echo 'Calibrating the model, which can take hours for a long family.' >&2 && cmcalibrate --cpu {threads} infernal_model.cm && cmsearch --cpu {threads} --tblout {out} infernal_model.cm {ref} > infernal_hits.txt; }; }",
+    license: "BSD-3-Clause",
+    language: "C",
+    homepage: "http://eddylab.org/infernal/",
+    citation: "Nawrocki EP, Eddy SR. Infernal 1.1: 100-fold faster RNA homology searches. Bioinformatics. 2013;29(22):2933-2935.",
+    popularity: 2688,
+  },
+  {
+    id: "hh-suite",
+    name: "HH-suite",
+    dataTypes: ["Proteins"],
+    category: "Sequence similarity search",
+    summary: "Finds distant relatives of a protein, profile against profile.",
+    description:
+      "HH-suite compares a profile built from your protein against profiles built from a database, which finds relatives too distant for a plain sequence search. With every query sequence changed in 40 residues out of a hundred, it still put the right protein first for all 20 queries, at a probability of 100 percent. The step builds the profile database from your FASTA file once for all samples.",
+    inputs: ["fasta"],
+    outputs: ["tsv"],
+    extraInputs: [{ label: "Protein database", formats: ["fasta"] }],
+    install: {
+      conda: "conda install -c conda-forge -c bioconda hhsuite",
+      docker: "docker pull quay.io/biocontainers/hhsuite:<tag>",
+      source: "https://github.com/soedinglab/hh-suite",
+    },
+    prepare: "rm -rf hh_a3m hh_hhm && mkdir -p hh_a3m hh_hhm && awk '/^>/ { name = substr($1, 2); gsub(/[^A-Za-z0-9_.|-]/, \"_\", name); f = \"hh_a3m/\" name \".a3m\" } { print > f }' {ref} && for f in hh_a3m/*.a3m; do hhmake -i \"$f\" -o \"hh_hhm/$(basename \"$f\" .a3m).hhm\" -v 0; done && ffindex_build -s hh_db_a3m.ffdata hh_db_a3m.ffindex hh_a3m/ && ffindex_build -s hh_db_hhm.ffdata hh_db_hhm.ffindex hh_hhm/ && cstranslate -f -i hh_db_a3m -o hh_db_cs219 -A \"$CONDA_PREFIX/data/cs219.lib\" -D \"$CONDA_PREFIX/data/context_data.lib\" -x 0.3 -c 4 -b -I a3m",
+    command:
+      "hhsearch -i {in} -d {shared}hh_db -o hh_hits.hhr -cpu {threads} -v 0 && awk '/^ No Hit/ { f = 1; print \"hit\\tprobability\\te_value\"; next } f && NF == 0 { exit } f { name = substr($0, 5, 30); sub(/ +$/, \"\", name); split(substr($0, 36), a, \" \"); print name \"\\t\" a[1] \"\\t\" a[2] }' hh_hits.hhr > {out}",
+    license: "GPL-3.0-or-later",
+    language: "C++",
+    homepage: "https://github.com/soedinglab/hh-suite",
+    citation: "Steinegger M, Meier M, Mirdita M, et al. HH-suite3 for fast remote homology detection and deep protein annotation. BMC Bioinformatics. 2019;20(1):473.",
+    popularity: 2298,
+  },
+  {
+    id: "psipred",
+    name: "PSIPRED",
+    dataTypes: ["Proteins", "Structure"],
+    category: "Protein structure",
+    summary: "Predicts which parts of a protein are helix or strand.",
+    description:
+      "PSIPRED reads a protein sequence and says, residue by residue, whether it forms a helix, a strand or neither. Run on ubiquitin from its sequence alone, without a profile, it agreed with the structure measured by crystallography on 61 of the 76 residues, so 80.3 percent. Give it one protein per run; a profile built from a database would raise the figure further.",
+    inputs: ["fasta"],
+    outputs: ["secondary-structure"],
+    install: {
+      conda: "conda install -c conda-forge -c bioconda psipred",
+      docker: "docker pull quay.io/biocontainers/psipred:<tag>",
+      source: "https://github.com/psipred/psipred",
+    },
+    command:
+      "D=\"$CONDA_PREFIX/share/psipred/data\" && seq2mtx {in} > psipred.mtx && psipred psipred.mtx \"$D/weights.dat\" \"$D/weights.dat2\" \"$D/weights.dat3\" > psipred.ss && psipass2 \"$D/weights_p2.dat\" 1 1.0 1.0 {out} psipred.ss > psipred.horiz",
+    license: "GPL-3.0 (since version 4.1)",
+    language: "C",
+    homepage: "http://bioinf.cs.ucl.ac.uk/psipred/",
+    citation: "Jones DT. Protein secondary structure prediction based on position-specific scoring matrices. J Mol Biol. 1999;292(2):195-202.",
+    popularity: 11338,
+  },
+  {
+    id: "hifiasm",
+    name: "Hifiasm",
+    dataTypes: ["DNA"],
+    category: "Genome assembly",
+    summary: "Assembles a genome from accurate long reads.",
+    description:
+      "Hifiasm assembles PacBio HiFi reads, which are long and almost error free, into contigs. On simulated HiFi reads of Escherichia coli at 20-fold coverage it returned the whole 4.64 Mb genome as a single contig in 47 seconds, covering 99.98 percent of the reference with 0.02 differences per 100 kb. The step turns the bloom filter off, which is what the authors advise for genomes under 100 Mb.",
+    inputs: ["fastq"],
+    outputs: ["fasta"],
+    install: {
+      conda: "conda install -c conda-forge -c bioconda hifiasm",
+      docker: "docker pull quay.io/biocontainers/hifiasm:<tag>",
+      source: "https://github.com/chhylp123/hifiasm",
+    },
+    command:
+      "hifiasm -o hifiasm_out -t {threads} -f 0 {in} 2> hifiasm.log && awk '/^S/ { print \">\" $2 \"\\n\" $3 }' hifiasm_out.bp.p_ctg.gfa > {out}",
+    license: "MIT",
+    language: "C++",
+    homepage: "https://github.com/chhylp123/hifiasm",
+    citation: "Cheng H, Concepcion GT, Feng X, et al. Haplotype-resolved de novo assembly using phased assembly graphs with hifiasm. Nat Methods. 2021;18(2):170-175.",
+    popularity: 3269,
+  },
+  {
+    id: "canu",
+    name: "Canu",
+    dataTypes: ["DNA"],
+    category: "Genome assembly",
+    summary: "Assembles a genome from long reads, correcting them first.",
+    description:
+      "Canu corrects long reads against each other, trims them and then assembles them. On simulated HiFi reads of Escherichia coli at 20-fold coverage it returned the genome as one contig of 4.64 Mb plus two small pieces, covering 99.96 percent of the reference with 0.45 differences per 100 kb. It is slower than Hifiasm, about half an hour for a bacterium on four cores, because of the correction step.",
+    inputs: ["fastq"],
+    outputs: ["fasta"],
+    install: {
+      conda: "conda install -c conda-forge -c bioconda canu",
+      docker: "docker pull quay.io/biocontainers/canu:<tag>",
+      source: "https://github.com/marbl/canu",
+    },
+    settings: [{ setting: REQUIRED_GENOME_SIZE, text: "{value}" }, { setting: LONG_READS, text: { "nanopore-r9": "-nanopore", "nanopore-r10": "-nanopore", hifi: "-pacbio-hifi" } }],
+    command:
+      "rm -rf canu_out && canu -p canu_asm -d canu_out genomeSize={set.genomeSize} useGrid=false maxThreads={threads} {set.longReads} {in} && cp canu_out/canu_asm.contigs.fasta {out}",
+    license: "GPL-2.0-or-later and others",
+    language: "C++ and Perl",
+    homepage: "https://github.com/marbl/canu",
+    citation: "Koren S, Walenz BP, Berlin K, et al. Canu: scalable and accurate long-read assembly via adaptive k-mer weighting and repeat separation. Genome Res. 2017;27(5):722-736.",
+    popularity: 6951,
+  },
+  {
+    id: "vep",
+    name: "Ensembl VEP",
+    dataTypes: ["DNA"],
+    category: "Variant annotation",
+    summary: "Says what each variant does to the genes it falls in.",
+    description:
+      "VEP reads a VCF and reports, for every variant, which gene and transcript it touches and what it changes in the protein. On 400 variants planted at known positions of a bacterial genome it gave exactly the expected effect for all 320 substitutions, and the same term as a hand calculation for 74 of the 80 insertions and deletions; the other six, three bases inserted across a codon boundary, it called protein altering, which is the more precise term. The step indexes the annotation itself and runs without any downloaded cache.",
+    inputs: ["vcf"],
+    outputs: ["tsv"],
+    extraInputs: [{ label: "Reference genome", formats: ["fasta"] }, { label: "Gene annotation", formats: ["gtf", "gff3"] }],
+    install: {
+      conda: "conda install -c conda-forge -c bioconda ensembl-vep htslib",
+      docker: "docker pull quay.io/biocontainers/ensembl-vep:<tag>",
+      source: "https://github.com/Ensembl/ensembl-vep",
+    },
+    command:
+      "grep -v '^#' {annot} | sort -k1,1 -k4,4n | bgzip -c > vep_annot.gz && tabix -p gff vep_annot.gz && vep -i {in} --gtf vep_annot.gz --fasta {ref} -o {out} --tab --no_stats --force_overwrite --distance 0 --fork {threads}",
+    license: "Apache-2.0",
+    language: "Perl",
+    homepage: "http://www.ensembl.org/vep",
+    citation: "McLaren W, Gil L, Hunt SE, et al. The Ensembl Variant Effect Predictor. Genome Biol. 2016;17(1):122.",
+    popularity: 9132,
+  },
+  {
+    id: "mitos",
+    name: "MITOS",
+    dataTypes: ["DNA"],
+    category: "Genome annotation",
+    summary: "Annotates the genes of a mitochondrial genome.",
+    description:
+      "MITOS finds the protein, transfer RNA and ribosomal RNA genes of a mitochondrial genome. On the human mitochondrial genome it found all 37 annotated genes, 32 of them with exactly the annotated first and last base; the five others end one to six bases away, at the incomplete stop codons that the annotation completes by hand. It downloads its reference data once, about 20 MB.",
+    inputs: ["fasta"],
+    outputs: ["gff3"],
+    install: {
+      conda: "conda install -c conda-forge -c bioconda mitos",
+      docker: "docker pull quay.io/biocontainers/mitos:<tag>",
+      source: "https://gitlab.com/Bernt/MITOS",
+    },
+    prepare: "get_database mitos mitos_ref download https://zenodo.org/records/4284483/files/refseq89m.tar.bz2",
+    settings: [{ setting: MITO_CODE, text: "{value}" }],
+    command:
+      "rm -rf mitos_out && mkdir mitos_out && runmitos.py -i {in} -o mitos_out -c {set.mitoCode} -R {shared}mitos_ref -r refseq89m && cp mitos_out/result.gff {out}",
+    license: "MIT",
+    language: "Python",
+    homepage: "https://mitos.bioinf.uni-leipzig.de/index.py",
+    citation: "Bernt M, Donath A, Juhling F, et al. MITOS: improved de novo metazoan mitochondrial genome annotation. Mol Phylogenet Evol. 2013;69(2):313-319.",
+    popularity: 4263,
+  },
+  {
+    id: "circos",
+    name: "Circos",
+    dataTypes: ["DNA"],
+    category: "Visualisation",
+    summary: "Draws a circular figure of what aligns to what.",
+    description:
+      "Circos draws the sequences of an alignment as arcs of a circle and joins the matching parts with ribbons. Given the three contigs of an assembly aligned to their reference, it drew the four arcs with their names and the three ribbons in three seconds, and the arcs took up the angles their lengths call for, within 0.7 percent. Feed it an alignment in PAF format, such as the output of minimap2.",
+    inputs: ["paf"],
+    outputs: ["png"],
+    reportOnly: true,
+    install: {
+      conda: "conda install -c conda-forge -c bioconda circos",
+      docker: "docker pull quay.io/biocontainers/circos:<tag>",
+      source: "https://github.com/node/circos",
+    },
+    command:
+      "rm -rf circos_in && mkdir circos_in && awk -F'\\t' 'BEGIN { OFS = \" \" } { if (!($1 in q)) { q[$1] = 1; print \"chr\", \"-\", $1, $1, 0, $2, \"chr\" ++i > \"circos_in/karyotype.txt\" } if (!($6 in r)) { r[$6] = 1; print \"chr\", \"-\", $6, $6, 0, $7, \"grey\" > \"circos_in/karyotype.txt\" } print $1, $3, $4, $6, $8, $9 > \"circos_in/links.txt\" }' {in} && printf '%s\\n' 'karyotype = circos_in/karyotype.txt' 'chromosomes_units = 1000000' '<ideogram>' '<spacing>' 'default = 0.01r' '</spacing>' 'radius = 0.85r' 'thickness = 30p' 'fill = yes' 'show_label = yes' 'label_font = default' 'label_radius = 1.05r' 'label_size = 24' '</ideogram>' '<links>' '<link>' 'file = circos_in/links.txt' 'radius = 0.82r' 'bezier_radius = 0.1r' 'color = blue_a3' 'thickness = 4' '</link>' '</links>' '<image>' 'dir = circos_in' 'file = circos.png' 'png = yes' 'svg = no' 'radius = 750p' 'background = white' 'angle_offset = -90' 'auto_alpha_colors = yes' 'auto_alpha_steps = 5' '</image>' '<<include etc/colors_fonts_patterns.conf>>' '<<include etc/housekeeping.conf>>' > circos_in/circos.conf && circos -conf circos_in/circos.conf && cp circos_in/circos.png {out}",
+    license: "GNU General Public License v2 (GPLv2)",
+    language: "Perl",
+    homepage: "http://circos.ca/",
+    citation: "Krzywinski M, Schein J, Birol I, et al. Circos: an information aesthetic for comparative genomics. Genome Res. 2009;19(9):1639-1645.",
+    popularity: 8929,
+  },
+  {
+    id: "picrust2",
+    name: "PICRUSt2",
+    dataTypes: ["Metagenomics"],
+    category: "Functional profiling",
+    summary: "Guesses which enzymes a community carries, from its 16S sequences.",
+    description:
+      "PICRUSt2 places your 16S sequences on a reference tree of genomes whose gene content is known, then predicts which enzymes and pathways the community carries. Given the 16S sequence of Escherichia coli, 90.3 percent of the enzymes it predicted are really in that genome, and the prediction resembled the true enzyme set of the right species twice as closely as that of the other bacterium tried. The step places sequences with SEPP, which fits in 16 GB of memory where the default tool does not.",
+    inputs: ["fasta"],
+    outputs: ["tsv"],
+    extraInputs: [{ label: "Abundance table", formats: ["tsv", "csv"] }],
+    install: {
+      conda: "conda install -c conda-forge -c bioconda picrust2=2.5.2",
+      docker: "docker pull quay.io/biocontainers/picrust2:<tag>",
+      source: "https://github.com/picrust/picrust2",
+    },
+    command:
+      "rm -rf picrust2_out && picrust2_pipeline.py -s {in} -i {ref} -o picrust2_out -p {threads} -t sepp --in_traits EC && gunzip -c picrust2_out/EC_metagenome_out/pred_metagenome_unstrat.tsv.gz > {out}",
+    license: "GPL-3.0",
+    language: "Python",
+    homepage: "https://github.com/picrust/picrust2",
+    citation: "Douglas GM, Maffei VJ, Zaneveld JR, et al. PICRUSt2 for prediction of metagenome functions. Nat Biotechnol. 2020;38(6):685-688.",
+    popularity: 4610,
   },
 ];

@@ -432,7 +432,7 @@ download() {
     curl -fL --retry 5 -C - -o "$file.part" "$1"
     mv "$file.part" "$file"
   fi
-  case "$file" in *.tar.gz | *.tgz) tar -xzf "$file" && rm "$file" ;; esac
+  case "$file" in *.tar.gz | *.tgz) tar -xzf "$file" && rm "$file" ;; *.tar.bz2) tar -xjf "$file" && rm "$file" ;; esac
 }
 # blast_database <name>: an NCBI database (swissprot, nr…), from their mirror on Amazon S3. Needs BLAST+.
 blast_database() {
