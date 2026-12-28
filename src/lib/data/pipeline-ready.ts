@@ -444,6 +444,19 @@ export const PIPELINE_READY: Record<string, { testedOn: string; version: string 
   gerp: { testedOn: "2026-12-28", version: "2.1" },
   searchgui: { testedOn: "2026-12-28", version: "4.3.15" },
   carveme: { testedOn: "2026-12-28", version: "1.6.6" },
+  // Lot 9 of the complete records, tried on 2026-12-28.
+  dsrc: { testedOn: "2026-12-28", version: "2015.06.04" },
+  quip: { testedOn: "2026-12-28", version: "1.1.8" },
+  genomethreader: { testedOn: "2026-12-28", version: "1.7.1" },
+  eukrep: { testedOn: "2026-12-28", version: "0.6.7" },
+  moods: { testedOn: "2026-12-28", version: "1.9.4.2" },
+  nonpareil: { testedOn: "2026-12-28", version: "3.5.5" },
+  deml: { testedOn: "2026-12-28", version: "1.2.1" },
+  pastml: { testedOn: "2026-12-28", version: "1.9.53" },
+  kwip: { testedOn: "2026-12-28", version: "0.2.0" },
+  scoary: { testedOn: "2026-12-28", version: "1.6.16" },
+  blockbuster: { testedOn: "2026-12-28", version: "0.0.1.1" },
+  indexcov: { testedOn: "2026-12-28", version: "0.2.6" },
 };
 
 export function isPipelineReady(id: string): boolean {

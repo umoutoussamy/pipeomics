@@ -630,4 +630,40 @@ export const formats: Format[] = [
     example:
       "<model id=\"ecoli\">\n  <listOfSpecies>\n    <species id=\"M_glc__D_e\" compartment=\"C_e\"/>\n  </listOfSpecies>\n  <listOfReactions>\n    <reaction id=\"R_EX_glc__D_e\" reversible=\"true\"/>\n  </listOfReactions>\n</model>",
   },
+  {
+    id: "dsrc-reads",
+    name: "DSRC archive",
+    fullName: "Reads packed by DSRC",
+    extensions: [".dsrc"],
+    binary: true,
+    summary: "A read file packed by DSRC, smaller than gzip makes it.",
+    description:
+      "A FASTQ file rewritten by DSRC, a compressor made for reads alone. It stores the names, the bases and the qualities in three separate streams, so that each is packed the way that suits it, and usually comes out smaller than the same reads gzipped. The file is not a gzip file: DSRC itself unpacks it, with dsrc d, and gives back the original byte for byte. Keep it for archiving a run, and unpack it before any other tool reads it.",
+    example:
+      "(binary; dsrc d reads.dsrc reads.fq gives the original file back)",
+  },
+  {
+    id: "quip-reads",
+    name: "Quip archive",
+    fullName: "Reads packed by Quip",
+    extensions: [".qp"],
+    binary: true,
+    summary: "A read file packed by Quip, which can store the reads against an assembly of themselves.",
+    description:
+      "A FASTQ file rewritten by Quip, which models each part of a read separately and can also assemble the reads on the fly and store them against that assembly. It usually comes out smaller than the same file gzipped. Only Quip unpacks it, with quip -d. The names, bases and qualities come back unchanged; a name repeated on the + line does not. It is an archive format: unpack it before another tool reads the reads.",
+    example:
+      "(binary; quip -d reads.qp gives the original file back)",
+  },
+  {
+    id: "pwm-matrix",
+    name: "Position weight matrix",
+    fullName: "Position weight matrix of a binding site",
+    extensions: [".pfm", ".pwm", ".mat"],
+    binary: false,
+    summary: "How often each base is seen at each position of a binding site.",
+    description:
+      "A small table describing a pattern a protein binds. It has one line per base, in the order A, C, G, T, and one column per position of the site, holding either a count of observed bases or a frequency. A scanning tool turns it into scores and reads a whole genome with it, reporting every place that resembles the site closely enough.",
+    example:
+      "0 0 24 0 1 0 2 0\n1 0 0 0 23 0 0 24\n0 24 0 0 0 1 22 0\n23 0 0 24 0 23 0 0",
+  },
 ];
