@@ -11,7 +11,7 @@ import { UseLimitNote } from "./UseLimitNote";
 import { CodeBlock } from "./CodeBlock";
 import { Card, Container, FormatChip } from "./ui";
 
-/** Page of a tool imported from bio.tools, Bioconda or a publication. It shows only what the sources say. */
+/** Page of a tool imported from bio.tools, Bioconda or a publication, or added from its official documentation. It shows only what the sources say. */
 export function RecordPage({ r, licenseCorrected = false }: { r: CatalogRecord; licenseCorrected?: boolean }) {
   const fromArticle = r.origin === "Publication";
   return (
@@ -145,6 +145,7 @@ function Source({ r }: { r: CatalogRecord }) {
     <a className="link" href={r.sourceUrl} target="_blank" rel="noopener noreferrer">{label}</a>
   );
   if (r.origin === "Publication") return <span className="text-mu">Name and code link taken from the {link("article")}.</span>;
+  if (r.origin === "PipeOmics") return <span className="text-mu">Added by PipeOmics from the {link("official website")} of the tool.</span>;
   if (r.origin === "Bioconda") return <span className="text-mu">Based on the {link("Bioconda recipe")}.</span>;
   return (
     <span className="text-mu">

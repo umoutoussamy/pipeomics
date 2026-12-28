@@ -29,8 +29,49 @@ DATA_TYPES = {
     "RNA": r"\bRNA\b|transcript|gene expression",
     "Proteins": r"protein|proteom|enzyme",
     "Metagenomics": r"metagenom|microbial ecology|microbiome",
-    "Structure": r"structure prediction|protein structure|structural biology|molecular dynamics|protein fold|structure analysis",
 }
+# "Structure" (3D shape of proteins, nucleic acids and their ligands). The topics given by the sources are not enough: sequence
+# aligners are often filed under "Nucleic acid structure analysis", and OpenMM or ChimeraX under other topics. So a tool needs
+# two different signs among its topics, its operations, its description and its file formats (see is_structure).
+STRUCTURE_TOPICS = (
+    r"structure prediction|protein structure|structural biology|structural genomics|molecular dynamics|biomolecular simulation|"
+    r"molecular modelling|protein fold|structure analysis|structural motifs|structural domains|secondary structure|tertiary structure|"
+    r"RNA structure|nucleic acid folding|X-ray|crystallograph|electron microscopy|\bNMR\b|electron tomography|structure determination"
+)
+STRUCTURE_OPERATIONS = (
+    r"molecular dynamics|docking|"
+    r"structure (visuali[sz]ation|prediction|analysis|comparison|validation|classification|clustering|alignment|assignment|database search|editing)|"
+    r"structural similarity search|(protein|backbone|side chain|loop|homology) modelling|model (validation|refinement)|"
+    r"molecular (surface|replacement)|protein fold recognition|protein folding|forcefield|residue (contact|distance)|protein geometry|"
+    r"secondary structure|virtual ligand|ligand-binding|protein threading|protein design|crystalli"
+)
+STRUCTURE_WORDS = (
+    r""
+    r"(protein|RNA|nucleic acid|macromolecul\w+|tertiary|quaternary|secondary|molecular|crystal|complex|antibody|loop|3-?d|three-dimensional|atomic|NMR|PDB|peptide|native|domain|enzyme|backbone|biomolecular|membrane)[ -]+(\w+[ -]+)?(structur|fold|conformation)|"
+    r"structure[- ]based|structural (bioinformatics|biology|alignment|similarity|model)|"
+    r"structures? of (\w+ )?(protein|RNA|macromolec|biomolec|nucleic)|tertiary|\bdock(ing)?\b|"
+    r"molecular (dynamics|simulation|modell?ing|graphics|visuali[sz]ation|replacement)|crystallograph|X-ray diffraction|"
+    r"diffraction data|cryo-?(em|et|electron)|\bPDB\b|protein data bank|homology model|comparative model|force ?field|"
+    r"protein (design|model|folding|stability|complex|structure|flexibility|dynamics)|macromolecul|conformer|conformational|normal mode|"
+    r"biomolec|RNA folding|binding (site|pocket|affinit)|pockets?\b|virtual screening|ligand|side[- ]chain|residue contact|contact map|"
+    r"protein-protein interface|electron density|single[- ]particle|cryo-microscopy|C-alphas?\b|alpha-carbon|lipid[- ]bilayer|effects? of (\w+ ){0,3}mutations? (on|in) (\w+[- ]){0,2}proteins?\b|NMR (struct|relax|assign)|chemical shift|coarse-grained|"
+    r"molecular mechanics|\bGROMACS|\bAMBER\b|\bRosetta|AlphaFold|3-?d (model|coordinat|protein|RNA)|thermodynamic stability|"
+    r"transmembrane (topology|heli)|intrinsically disordered|disordered (region|protein)|\bChimera\b|PyMOL|in silico mutagenesis|"
+    r"coiled[- ]coil"
+)
+STRUCTURE_FORMATS = {"pdb", "mmcif", "mol2", "PDBQT", "PQR", "DCD", "XTC", "TRR", "Gromacs XTC", "MTZ", "MRC map", "NMR-STAR", "Tertiary structure format"}
+# Words about RNA-protein binding along the genome, chromatin or metabolites: "binding site" or "folding" then mean something else.
+NOT_STRUCTURE = r"circRNA|structural varia|CLIP-seq|PAR-CLIP|ChIP|Hi-C|metabolomic|chromatin"
+# Words that leave no doubt count on their own: many records from Bioconda and publications have no topic at all.
+STRUCTURE_WORDS_ALONE = (
+    r"macromolecular (model|structure)|molecular modell?ing (suite|software)|AutoDock|structure-aware|local distance difference|"
+    r"protein[- ](structures?|sequence design|ligand (dock|interaction)|design|fold(ing)?\b)|"
+    r"(RNA|macromolecular|crystal|tertiary|quaternary|protein complex|antibody|3-?d|three-dimensional) (3-?d )?structures?\b.*(predict|protein|refine|determin)|"
+    r"\bdocking\b|molecular dynamics|molecular (graphics|replacement)|crystallograph|cryo-?(em\b|et\b|electron)|protein data bank|"
+    r"\bPDB\b|homology model|biomolecular simulation|virtual screening|structure-based drug|force ?fields?\b|normal mode|binding pocket|"
+    r"AlphaFold"
+)
+NOT_STRUCTURE_ALONE = r"genome structure|population structure|metabolom|text mining"
 WARNINGS = {
     "article retracted": "A published article about this tool was retracted.",
     "declared legacy on bio.tools": "bio.tools lists this tool as legacy.",
@@ -61,6 +102,25 @@ def shard_of(tool_id):
     for b in tool_id.encode():
         h = (h * 31 + b) & 0xFFFFFFFF
     return h % SHARDS
+
+
+def is_structure(r):
+    """Whether a finished record is about 3D structures. Run last, once the official formats are in."""
+    titles = [p.get("title", "") for p in r.get("pubs", [])[:3]]
+    text = " ".join([r["name"], r.get("description") or "", *titles])
+    topics = [t for t in r.get("topics", []) if re.search(STRUCTURE_TOPICS, t, re.I)]
+    other_field = re.search(NOT_STRUCTURE, text, re.I)
+    # An article title counts only when there is no topic to tell what the tool is about.
+    alone = " ".join([r["name"], r.get("description") or ""] + ([] if r.get("topics") else titles[:1]))
+    if re.search(STRUCTURE_WORDS_ALONE, alone, re.I) and not other_field and not re.search(NOT_STRUCTURE_ALONE, alone, re.I):
+        return True
+    signs = [
+        topics,
+        re.search(STRUCTURE_OPERATIONS, "; ".join(r.get("operations", [])), re.I),
+        re.search(STRUCTURE_WORDS, text, re.I) and not other_field,
+        any(f.lower() in {x.lower() for x in STRUCTURE_FORMATS} for f in r.get("inputs", []) + r.get("outputs", [])),
+    ]
+    return sum(map(bool, signs)) >= 2 or len(topics) >= 3
 
 
 def compact(d):
@@ -140,7 +200,13 @@ def main(path):
             "sourceUrl": f"https://doi.org/{c['doi']}" if c["doi"] else f"https://pubmed.ncbi.nlm.nih.gov/{c['pmid']}/",
         }))
 
+    records += added_records(seen)
     apply_official({r["id"]: r for r in records}, {r["conda_package"]: r for r in rows.values() if r["conda_package"]})
+    # Structure tools that the rules miss, found while reading their documentation.
+    by_hand = read_official()["structure"]
+    for r in records:
+        if r["id"] in by_hand or is_structure(r):
+            r["dataTypes"] = r.get("dataTypes", []) + ["Structure"]
     records = [compact(r) for r in records]
 
     # Best documented first; a warning always ranks below the same tool without one.
@@ -164,12 +230,34 @@ def main(path):
     print(f"{len(records)} records, {n[0]} complete, {sum(bool(r.get('warnings')) for r in records)} with a warning; missing fields: {sorted(n.items())}")
 
 
+def read_official():
+    return json.load(open(os.path.join(ROOT, "data", "official-facts.json")))
+
+
+def added_records(seen):
+    """Well-known tools that none of the sources lists. An id that the sources already give stops the build."""
+    records = []
+    for tid, tool in read_official()["added"].items():
+        if tid in CURATED:
+            continue
+        if tid in seen:
+            raise SystemExit(f"{tid} is already in the catalog: complete its record instead of adding it.")
+        records.append({
+            "id": tid, **{k: tool.get(k) for k in ("name", "description", "homepage", "kinds", "topics", "operations", "languages", "citations")},
+            "dataTypes": [k for k, rx in DATA_TYPES.items() if re.search(rx, "; ".join(tool["topics"]), re.I)],
+            "pubs": [tool["article"]] if "article" in tool else [],
+            "missing": ["install", "license", "input", "output"] + ([] if "article" in tool else ["article"]),
+            "origin": "PipeOmics", "sourceUrl": tool["homepage"],
+        })
+    return records
+
+
 def apply_official(records, packages):
     """Official documentation wins over the imported values. An unknown id stops the build.
 
     Tools that have since entered the builder have a hand-checked page, which replaces their record.
     """
-    official = json.load(open(os.path.join(ROOT, "data", "official-facts.json")))
+    official = read_official()
     for tid, fix in official["fixes"].items():
         if tid in CURATED:
             continue
@@ -192,17 +280,24 @@ def apply_official(records, packages):
             r["citations"] = None
             if not r["pubs"]:
                 r["missing"] = r.get("missing", []) + ["article"]
+    for tid, article in official["articles"].items():
+        if tid not in CURATED:
+            r = records[tid]
+            r["pubs"] = r.get("pubs", []) + [article]
+            r["missing"] = [m for m in r.get("missing", []) if m != "article"]
     for tid, facts in official["records"].items():
         if tid in CURATED:
             continue
         r = records[tid]
+        # Each record keeps the day it was read. The first lots share one date.
+        r["checkedOn"] = facts.pop("checkedOn", official["checkedOn"])
         for field, fact in facts.items():
             if field == "install":
                 stale = WARNINGS["package not rebuilt for 5 years"]
                 if r.get("conda"):
                     # The imported package was the wrong one: what we said about it goes too.
                     r["warnings"] = [w for w in r.get("warnings", []) if w != stale]
-                    if not fact.get("conda"):
+                    if not fact.get("conda") and r["origin"] != "PipeOmics":
                         r["origin"] = "bio.tools"
                 r["conda"], r["installText"] = fact.get("conda"), fact.get("text")
                 r["condaForge"] = fact.get("channel") == "conda-forge"
@@ -216,7 +311,6 @@ def apply_official(records, packages):
                 r[field + "s"] = uniq(fact["formats"])
         r["missing"] = [m for m in r.get("missing", []) if m not in facts]
         r["sources"] = {f: compact({"url": x["url"], "note": x.get("note")}) for f, x in facts.items()}
-        r["checkedOn"] = official["checkedOn"]
 
 
 def dump(name, data):
