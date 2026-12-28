@@ -632,13 +632,14 @@ export const templates: PipelineTemplate[] = [
     id: "proteomics-two-tests",
     name: "Proteomics tested two ways",
     dataType: "Proteins",
-    summary: "One search of the spectra, then two tests of the proteins that change, MSstats and DEqMS, each with its volcano plot. Without labelling (DDA).",
+    summary: "One search of the spectra, then two tests of the proteins that change, MSstats and DEqMS, each with its volcano plot. Without labelling (DDA). Plan at least three samples per condition.",
     input: "mzml",
     steps: ["sage-proteomics"],
     branches: [
       { name: "MSstats", steps: ["msstats", "bioconductor-enhancedvolcano"] },
       { name: "DEqMS", steps: ["deqms", "bioconductor-enhancedvolcano"] },
     ],
+    tested: "Run on four Orbitrap runs (PXD028735) of two known mixtures, two of each. The median changes are close to the truth in both branches: yeast at -1.0 (true -1), E. coli at 2.3 to 2.4 (true 2), on the log2 scale. With so few samples the two tests differ a lot: DEqMS finds 1,115 of the 1,323 yeast proteins and 292 of the 323 E. coli proteins, with 31 of the 3,620 human ones wrongly (changes of at least 1.5-fold), while MSstats finds only 9 proteins. In our earlier test with three samples of each, MSstats found most of them too. It took 9 minutes and 8 GB of memory.",
     basedOn: [{ title: "Peng et al. 2024, Optimizing differential expression analysis for proteomics data via high-performing rules and ensemble inference", doi: "10.1038/s41467-024-47899-w" }],
   },
 ];
