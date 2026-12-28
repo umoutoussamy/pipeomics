@@ -654,3 +654,36 @@ export const MCMC_GENERATIONS: Setting = {
   max: 500000,
   default: "20000",
 };
+
+export const MOTIF_P_VALUE: Setting = {
+  id: "motifPValue",
+  kind: "choice",
+  label: "Matches expected by chance",
+  help: "How often a match this good would appear by chance at any one position. Lower it to report fewer, better matches.",
+  options: [
+    { value: "0.0001", label: "1 in 10,000 positions" },
+    { value: "0.00001", label: "1 in 100,000 positions" },
+    { value: "0.000001", label: "1 in 1,000,000 positions" },
+  ],
+  default: "0.00001",
+};
+
+export const MIN_CLUSTER_HEIGHT: Setting = {
+  id: "minClusterHeight",
+  kind: "number",
+  label: "Reads to call a cluster",
+  help: "The smallest pile of reads reported as a cluster. Raise it on a deep library so that scattered reads are left out.",
+  min: 2,
+  max: 1000,
+  default: "10",
+};
+
+export const MAX_INDEX_MISMATCH: Setting = {
+  id: "maxIndexMismatch",
+  kind: "number",
+  label: "Mismatches allowed in the index",
+  help: "How many bases of an index may differ before a read is set aside. Keep it below the distance between two of your indices.",
+  min: 0,
+  max: 3,
+  default: "2",
+};
