@@ -107,6 +107,8 @@ const RULES: Rule[] = [
       { id: "proteomics-label-free" },
     ],
   },
+  // The genomes of a whole community, not of one bacterium.
+  { when: /\bmags?\b|\bbinning\b|das.?tool|(metagenom|microbiom|communit|communaut|soil|gut|water|stool).*\b(genomes|bins)\b|\b(genomes|bins)\b.*(metagenom|microbiom|communit|communaut|soil|gut|water|stool)/, then: [{ id: "metagenome-genomes" }] },
   { when: /antibio|antimicrob|\bamr\b|resistan/, then: [{ id: "resistance-genes" }] },
   { when: /tree|phylogen|arbre|evolutionary|common ancestor/, then: [
       { if: /genomes/, id: "genome-tree-figure" },

@@ -21,6 +21,8 @@ const byPopularity = (a: Tool, b: Tool) => b.popularity - a.popularity;
 const linkOf = (p: Pipeline, flow: Flow, tool: Tool) => linkTo(p, toolStep(tool.id), flow);
 
 function suggestions(p: Pipeline, flow: Flow, skip: string[]): Tool[] {
+  // Few tools read a table of contigs, and those that read a table of genes would not understand it.
+  if (flow.joined === "bins") return [];
   const first = NEXT[flow.format] ?? [];
   const rank = (t: Tool) => (first.includes(t.id) ? first.indexOf(t.id) : first.length);
   return tools

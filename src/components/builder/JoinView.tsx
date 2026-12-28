@@ -1,7 +1,8 @@
 "use client";
 
+import Link from "next/link";
 import { useId, useState } from "react";
-import { joinable, JOIN_LIMIT, JOIN_NAME, listStep, ruleOf, type JoinRule } from "@/lib/joins";
+import { joinable, JOIN_LIMIT, JOINS, listStep, ruleOf, type JoinRule } from "@/lib/joins";
 import type { Join, Line, Pipeline } from "@/lib/pipeline";
 import { firstChoice, type JoinChoice } from "@/lib/pipeline-edits";
 import type { ListKind } from "@/lib/types";
@@ -39,11 +40,9 @@ interface FieldsProps {
   onChange: (choice: Partial<JoinChoice>) => void;
 }
 
-/** Which branches to compare, and what a gene needs to be kept. */
+/** Which branches to join, and what to keep of them. */
 function JoinFields({ pipeline, line, labels, names, choice, onChange }: FieldsProps) {
-  const id = useId();
   const { kind } = joinable(pipeline, line);
-  const rule = ruleOf(choice);
   return (
     <>
       <fieldset className="border-0 m-0 p-0 min-w-0 flex flex-col gap-2">
@@ -64,13 +63,24 @@ function JoinFields({ pipeline, line, labels, names, choice, onChange }: FieldsP
               />
               <span>
                 <span className="font-semibold"><span className="font-mono text-ac">{labels[i]}</span> {names[i]}</span>
-                {usable && list.method !== names[i] && <span className="text-mu">: the list of {list.method}</span>}
-                {!usable && <span className="block text-mu">{list ? `Gives a list of ${list.kind}, not of ${kind}.` : "Gives no list to compare. It stays on its own."}</span>}
+                {usable && list.method !== names[i] && <span className="text-mu">: the {JOINS[kind].noun} of {list.method}</span>}
+                {!usable && <span className="block text-mu">{list ? `Gives ${JOINS[list.kind].noun}, not ${JOINS[kind].noun}.` : "Gives nothing to join. It stays on its own."}</span>}
               </span>
             </label>
           );
         })}
       </fieldset>
+      {kind !== "bins" && <RuleFields kind={kind} choice={choice} onChange={onChange} />}
+    </>
+  );
+}
+
+/** What a gene or a protein needs to be kept. */
+function RuleFields({ kind, choice, onChange }: Pick<FieldsProps, "choice" | "onChange"> & { kind: ListKind }) {
+  const id = useId();
+  const rule = ruleOf(choice);
+  return (
+    <>
       <fieldset className="border-0 m-0 p-0 min-w-0 flex flex-col gap-2">
         <legend className="p-0 mb-2 text-sm font-semibold">Which {kind} to keep?</legend>
         {rulesFor(choice.from.length, kind).map((r) => (
@@ -101,8 +111,8 @@ export function JoinOffer({ onJoin, ...place }: PlaceProps & { onJoin: (choice: 
   return (
     <section aria-label="Join branches" className="mt-4 rounded-2xl border border-ac bg-sf p-4 flex flex-col gap-3">
       <div>
-        <h2 className="m-0 font-display text-lg font-semibold">{draft ? "Join branches" : `${COUNT[branches.length]} branches give a list of ${kind}`}</h2>
-        {!draft && <p className="m-0 mt-1 text-sm text-mu">Join them to see which {kind} the methods agree on.</p>}
+        <h2 className="m-0 font-display text-lg font-semibold">{draft ? "Join branches" : `${COUNT[branches.length]} branches ${kind === "bins" ? "rebuild the genomes" : `give a list of ${kind}`}`}</h2>
+        {!draft && <p className="m-0 mt-1 text-sm text-mu">{kind === "bins" ? "Join them to keep the best version of each genome." : `Join them to see which ${kind} the methods agree on.`}</p>}
       </div>
       {draft && <JoinFields {...place} choice={choice} onChange={(c) => setDraft({ ...choice, ...c })} />}
       <div className="flex flex-wrap gap-2">
@@ -122,21 +132,27 @@ export function JoinOffer({ onJoin, ...place }: PlaceProps & { onJoin: (choice: 
 /** The step where the branches come together. */
 export function JoinCard({ join, number, problem, onChange, onSeparate, ...place }: PlaceProps & { join: Join; number: string; problem?: string; onChange: (choice: Partial<JoinChoice>) => void; onSeparate: () => void }) {
   const { kind } = joinable(place.pipeline, place.line);
+  const { name, outputs } = JOINS[kind];
   return (
-    <section id={`line-${join.uid}`} tabIndex={-1} aria-label={JOIN_NAME} className="scroll-mt-4 outline-none rounded-2xl border-2 border-ac bg-sf p-4 flex flex-col gap-3">
+    <section id={`line-${join.uid}`} tabIndex={-1} aria-label={name} className="scroll-mt-4 outline-none rounded-2xl border-2 border-ac bg-sf p-4 flex flex-col gap-3">
       <div className="flex flex-wrap items-center gap-2">
         <span className="font-mono min-w-7 h-7 rounded-lg px-1.5 grid place-items-center bg-acs text-ac text-sm">{number}</span>
-        <h2 className="m-0 flex-1 basis-32 text-base font-semibold">{JOIN_NAME}</h2>
+        <h2 className="m-0 flex-1 basis-32 text-base font-semibold">{name}</h2>
         <button type="button" onClick={onSeparate} className="min-h-11 lg:min-h-8 text-sm text-ac underline underline-offset-2 cursor-pointer">Separate again</button>
       </div>
       {problem && <p role="alert" className="m-0 rounded-xl bg-rds text-rd p-3 text-sm">{problem}</p>}
       <JoinFields {...place} choice={join} onChange={onChange} />
       <div className="flex flex-wrap items-center gap-2 text-sm text-mu">
-        Gives <FormatChip id="tsv" on link={false} /> <FormatChip id="pdf" on link={false} />
+        Gives {outputs.map((f) => <FormatChip key={f} id={f} on link={false} />)}
       </div>
-      <p className="m-0 text-sm text-mu">
+      {kind === "bins" ? (
+        <p className="m-0 text-sm text-mu">
+          Each program rebuilds some genomes better than the others. <Link className="link" href="/tools/dastool">DAS Tool</Link> scores them all on the genes that every bacterium or archaeon has once, and keeps the best version of each one. The table
+          says to which genome each contig goes. The genomes are also written as FASTA files, with their scores. Genomes that are too incomplete are left out.
+        </p>
+      ) : <p className="m-0 text-sm text-mu">
         The table lists the {kind}, how many methods found each one, and the result of every method. The figure shows the overlap. The methods must also agree on the direction, up or down.
-      </p>
+      </p>}
       {kind === "genes" && <JoinExample rule={ruleOf(join)} two={join.from.length === 2} />}
     </section>
   );

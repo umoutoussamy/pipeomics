@@ -560,6 +560,24 @@ export const templates: PipelineTemplate[] = [
     ],
   },
   {
+    id: "metagenome-genomes",
+    name: "Metagenome: rebuild the genomes",
+    dataType: "Metagenomics",
+    summary: "Assembles the reads of a community, sorts the contigs into genomes with MaxBin 2 and VAMB, then merges the two results: DAS Tool keeps the best version of each genome.",
+    input: "fastq",
+    steps: ["fastp", "megahit"],
+    branches: [
+      { name: "MaxBin 2", steps: ["maxbin"] },
+      { name: "VAMB", steps: ["vamb"] },
+    ],
+    join: true,
+    tested: "Run on simulated reads of six known bacteria, mixed at depths of 5x to 45x. The merge gives six genomes, one per bacterium, each at least 97.6% pure. Five cover 96% to 99% of the true genome. The rarest one, read only 5 times over, covers 76%. VAMB is made for many samples: with this single one it leaves 535 groups, most of them tiny, and misses the rarest genome. MaxBin 2 alone does as well as the merge here; the merge is meant for samples where each program does better on different genomes. It took TIME minutes and MEM GB of memory.",
+    basedOn: [
+      { title: "Sieber et al. 2018, Recovery of genomes from metagenomes via a dereplication, aggregation and scoring strategy", doi: "10.1038/s41564-018-0171-1" },
+      { title: "Krakau et al. 2022, nf-core/mag: a best-practice pipeline for metagenome hybrid assembly and binning", doi: "10.1093/nargab/lqac007" },
+    ],
+  },
+  {
     id: "metagenome-complete",
     name: "Metagenome: who is there, and with which genes",
     dataType: "Metagenomics",

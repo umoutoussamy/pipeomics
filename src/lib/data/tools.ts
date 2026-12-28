@@ -5980,6 +5980,8 @@ export const tools: Tool[] = [
       "MaxBin 2 groups the contigs of a metagenome into bins, one per organism, from how often each word appears and how deep each contig was read. Give it the contigs and the reads aligned to them. The step writes which bin each contig went to, and the bins themselves as maxbin_out.0*.fasta.",
     inputs: ["fasta"],
     outputs: ["tsv"],
+    lists: "bins",
+    readsOnContigs: true,
     extraInputs: [{ label: "Reads aligned to the contigs", formats: ["bam"] }],
     install: {
       conda: "conda install -c conda-forge -c bioconda maxbin2 samtools",
@@ -6005,6 +6007,8 @@ export const tools: Tool[] = [
       "VAMB learns a short description of each contig from its words and its depth, with a variational autoencoder, and groups the contigs whose descriptions are close. It is at its best with many samples of the same community, where the depths differ from sample to sample; with a single sample it tends to cut an organism into several bins.",
     inputs: ["fasta"],
     outputs: ["tsv"],
+    lists: "bins",
+    readsOnContigs: true,
     extraInputs: [{ label: "Reads aligned to the contigs", formats: ["bam"] }],
     install: {
       conda: "conda install -c conda-forge -c bioconda vamb",
@@ -9059,6 +9063,7 @@ for locus_id, locus in sorted(report.get("LocusResults", {}).items()):
       "Contigs that belong to the same organism rise and fall together from sample to sample, because they are present in the same number of copies. BinSanity clusters contigs on that coverage alone, with a method that does not need to be told how many genomes to expect. Give the contigs as the sample and a table of their coverage as the extra input, one column per sample. How strongly it lumps is a setting: raise it when one genome comes out in several bins, lower it when two organisms end up together.",
     inputs: ["fasta"],
     outputs: ["tsv"],
+    lists: "bins",
     extraInputs: [{ label: "Coverage of each contig, one column per sample", formats: ["tsv"] }],
     install: {
       conda: "conda install -c conda-forge -c bioconda binsanity",

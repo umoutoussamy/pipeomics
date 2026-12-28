@@ -18,7 +18,7 @@ export interface PipelineRow {
   inputName: string;
   outputNames: string[];
   /** The shared steps, then one line per branch. */
-  lines: { label: string; name: string; steps: string[] }[];
+  lines: { label: string; name: string; steps: string[]; joined?: boolean }[];
   stepCount: number;
   needs: string[];
 }
@@ -340,8 +340,9 @@ function Row({ p, showTopic = false, hidden = false }: { p: PipelineRow; showTop
         </summary>
         <div className="px-4 pt-3.5 pb-5 flex flex-col gap-3.5">
           <p className="m-0 max-w-2xl">{p.summary}</p>
-          {p.lines.map((l) => (l.steps.length > 0 || l.label) && (
-            <div key={l.label} className={l.label ? `border-l-2 border-bd pl-3 ${l.label.length > 1 ? "ml-6" : "ml-1"}` : undefined}>
+          {p.lines.map((l) => (l.steps.length > 0 || l.label || l.joined) && (
+            <div key={l.joined ? "join" : l.label} className={l.label ? `border-l-2 border-bd pl-3 ${l.label.length > 1 ? "ml-6" : "ml-1"}` : undefined}>
+              {l.joined && !l.label && <p className="m-0 text-sm font-semibold">Then, the branches join: {l.name.toLowerCase()}</p>}
               {l.label && <p className="m-0 mb-1.5 text-sm font-semibold"><span className="font-mono text-ac">{l.label}</span> {l.name}</p>}
               <ol aria-label={l.label ? `Steps of branch ${l.label}` : "Steps"} className="list-none m-0 p-0 flex flex-wrap items-center gap-x-1.5 gap-y-2">
                 {l.steps.map((s, i) => (
