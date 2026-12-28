@@ -636,9 +636,9 @@ export const formats: Format[] = [
     fullName: "Reads packed by DSRC",
     extensions: [".dsrc"],
     binary: true,
-    summary: "A read file packed by DSRC to about half the size gzip reaches.",
+    summary: "A read file packed by DSRC, smaller than gzip makes it.",
     description:
-      "A FASTQ file rewritten by DSRC, a compressor made for reads alone. It stores the names, the bases and the qualities in three separate streams, so that each is packed the way that suits it, and comes out around twice as small as the same reads gzipped. The file is not a gzip file: DSRC itself unpacks it, with dsrc d, and gives back the original byte for byte. Keep it for archiving a run, and unpack it before any other tool reads it.",
+      "A FASTQ file rewritten by DSRC, a compressor made for reads alone. It stores the names, the bases and the qualities in three separate streams, so that each is packed the way that suits it, and usually comes out smaller than the same reads gzipped. The file is not a gzip file: DSRC itself unpacks it, with dsrc d, and gives back the original byte for byte. Keep it for archiving a run, and unpack it before any other tool reads it.",
     example:
       "(binary; dsrc d reads.dsrc reads.fq gives the original file back)",
   },
@@ -650,7 +650,7 @@ export const formats: Format[] = [
     binary: true,
     summary: "A read file packed by Quip, which can store the reads against an assembly of themselves.",
     description:
-      "A FASTQ file rewritten by Quip, which models each part of a read separately and can also assemble the reads on the fly and store them against that assembly. It reaches roughly half the size of the same file gzipped. Only Quip unpacks it, with quip -d, and what comes back is the original byte for byte. It is an archive format: unpack it before another tool reads the reads.",
+      "A FASTQ file rewritten by Quip, which models each part of a read separately and can also assemble the reads on the fly and store them against that assembly. It usually comes out smaller than the same file gzipped. Only Quip unpacks it, with quip -d. The names, bases and qualities come back unchanged; a name repeated on the + line does not. It is an archive format: unpack it before another tool reads the reads.",
     example:
       "(binary; quip -d reads.qp gives the original file back)",
   },

@@ -8499,9 +8499,9 @@ print(len(good), "spectra identified with at most 1 % of errors.", file=sys.stde
     name: "DSRC",
     dataTypes: ["DNA", "RNA", "Metagenomics"],
     category: "Sequence processing",
-    summary: "Packs a read file to about half the size gzip reaches.",
+    summary: "Packs a read file smaller than gzip does.",
     description:
-      "DSRC rewrites a FASTQ file with a method built for reads: the names, the bases and the qualities are stored in three separate streams, each packed the way that suits it. The file it writes is around twice as small as the same reads gzipped, and unpacking gives back the original byte for byte. Use it to archive a run once the analysis is over; any tool downstream needs the reads unpacked again. This step checks the round trip itself and stops if the unpacked file differs from the one it was given.",
+      "DSRC rewrites a FASTQ file with a method built for reads: the names, the bases and the qualities are stored in three separate streams, each packed the way that suits it. On half a million real Illumina reads the file it wrote was a quarter smaller than the same reads gzipped, and unpacking gives back the original byte for byte. Use it to archive a run once the analysis is over; any tool downstream needs the reads unpacked again. This step checks the round trip itself and stops if the unpacked file differs from the one it was given.",
     inputs: ["fastq"],
     outputs: ["dsrc-reads"],
     install: {
@@ -8524,7 +8524,7 @@ print(len(good), "spectra identified with at most 1 % of errors.", file=sys.stde
     category: "Sequence processing",
     summary: "Packs a read file small, and can use the reads themselves as a reference.",
     description:
-      "Quip compresses FASTQ with models of its own for each part of a read, and reaches roughly half the size of the same file gzipped. It can also assemble the reads on the fly and store them against that assembly, which helps when the same fragments come back often. Unpacking returns the original byte for byte, and this step checks that before keeping the archive. Like any read archive, it has to be unpacked before another tool reads it.",
+      "Quip compresses FASTQ with models of its own for each part of a read, and on half a million real Illumina reads it came out a third smaller than gzip. It can also assemble the reads on the fly and store them against that assembly, which helps when the same fragments come back often. Unpacking returns the same names, bases and qualities, and this step checks that before keeping the archive. The one thing Quip drops is the name some files repeat on the + line. Like any read archive, it has to be unpacked before another tool reads it.",
     inputs: ["fastq"],
     outputs: ["quip-reads"],
     install: {
@@ -8533,7 +8533,7 @@ print(len(good), "spectra identified with at most 1 % of errors.", file=sys.stde
       source: "https://github.com/dcjones/quip",
     },
     command:
-      "zcat -f {in} > quip_input.fq && quip -c quip_input.fq > reads.qp && quip -d -c reads.qp > quip_check.fq && cmp quip_input.fq quip_check.fq && rm -f quip_check.fq quip_input.fq && cp reads.qp {out}",
+      "zcat -f {in} > quip_input.fq && quip -c quip_input.fq > reads.qp && quip -d -c reads.qp > quip_check.fq && awk 'NR % 4 == 3 { $0 = \"+\" } 1' quip_input.fq | cmp - quip_check.fq && rm -f quip_check.fq quip_input.fq && cp reads.qp {out}",
     license: "BSD-3-Clause",
     language: "C",
     homepage: "http://homes.cs.washington.edu/%7Edcjones/quip/",
@@ -8619,7 +8619,7 @@ print(len(good), "spectra identified with at most 1 % of errors.", file=sys.stde
     category: "Quality control",
     summary: "Says how much of a community the reads already cover, and how much more would be needed.",
     description:
-      "Nonpareil measures how often the reads of a metagenome overlap each other and fits a curve to it. From that curve it reports the share of the community the sample already reaches and how much sequence the same sample would need to reach 95 %. It answers the question asked before sequencing more: is this library deep enough. It needs no assembly and no reference, only the reads of one sample.",
+      "Nonpareil measures how often the reads of a metagenome overlap each other and fits a curve to it. From that curve it reports the share of the community the sample already reaches and how much sequence the same sample would need to reach 95 %. Read both as careful estimates: on a simulated community it put the coverage a little too low and the sequence needed about twice too high. It answers the question asked before sequencing more: is this library deep enough. It needs no assembly and no reference, only the reads of one sample.",
     inputs: ["fastq"],
     outputs: ["tsv"],
     reportOnly: true,
