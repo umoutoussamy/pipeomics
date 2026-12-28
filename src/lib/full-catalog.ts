@@ -68,11 +68,13 @@ function read<T>(name: string): T {
   return JSON.parse(gunzipSync(readFileSync(join(process.cwd(), "data", "catalog", name))).toString("utf8")) as T;
 }
 
+const curatedIds = new Set(tools.map((t) => t.id));
+
 let articles: Record<string, Article[]> | undefined;
-/** Articles found for a hand-checked tool. */
+/** Articles found for a hand-checked tool. One added since the last catalog build still has them in its imported record. */
 export function curatedArticles(id: string): Article[] {
   articles ??= read<Record<string, Article[]>>("curated-articles.json.gz");
-  return articles[id] ?? [];
+  return articles[id] ?? importedRecord(id)?.pubs ?? [];
 }
 
 /** What a hand-checked tool still lacks to be complete. */
@@ -111,7 +113,9 @@ function all(): Entry[] {
       missing: missingOf(t),
       origin: "PipeOmics",
     }));
-  entries = [...curated, ...read<CatalogRow[]>("index.json.gz")].map((row) => ({
+  // A tool that has a hand-checked page is listed once: its imported record is left out, even before the next catalog build.
+  const imported = read<CatalogRow[]>("index.json.gz").filter((row) => !curatedIds.has(row.id));
+  entries = [...curated, ...imported].map((row) => ({
     row,
     name: row.name.toLowerCase(),
     hay: [row.name, row.id, row.summary, ...(row.topics ?? []), ...(row.inputs ?? []).map(formatName), ...(row.outputs ?? []).map(formatName)]
@@ -190,9 +194,14 @@ function shardOf(id: string): number {
   return h % 256;
 }
 
-export function getRecord(id: string): CatalogRecord | undefined {
+function importedRecord(id: string): CatalogRecord | undefined {
   const shard = read<Record<string, CatalogRecord>>(`records/${shardOf(id)}.json.gz`);
   return Object.hasOwn(shard, id) ? shard[id] : undefined;
+}
+
+/** The imported record of a tool that has no hand-checked page. */
+export function getRecord(id: string): CatalogRecord | undefined {
+  return curatedIds.has(id) ? undefined : importedRecord(id);
 }
 
 /** Ids worth listing in the sitemap: at most two of the five key facts are missing. */
