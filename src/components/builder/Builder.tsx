@@ -27,10 +27,11 @@ import {
 import { addBranch, findLine, insertSteps, lineId, moveStep, pathTo, removeBranch, removeStep, renameBranch, splitLine, TRUNK, updateStep } from "@/lib/pipeline-edits";
 import { savePipelineAction } from "@/lib/actions";
 import { loadSaved, savePipeline, type SavedPipeline } from "@/lib/storage";
-import type { Converter } from "@/lib/types";
+import type { Converter, PipelineTemplate } from "@/lib/types";
 import { ConversionLabel, ConverterIcon, ConverterMark, ToolIcon } from "../converter";
 import { FormatChip } from "../ui";
 import { LossDialog, type LossRequest } from "./LossDialog";
+import { Assistant } from "./Assistant";
 import { LineView, type LineActions } from "./LineView";
 import { Overview } from "./Overview";
 import { SettingField } from "./SettingField";
@@ -66,7 +67,7 @@ function initialState(params: URLSearchParams, fromAccount: SavedPipeline | unde
 /** A short message, with the state to go back to when it tells of a change. */
 interface Notice {
   text: string;
-  before?: { pipeline: Pipeline; chosen: string };
+  before?: { pipeline: Pipeline; chosen: string; name: string; savedId: string | null };
 }
 
 interface BuilderProps {
@@ -135,14 +136,26 @@ function BuilderView({ query, accounts, saved }: BuilderProps & { query: string 
   /** Changes the pipeline. With a message, the change can be undone. */
   function change(next: Pipeline, text?: string) {
     setPipeline(next);
-    setNotice(text ? { text, before: { pipeline, chosen: active } } : null);
+    setNotice(text ? { text, before: { pipeline, chosen: active, name, savedId } } : null);
   }
 
   function undo() {
     if (!notice?.before) return;
     setPipeline(notice.before.pipeline);
     setChosen(notice.before.chosen);
+    setName(notice.before.name);
+    setSavedId(notice.before.savedId);
     setNotice(null);
+  }
+
+  /** Starts again from a ready-made pipeline. The one on screen comes back with Undo, and its saved copy is not touched. */
+  function replaceWith(t: PipelineTemplate) {
+    change(templatePipeline(t), `“${t.name}” is in the builder.`);
+    setName(t.name);
+    setSavedId(null);
+    setChosen(TRUNK);
+    setPicking(null);
+    afterRender.current = { focus: "pipeline-top" };
   }
 
   /** Makes a line the one that receives the tools, and shows it. */
@@ -318,7 +331,9 @@ function BuilderView({ query, accounts, saved }: BuilderProps & { query: string 
         />
 
         <section aria-label="Pipeline" className="@container flex flex-col gap-0 min-w-0">
-          <div className="flex flex-wrap items-center gap-3 mb-4">
+          <Assistant examples={steps.length === 0 && !branched} onUse={replaceWith} />
+
+          <div id="pipeline-top" tabIndex={-1} className="scroll-mt-4 outline-none flex flex-wrap items-center gap-3 mb-4">
             <label htmlFor="pipe-name" className="sr-only">Pipeline name</label>
             <input
               id="pipe-name"
@@ -414,7 +429,7 @@ function BuilderView({ query, accounts, saved }: BuilderProps & { query: string 
               </div>
             )}
             {steps.length === 0 && !branched ? (
-              <p className="m-0 text-sm text-mu">Add tools from the list, or drag them into the pipeline.</p>
+              <p className="m-0 text-sm text-mu">Add tools from the list, drag them into the pipeline, or describe what you want to learn.</p>
             ) : analysis.ready ? (
               <p className="m-0 text-sm text-ac font-medium">Every link is compatible.</p>
             ) : (
