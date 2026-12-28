@@ -716,4 +716,29 @@ export const formats: Format[] = [
       "ID   XXX; XXX; linear; genomic DNA; STD; PRO; 4641646 BP.\nFT   CDS             190..255\nFT                   /codon_start=1\nFT                   /locus_tag=\"TEST_LOCUS1\"\nSQ   Sequence 4641646 BP;\n     agcttttcat tctgactgca",
     specUrl: "https://ena-docs.readthedocs.io/en/latest/submit/fileprep/flat-file-example.html",
   },
+  {
+    id: "mgf",
+    name: "MGF",
+    fullName: "Mascot generic format peak list",
+    extensions: [".mgf"],
+    binary: false,
+    summary: "Fragment spectra written as plain text, one block per spectrum.",
+    description:
+      "The simplest way to carry tandem mass spectra: each spectrum is a block between BEGIN IONS and END IONS, with the mass of the precursor, its charge, a title, then one line per peak with its mass and its intensity. It holds no chromatogram and no MS1 scan, so it is written from an mzML file when only the fragment spectra are needed. Programs differ in what they read in the TITLE line, which is where the name of the spectrum usually sits.",
+    example:
+      "BEGIN IONS\nTITLE= sample.1234\nPEPMASS=612.3214\nCHARGE=2+\n175.1190 523.0\n288.2030 1021.5\nEND IONS",
+    specUrl: "https://www.matrixscience.com/help/data_file_help.html",
+  },
+  {
+    id: "haplotype-phase",
+    name: "ChromoPainter phase",
+    fullName: "Phased haplotypes in the ChromoPainter phase format",
+    extensions: [".phase", ".chromopainter"],
+    binary: false,
+    summary: "One line per haplotype, one column per variable position, for painting chromosomes.",
+    description:
+      "The file that ChromoPainter and fineSTRUCTURE read. The first two lines give the number of haplotypes and the number of positions, the third line starts with P and lists the positions, and then comes one line per haplotype: a 0 or a 1 at each position. Two lines make one person, so the genotypes must be phased first, with SHAPEIT or Beagle. It goes with a recombination file that gives the distance between neighbouring positions.",
+    example: "60\n78354\nP 166 1842 2996 4011\n0100\n0110\n1000",
+    specUrl: "https://people.maths.bris.ac.uk/~madjl/finestructure/manualse5.html",
+  },
 ];
