@@ -470,6 +470,7 @@ function BuilderView({ query, accounts, saved }: BuilderProps & { query: string 
 function Palette({ open, onClose, onAddTool, onAddConverter }: { open: boolean; onClose: () => void; onAddTool: (id: string) => void; onAddConverter: (id: string) => void }) {
   const [tab, setTab] = useState<"tools" | "converters">("tools");
   const [q, setQ] = useState("");
+  const [showLossy, setShowLossy] = useState(true);
   const closeButton = useRef<HTMLButtonElement>(null);
 
   // Open on a small screen, the list covers the page: the page behind stays still, and Escape closes it.
@@ -493,7 +494,9 @@ function Palette({ open, onClose, onAddTool, onAddConverter }: { open: boolean; 
   const toolList = tools
     .filter((t) => !needle || `${t.name} ${t.category} ${t.inputs.join(" ")} ${t.outputs.join(" ")}`.toLowerCase().includes(needle))
     .sort((a, b) => b.popularity - a.popularity);
-  const convList = converters.filter((c) => !needle || `${c.from} ${c.to} ${c.tool}`.toLowerCase().includes(needle));
+  const convMatches = converters.filter((c) => !needle || `${c.from} ${c.to} ${c.tool}`.toLowerCase().includes(needle));
+  const lossyCount = convMatches.filter((c) => c.loss).length;
+  const convList = showLossy ? convMatches : convMatches.filter((c) => !c.loss);
 
   return (
     <aside
@@ -527,6 +530,16 @@ function Palette({ open, onClose, onAddTool, onAddConverter }: { open: boolean; 
       <p className="m-0 text-xs text-mu shrink-0">
         {tab === "tools" ? "Tools analyse your data. Each one is a step of the pipeline." : "Converters only change the file format, between two tools."}
       </p>
+      {tab === "converters" && (
+        <label className="shrink-0 flex items-center gap-2.5 min-h-11 lg:min-h-8 text-sm cursor-pointer">
+          <input type="checkbox" checked={showLossy} onChange={(e) => setShowLossy(e.target.checked)} className="size-4.5 shrink-0 accent-cv" />
+          <span className="flex-1">Show converters that lose information</span>
+          <span className="text-[13px] text-mu">{lossyCount}</span>
+        </label>
+      )}
+      {tab === "converters" && !showLossy && convList.length === 0 && lossyCount > 0 && (
+        <p role="status" className="m-0 text-sm text-mu shrink-0">Every converter that matches loses information. Tick the box to see {lossyCount === 1 ? "it" : "them"}.</p>
+      )}
       <ul className="list-none m-0 p-0 flex flex-col gap-2 overflow-y-auto lg:pr-1 max-lg:flex-1 max-lg:grid max-lg:content-start sm:max-lg:grid-cols-2">
         {tab === "tools"
           ? toolList.map((t) => (
@@ -559,7 +572,7 @@ function Palette({ open, onClose, onAddTool, onAddConverter }: { open: boolean; 
               >
                 <ConverterMark />
                 <span className="flex-1 min-w-0 flex flex-col">
-                  <ConversionLabel c={c} />
+                  <ConversionLabel c={c} wrap />
                   <span className="text-xs text-mu">
                     with {c.tool}
                     {c.loss && <span className="block text-or font-medium">Loses information</span>}

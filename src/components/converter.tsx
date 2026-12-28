@@ -35,11 +35,12 @@ export function ConverterMark() {
   );
 }
 
-export function ConversionLabel({ c, linked = false }: { c: Converter; linked?: boolean }) {
+/** `wrap` lets a long name go to a second line, where the space beside it is limited. */
+export function ConversionLabel({ c, linked = false, wrap = false }: { c: Converter; linked?: boolean; wrap?: boolean }) {
   const name = (id: string) =>
     linked ? <Link href={`/formats/${id}`} className="hover:underline">{formatName(id)}</Link> : formatName(id);
   return (
-    <span className="font-mono text-[13px] font-semibold text-cv whitespace-nowrap">
+    <span className={`font-mono text-[13px] font-semibold text-cv ${wrap ? "" : "whitespace-nowrap"}`}>
       {name(c.from)} <span aria-hidden="true">→</span>
       <span className="sr-only">to</span> {name(c.to)}
     </span>
