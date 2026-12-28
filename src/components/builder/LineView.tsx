@@ -3,12 +3,13 @@
 import Link from "next/link";
 import { Fragment, useMemo, useState } from "react";
 import { formatName, getConverter, getTool } from "@/lib/catalog";
-import { flowAt, passableOutputs, stepName, stepOutput, stepSettings, type Analysis, type Branch, type Line, type Link as PipeLink, type Pipeline, type Step } from "@/lib/pipeline";
-import { canAddBranch, canSplit, lineId, pathTo, TRUNK } from "@/lib/pipeline-edits";
+import { flowAt, passableOutputs, stepName, stepOutput, stepSettings, type Analysis, type Branch, type Join, type Line, type Link as PipeLink, type Pipeline, type Step } from "@/lib/pipeline";
+import { canAddBranch, canSplit, lineId, pathTo, TRUNK, type JoinChoice } from "@/lib/pipeline-edits";
 import type { Converter, Setting } from "@/lib/types";
 import { ConversionLabel, ConverterIcon, ConverterMark, LossTag } from "../converter";
 import { Arrow, FormatChip } from "../ui";
 import { AddStep } from "./AddStep";
+import { JoinCard, JoinOffer } from "./JoinView";
 import { DRAG_MIME, type DragPayload } from "./drag";
 import { StepSettings } from "./SettingField";
 
@@ -40,6 +41,9 @@ export interface LineActions {
   addBranch: (id: string) => void;
   removeBranch: (uid: string) => void;
   rename: (uid: string, name: string) => void;
+  join: (id: string, choice: JoinChoice) => void;
+  joinChoice: (uid: string, choice: Partial<JoinChoice>) => void;
+  separate: (id: string) => void;
 }
 
 interface LineProps {
@@ -55,8 +59,8 @@ export function SplitIcon({ size = 14 }: { size?: number }) {
   );
 }
 
-/** The steps of a line, then its branches or the place to add the next tool. */
-export function LineView({ line, depth, view, actions }: LineProps & { line: Line; depth: number }) {
+/** The steps of a line, then its branches or the place to add the next tool. After a join, the line already has a result without any step. */
+export function LineView({ line, depth, view, actions, joined }: LineProps & { line: Line; depth: number; joined?: boolean }) {
   const { pipeline, analysis, numbers } = view;
   const id = lineId(line);
   const end = line.steps.length;
@@ -109,7 +113,7 @@ export function LineView({ line, depth, view, actions }: LineProps & { line: Lin
       {end > 0 && <DropZone onDrop={(payload) => actions.drop(id, end, payload)} />}
       {line.branches ? (
         <Branches line={line} branches={line.branches} depth={depth} view={view} actions={actions} />
-      ) : end === 0 ? (
+      ) : end === 0 && !joined ? (
         <div className={depth === 0 ? "mt-3" : "mt-2"}>
           <DropZone onDrop={(payload) => actions.drop(id, 0, payload)}>
             <Picker line={line} view={view} actions={actions} />
@@ -200,7 +204,32 @@ function Branches({ line, branches, depth, view, actions }: LineProps & { line: 
           </div>
         ))}
       </div>
+      <JoinView line={line} join={line.join} depth={depth} view={view} actions={actions} />
     </>
+  );
+}
+
+/** Below the branches: the offer to join them, or the step where they come together and what follows it. */
+function JoinView({ line, join, depth, view, actions }: LineProps & { line: Line; join?: Join; depth: number }) {
+  const { pipeline, analysis, numbers } = view;
+  const id = lineId(line);
+  const branches = (line.branches ?? []).map((b) => analysis.lines.get(b.uid)!);
+  const place = { pipeline, line, labels: branches.map((b) => b.label), names: branches.map((b) => b.name) };
+  if (!join) return <JoinOffer {...place} onJoin={(choice) => actions.join(id, choice)} />;
+  return (
+    <div className="flex flex-col min-w-0">
+      <span aria-hidden="true" className="self-center w-0.5 h-6 bg-ac" />
+      <JoinCard
+        {...place}
+        join={join}
+        number={numbers.get(join.uid)!}
+        problem={analysis.joinProblems.get(join.uid)}
+        onChange={(choice) => actions.joinChoice(join.uid, choice)}
+        onSeparate={() => actions.separate(id)}
+      />
+      {view.active === join.uid && <span className="pl-2.5 pt-1 text-[13px] font-semibold text-ac">New tools go here</span>}
+      <LineView line={join} depth={depth + 1} view={view} actions={actions} joined />
+    </div>
   );
 }
 

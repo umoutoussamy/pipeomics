@@ -51,6 +51,9 @@ export interface ToolSetting {
   outputs?: string[];
 }
 
+/** What a table of results lists, one per line, with its change and its adjusted p-value. */
+export type ListKind = "genes" | "proteins";
+
 export interface Tool {
   id: string;
   name: string;
@@ -91,6 +94,8 @@ export interface Tool {
   comparesSamples?: boolean;
   /** With comparesSamples: the tool puts the samples side by side and has no use for their conditions. */
   ungrouped?: boolean;
+  /** The tool tests genes or proteins between two conditions: its TSV can be compared with that of another test. */
+  lists?: ListKind;
   /** What the user can set for this tool, used as {set.<id>} in the commands. {control} = the file of the control sample. */
   settings?: ToolSetting[];
   /** Script that the command calls, written by the exported pipeline. */

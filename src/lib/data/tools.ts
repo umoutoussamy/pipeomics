@@ -587,6 +587,7 @@ export const tools: Tool[] = [
     description: "DESeq2 tests for differential expression between conditions using negative binomial models with shrinkage of fold changes. It takes a raw count matrix and a sample table.",
     inputs: ["expression-matrix", "tsv"],
     outputs: ["tsv"],
+    lists: "genes",
     extraInputs: [{ label: "Sample sheet (two conditions, at least two samples each)", formats: ["tsv"] }],
     install: {
       conda: "conda install -c conda-forge -c bioconda bioconductor-deseq2",
@@ -2490,6 +2491,7 @@ export const tools: Tool[] = [
       "edgeR tests, gene by gene, whether the counts of one condition differ from another, with a negative binomial model and a dispersion shared between genes, which is what makes an experiment of three samples per condition usable. It answers the same question as DESeq2, with a different way of handling the spread between replicates; running both and keeping what they agree on is common practice.",
     inputs: ["expression-matrix", "tsv"],
     outputs: ["tsv"],
+    lists: "genes",
     comparesSamples: true,
     extraInputs: [{ label: "Sample sheet (two conditions, at least two samples each)", formats: ["tsv"] }],
     install: {
@@ -2514,6 +2516,7 @@ export const tools: Tool[] = [
       "limma was written for microarrays and fits, for each gene, a linear model of its level against the design of the experiment, borrowing strength between genes to judge what is real. With voom, which turns counts into values with a weight saying how precise each one is, the same machinery serves RNA-seq. It is the fastest of the three on a large experiment, and the one that takes the most complicated designs.",
     inputs: ["expression-matrix", "tsv"],
     outputs: ["tsv"],
+    lists: "genes",
     comparesSamples: true,
     extraInputs: [{ label: "Sample sheet (two conditions, at least two samples each)", formats: ["tsv"] }],
     install: {
@@ -2585,6 +2588,7 @@ export const tools: Tool[] = [
       "ROTS redraws the samples many times and keeps the form of the test whose best genes come back most often. No setting has to be chosen, and the method makes few assumptions about the data, which is why it is also used on proteomics tables. The step here reads the counts of each sample, brings them to the same depth and compares the two conditions.",
     inputs: ["expression-matrix", "tsv"],
     outputs: ["tsv"],
+    lists: "genes",
     comparesSamples: true,
     extraInputs: [{ label: "Sample sheet (two conditions, at least two samples each)", formats: ["tsv"] }],
     install: {
@@ -2609,6 +2613,7 @@ export const tools: Tool[] = [
       "EBSeq answers with a probability instead of a p-value: for each gene, how likely it is that the two conditions differ, given all the other genes. It was written for the counts of transcripts, whose uncertainty varies with the number of transcripts of the gene, and is the usual companion of RSEM. On simulated data it called more genes than DESeq2 or edgeR, with more false ones among them. In the result, padj is the probability that the gene does not change.",
     inputs: ["expression-matrix", "tsv"],
     outputs: ["tsv"],
+    lists: "genes",
     comparesSamples: true,
     extraInputs: [{ label: "Sample sheet (two conditions, at least two samples each)", formats: ["tsv"] }],
     install: {
@@ -2633,6 +2638,7 @@ export const tools: Tool[] = [
       "NOISeq does not assume that the counts follow a given distribution: it measures how much genes vary between samples of the same condition, and keeps those whose change stands out from that noise. It is a useful second opinion when DESeq2 and edgeR disagree. In the result, padj is one minus the probability given by NOISeq.",
     inputs: ["expression-matrix", "tsv"],
     outputs: ["tsv"],
+    lists: "genes",
     comparesSamples: true,
     extraInputs: [{ label: "Sample sheet (two conditions, at least two samples each)", formats: ["tsv"] }],
     install: {
@@ -2657,6 +2663,7 @@ export const tools: Tool[] = [
       "A sequencing run gives a fixed number of reads, so when one gene or species goes up, the others seem to go down. ALDEx2 works on ratios to avoid that trap, and redraws the counts to include the noise of the counting itself. It is much used on microbiome tables. It is cautious: with three samples per condition it misses many real changes, but what it reports can be trusted.",
     inputs: ["expression-matrix", "tsv"],
     outputs: ["tsv"],
+    lists: "genes",
     comparesSamples: true,
     extraInputs: [{ label: "Sample sheet (two conditions, at least two samples each)", formats: ["tsv"] }],
     install: {
@@ -2681,6 +2688,7 @@ export const tools: Tool[] = [
       "Samples prepared on different days or by different people often differ for reasons that have nothing to do with the question. sva looks for such patterns without being told about them. The step here finds them, then tests the genes with edgeR while taking them into account. It needs enough samples to tell a hidden pattern from chance: four per condition is a minimum, and with fewer it usually changes nothing.",
     inputs: ["expression-matrix", "tsv"],
     outputs: ["tsv"],
+    lists: "genes",
     comparesSamples: true,
     extraInputs: [{ label: "Sample sheet (two conditions, at least two samples each)", formats: ["tsv"] }],
     install: {
@@ -3817,6 +3825,7 @@ export const tools: Tool[] = [
       "MSstats brings the samples to the same scale, sums up the peptides of each protein, then tests each protein with a linear model. It takes a peptide missing from a sample as too low to be seen, and estimates it. The result gives the change on a log2 scale, its p-value, and the proteins that were seen in one condition only. Give it at least three samples per condition: with two, it misses most changes. Putting the samples on the same scale supposes that most proteins do not change: when many change in one direction, look at the size of the change as well as the p-value. Every run also writes the quantity of each protein in each sample: it stays in the folder msstats_out.",
     inputs: ["peptide-table"],
     outputs: ["tsv"],
+    lists: "proteins",
     install: {
       conda: 'conda install -c conda-forge -c bioconda "bioconductor-msstats>=4.18"',
       source: "https://github.com/Vitek-Lab/MSstats",
@@ -3840,6 +3849,7 @@ export const tools: Tool[] = [
       "DEqMS builds on limma, the standard test for expression data, and adds what is particular to proteomics: a protein measured by twenty peptides is known better than one measured by a single peptide. Missing values are not filled in, so a protein needs at least two values in each condition to be compared. Putting the samples on the same scale supposes that most proteins do not change: when many change in one direction, look at the size of the change as well as the p-value. Every run also writes the quantity of each protein in each sample: it stays in the folder deqms_out.",
     inputs: ["peptide-table"],
     outputs: ["tsv"],
+    lists: "proteins",
     install: {
       conda: 'conda install -c conda-forge -c bioconda "bioconductor-deqms>=1.28"',
       source: "https://github.com/yafeng/DEqMS",
@@ -3863,6 +3873,7 @@ export const tools: Tool[] = [
       "MSstatsTMT sums up the peptides of each protein in each TMT channel, brings the channels to the same scale, then tests each protein with a linear model that knows which channels were mixed together. The channels can hold more than two conditions: each is compared with the first, and the second one is passed on to the next step. All the comparisons, and the quantity of each protein in each channel, stay in the folder msstatstmt_out. To compare several mixtures, keep one channel of each for a pool of all the samples. Putting the channels on the same scale supposes that most proteins do not change: look at the size of the change as well as the p-value.",
     inputs: ["tmt-table"],
     outputs: ["tsv"],
+    lists: "proteins",
     install: {
       conda: 'conda install -c conda-forge -c bioconda "bioconductor-msstatstmt>=2.18"',
       source: "https://github.com/Vitek-Lab/MSstatsTMT",
@@ -4090,6 +4101,7 @@ export const tools: Tool[] = [
       "iq brings to R the MaxLFQ method of MaxQuant: the quantity of a protein comes from the ratios of its peptides between samples, two by two, so a peptide that flies better than another does not weigh more. It is very fast. The builder brings the samples to the same scale first, and compares the conditions with limma afterwards. Missing values are not filled in, so a protein needs at least two values in each condition to be compared. Putting the samples on the same scale supposes that most proteins do not change: when many change in one direction, look at the size of the change as well as the p-value. The quantity of each protein in each sample stays in the folder iq_out.",
     inputs: ["peptide-table"],
     outputs: ["tsv"],
+    lists: "proteins",
     install: {
       conda: "conda install -c conda-forge -c bioconda r-iq bioconductor-limma",
       source: "https://github.com/tvpham/iq",
@@ -4114,6 +4126,7 @@ export const tools: Tool[] = [
       "In proteomics a value is often missing because the peptide was too scarce to be seen. limpa learns from your data how the chance of missing a peptide grows as its quantity falls, and uses each hole as a piece of information on the protein, with the uncertainty that comes with it. Every protein gets a value in every sample, so none is left out of the comparison, which limma then makes. Putting the samples on the same scale supposes that most proteins do not change: when many change in one direction, look at the size of the change as well as the p-value. The quantities, and the curve that it learned, stay in the folder limpa_out.",
     inputs: ["peptide-table"],
     outputs: ["tsv"],
+    lists: "proteins",
     install: {
       conda: "conda install -c conda-forge -c bioconda bioconductor-limpa",
       source: "https://github.com/SmythLab/limpa",

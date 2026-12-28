@@ -1,8 +1,9 @@
-import { allLines, MAX_BRANCHES, MAX_DEPTH, newUid, type Branch, type Line, type Pipeline, type Step } from "./pipeline";
+import type { JoinRule } from "./joins";
+import { allLines, MAX_BRANCHES, MAX_DEPTH, newUid, type Branch, type Join, type Line, type Pipeline, type Step } from "./pipeline";
 
 /**
  * Changes to a pipeline. Each one returns a new pipeline.
- * A line is named by the uid of its branch, or by TRUNK for the steps that all the branches share.
+ * A line is named by the uid of its branch or of its join, or by TRUNK for the steps that all the branches share.
  */
 export const TRUNK = "";
 
@@ -15,20 +16,25 @@ export function findLine(p: Pipeline, id: string): Line | undefined {
 /** The lines that lead to this one, from the shared steps to the line itself. */
 export function pathTo(from: Line, id: string): Line[] {
   if (lineId(from) === id) return [from];
-  for (const b of from.branches ?? []) {
+  for (const b of [...(from.branches ?? []), ...(from.join ? [from.join] : [])]) {
     const path = pathTo(b, id);
     if (path.length) return [from, ...path];
   }
   return [];
 }
 
+/** Applies a change to the branches of a line, and to the steps after they join. */
+function editInside<T extends Line>(line: T, edit: <L extends Line>(line: L) => L): T {
+  return { ...line, ...(line.branches && { branches: line.branches.map(edit) }), ...(line.join && { join: edit(line.join) }) };
+}
+
 function editLine<T extends Line>(line: T, id: string, edit: (line: Line) => Line): T {
   if (lineId(line) === id) return { ...line, ...edit(line) };
-  return line.branches ? { ...line, branches: line.branches.map((b) => editLine(b, id, edit)) } : line;
+  return editInside(line, (l) => editLine(l, id, edit));
 }
 
 function editSteps<T extends Line>(line: T, edit: (steps: Step[]) => Step[]): T {
-  return { ...line, steps: edit(line.steps), ...(line.branches && { branches: line.branches.map((b) => editSteps(b, edit)) }) };
+  return { ...editInside(line, (l) => editSteps(l, edit)), steps: edit(line.steps) };
 }
 
 export function insertSteps(p: Pipeline, id: string, index: number, steps: Step[]): Pipeline {
@@ -58,7 +64,9 @@ const levels = (line: Line): number => (line.branches ? 1 + Math.max(...line.bra
 /** The analysis can split at this position: before a step, or at the end of a line that has no branches yet. */
 export function canSplit(p: Pipeline, line: Line, index: number): boolean {
   if (line.branches && index === line.steps.length) return false;
-  const depth = pathTo(p, lineId(line)).length - 1;
+  const path = pathTo(p, lineId(line));
+  if (path.some((l) => "from" in l)) return false; // after a join, the analysis goes on in one line
+  const depth = path.length - 1;
   return depth + 1 + levels(line) <= MAX_DEPTH;
 }
 
@@ -68,7 +76,8 @@ export function splitLine(p: Pipeline, id: string, index: number): { pipeline: P
   const added: Branch = { uid: newUid(), steps: [] };
   const pipeline = editLine(p, id, (l) => ({
     steps: l.steps.slice(0, index),
-    branches: [{ ...rest, steps: l.steps.slice(index), ...(l.branches && { branches: l.branches }) }, added],
+    branches: [{ ...rest, steps: l.steps.slice(index), ...(l.branches && { branches: l.branches }), ...(l.join && { join: l.join }) }, added],
+    join: undefined,
   }));
   return { pipeline, added: findLine(pipeline, rest.uid)?.steps.length ? added.uid : rest.uid };
 }
@@ -80,16 +89,40 @@ export function addBranch(p: Pipeline, id: string): { pipeline: Pipeline; added:
   return { pipeline: editLine(p, id, (l) => ({ ...l, branches: [...(l.branches ?? []), branch] })), added: branch.uid };
 }
 
+/** Its list is no longer compared. A list left alone has nothing to be compared with: the join goes, with its steps. */
+function withoutBranch(join: Join | undefined, uid: string): Join | undefined {
+  const from = join?.from.filter((b) => b !== uid) ?? [];
+  return join && from.length > 1 ? { ...join, from } : undefined;
+}
+
 /** A branch left alone is no longer a branch: its steps follow the shared ones. */
 export function removeBranch(p: Pipeline, uid: string): Pipeline {
   const parent = pathTo(p, uid).at(-2);
   if (!parent?.branches) return p;
   const left = parent.branches.filter((b) => b.uid !== uid);
   return editLine(p, lineId(parent), (l) =>
-    left.length > 1 ? { ...l, branches: left } : { steps: [...l.steps, ...left[0].steps], branches: left[0].branches },
+    left.length > 1 ? { ...l, branches: left, join: withoutBranch(l.join, uid) } : { steps: [...l.steps, ...left[0].steps], branches: left[0].branches, join: left[0].join },
   );
 }
 
 export function renameBranch(p: Pipeline, uid: string, name: string): Pipeline {
   return editLine(p, uid, (l) => ({ ...l, name }) as Line);
+}
+
+export type JoinChoice = Pick<Join, "from" | "keep" | "maxP">;
+
+export const firstChoice = (branches: string[]): JoinChoice => ({ from: branches, keep: "all" satisfies JoinRule, maxP: "0.05" });
+
+/** The branches of a line come together: their lists are compared, and the analysis goes on with what the rule keeps. */
+export function joinBranches(p: Pipeline, id: string, choice: JoinChoice): { pipeline: Pipeline; added: string } {
+  const join: Join = { uid: newUid(), steps: [], ...choice };
+  return { pipeline: editLine(p, id, (l) => ({ ...l, join })), added: join.uid };
+}
+
+export function updateJoin(p: Pipeline, uid: string, choice: Partial<JoinChoice>): Pipeline {
+  return editLine(p, uid, (l) => ({ ...l, ...choice }) as Line);
+}
+
+export function separateBranches(p: Pipeline, id: string): Pipeline {
+  return editLine(p, id, (l) => ({ ...l, join: undefined }));
 }

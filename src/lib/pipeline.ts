@@ -1,4 +1,6 @@
 import { converters, getConverter, getFormat, getTool, impossibleReason, formatName } from "./catalog";
+import { JOIN_SCRIPT } from "./data/join-script";
+import { JOIN_LIMIT, JOIN_NAME, JOIN_RULES, joinedLists, joinProblem, ruleOf, type JoinRule } from "./joins";
 import { settingLabel, settingProblem, settingText, type SettingValues } from "./settings";
 import type { Converter, PipelineTemplate, Setting, TemplateLine, Tool, ToolSetting } from "./types";
 
@@ -11,6 +13,18 @@ export interface Line {
   steps: Step[];
   /** Two or more, or absent. */
   branches?: Branch[];
+  /** The branches come together again. */
+  join?: Join;
+}
+
+/** Compares the lists of some of the branches. Its steps then read the list that comes out. */
+export interface Join extends Line {
+  uid: string;
+  /** The uids of the branches compared, two or more. */
+  from: string[];
+  keep: JoinRule;
+  /** A method finds a gene when its adjusted p-value is below this limit. */
+  maxP: string;
 }
 
 export interface Branch extends Line {
@@ -35,9 +49,9 @@ export function isPaired(p: Pipeline): boolean {
   return p.input === "cell-reads" || (p.input === "fastq" && !!p.paired);
 }
 
-/** Every line of the pipeline: the shared steps, then each branch followed by its own branches. */
+/** Every line of the pipeline: the shared steps, then each branch followed by its own branches, then what follows their join. */
 export function allLines(line: Line): Line[] {
-  return [line, ...(line.branches ?? []).flatMap(allLines)];
+  return [line, ...(line.branches ?? []).flatMap(allLines), ...(line.join ? [line.join] : [])];
 }
 
 /** Every step, in the order in which the script runs them. */
@@ -55,8 +69,8 @@ function stepsAbove(from: Line, line: Line): Step[] | null {
   return null;
 }
 
-/** The steps that the data goes through before this one. */
-function stepsBefore(p: Pipeline, step: Step): Step[] {
+/** The steps that the data goes through before this one. After a join, those that follow it. */
+export function stepsBefore(p: Pipeline, step: Step): Step[] {
   const line = allLines(p).find((l) => l.steps.includes(step));
   return line ? [...(stepsAbove(p, line) ?? []), ...line.steps.slice(0, line.steps.indexOf(step))] : [];
 }
@@ -81,10 +95,20 @@ function pairedCommand(step: Step, twoFiles: boolean): string | undefined {
   return command?.includes("{in1}") === twoFiles ? command : undefined;
 }
 
+/** What a join writes: the table that its next step reads, and the figure of the overlap. */
+export const JOIN_OUTPUTS = ["tsv", "pdf"];
+
+const isJoin = (line: Line): line is Join => "from" in line;
+
+function isAfterJoin(p: Pipeline, step: Step): boolean {
+  return allLines(p).some((l) => isJoin(l) && l.steps.includes(step));
+}
+
 /** The format that a step receives: that of the last step that changed the data. */
 function incomingFormat(p: Pipeline, step: Step): string {
   const before = stepsBefore(p, step).filter((s) => !isReportOnly(s));
-  return before.length ? stepOutput(before[before.length - 1]) : p.input;
+  if (before.length) return stepOutput(before[before.length - 1]);
+  return isAfterJoin(p, step) ? JOIN_OUTPUTS[0] : p.input;
 }
 
 /** The settings that matter for this step, in this pipeline. */
@@ -115,12 +139,17 @@ export function settingValues(p: Pipeline, step: Step, setting: Setting): Settin
 
 /** The settings that must be corrected before the pipeline can run. */
 export function settingProblems(p: Pipeline): { step: string; label: string; problem: string }[] {
-  return allSteps(p).flatMap((step) =>
+  const limits = allLines(p).flatMap((line) => {
+    const problem = isJoin(line) && settingProblem(JOIN_LIMIT, line.maxP);
+    return problem ? [{ step: JOIN_NAME, label: JOIN_LIMIT.label, problem }] : [];
+  });
+  const settings = allSteps(p).flatMap((step) =>
     stepSettings(p, step).flatMap(({ setting }) => {
       const problem = settingProblem(setting, settingValues(p, step, setting)?.[setting.id]);
       return problem ? [{ step: stepName(step), label: setting.label, problem }] : [];
     }),
   );
+  return [...settings, ...limits];
 }
 
 /** The step compares the sample with a control. */
@@ -182,14 +211,18 @@ export function stepName(step: Step): string {
 
 /**
  * Position of each step as the user counts them, by uid: tools are numbered 1, 2, 3…, and go on in each branch
- * with its label (4A, 5A, 4B). A converter has no number of its own. It carries the number of the tool before it.
+ * with its label (4A, 5A, 4B). A join, by its uid, takes the number that follows its longest branch.
+ * A converter has no number of its own. It carries the number of the tool before it.
  */
 export function stepNumbers(p: Pipeline): Map<string, string> {
   const numbers = new Map<string, string>();
-  const go = (line: Line, label: string, from: number) => {
+  const go = (line: Line, label: string, from: number): number => {
     let n = from;
     for (const s of line.steps) numbers.set(s.uid, `${s.kind === "tool" ? ++n : n}${label}`);
-    line.branches?.forEach((b, i) => go(b, branchLabel(label, i), n));
+    const last = Math.max(n, ...(line.branches ?? []).map((b, i) => go(b, branchLabel(label, i), n)));
+    if (!line.join) return last;
+    numbers.set(line.join.uid, `${last + 1}${label}`);
+    return go(line.join, label, last + 1);
   };
   go(p, "", 0);
   return numbers;
@@ -278,7 +311,7 @@ export function analyseLink(format: string, step: Step): Link {
 
 /** What comes out at the end of a line. */
 export interface Result {
-  /** The uid of the branch. Null for the steps that all the branches share. */
+  /** The uid of the branch, or of the join. Null for the steps that all the branches share. */
   branch: string | null;
   /** A, B, A1… Empty for the shared steps. */
   label: string;
@@ -298,6 +331,8 @@ export interface Analysis {
   /** What the pipeline produces: its data, and the reports written along the way. */
   results: string[];
   resultsByLine: Result[];
+  /** Why some branches cannot be compared, by the uid of their join. */
+  joinProblems: Map<string, string>;
   /** Branches without any step. */
   emptyBranches: number;
   /** Every link is compatible, no branch is empty and no setting needs a correction. */
@@ -312,6 +347,8 @@ export interface Flow {
   logs: boolean;
   /** The reads travel as two files. */
   twoFiles: boolean;
+  /** The samples were compared, and the lists of the branches too. */
+  joined?: boolean;
 }
 
 /** How this data can reach a step, whether the step is already in the pipeline or not. */
@@ -320,7 +357,9 @@ export function linkTo(p: Pipeline, step: Step, flow: Flow): Link {
   const readsLogs = flow.logs && stepAccepts(step).includes("qc-logs");
   const oneFileOnly = flow.twoFiles && !readsLogs && !pairedCommand(step, true);
   const pairMissing = !flow.twoFiles && step.kind === "tool" && !!getTool(step.toolId)?.pairsOnly;
-  const direct: Link = pairMissing
+  const direct: Link = flow.joined && isComparison(step)
+    ? { status: "blocked", format, reason: `${stepName(step)} compares samples, and the samples have already been compared in the branches.` }
+    : pairMissing
     ? { status: "blocked", format, reason: `${stepName(step)} joins the two reads of a pair, so it needs two files. ${p.input === "fastq" ? "Set the input to paired reads, and put this step before the reads become one file." : "Start the pipeline from paired reads."}` }
     : oneFileOnly
       ? { status: "blocked", format, reason: `${stepName(step)} cannot take paired reads (two files) in the builder yet. Remove this step, or set the input to one file.` }
@@ -332,14 +371,16 @@ export function linkTo(p: Pipeline, step: Step, flow: Flow): Link {
 function flowAfter(step: Step, flow: Flow): Flow {
   const logs = flow.logs || stepOutputs(step).includes("qc-logs");
   if (isReportOnly(step)) return { ...flow, logs };
-  return { format: stepOutput(step), logs, twoFiles: flow.twoFiles && !!pairedCommand(step, true)?.includes("{out1}") };
+  return { ...flow, format: stepOutput(step), logs, twoFiles: flow.twoFiles && !!pairedCommand(step, true)?.includes("{out1}") };
 }
 
 const startFlow = (p: Pipeline): Flow => ({ format: p.input, logs: false, twoFiles: isPaired(p) });
 
+const joinedFlow: Flow = { format: JOIN_OUTPUTS[0], logs: false, twoFiles: false, joined: true };
+
 /** The data that waits at a position of a line. */
 export function flowAt(p: Pipeline, line: Line, index: number): Flow {
-  return [...(stepsAbove(p, line) ?? []), ...line.steps.slice(0, index)].reduce((flow, step) => flowAfter(step, flow), startFlow(p));
+  return [...(stepsAbove(p, line) ?? []), ...line.steps.slice(0, index)].reduce((flow, step) => flowAfter(step, flow), isJoin(line) ? joinedFlow : startFlow(p));
 }
 
 export function analyse(p: Pipeline): Analysis {
@@ -347,14 +388,15 @@ export function analyse(p: Pipeline): Analysis {
   const passedOn: Analysis["passedOn"] = new Map();
   const lines: Analysis["lines"] = new Map();
   const resultsByLine: Result[] = [];
+  const joinProblems: Analysis["joinProblems"] = new Map();
   let emptyBranches = 0;
 
   /** Follows one line, then its branches. Tells whether all of them are ready. */
-  const follow = (line: Line, branch: Branch | null, label: string, name: string, start: Flow): boolean => {
+  const follow = (line: Line, branch: Branch | Join | null, label: string, name: string, start: Flow): boolean => {
     let flow = start;
     let produced = false; // this line made new data
     let ready = true;
-    const reports: string[] = [];
+    const reports: string[] = line.steps.length && isJoin(line) ? [...JOIN_OUTPUTS] : [];
     const place = { label, name, start: start.format, end: "", ready: true };
     lines.set(branch?.uid ?? "", place);
     for (const step of line.steps) {
@@ -368,9 +410,9 @@ export function analyse(p: Pipeline): Analysis {
     }
     place.end = flow.format;
     const onTheWay = !!line.branches;
-    const formats = [...new Set(produced && !onTheWay ? [flow.format, ...reports] : reports)];
+    const formats = isJoin(line) && !line.steps.length ? JOIN_OUTPUTS : [...new Set(produced && !onTheWay ? [flow.format, ...reports] : reports)];
     if (formats.length) resultsByLine.push({ branch: branch?.uid ?? null, label, name, formats, onTheWay });
-    if (branch && line.steps.length === 0 && !line.branches) {
+    if (branch && !isJoin(branch) && line.steps.length === 0 && !line.branches) {
       emptyBranches++;
       ready = false;
     }
@@ -378,6 +420,11 @@ export function analyse(p: Pipeline): Analysis {
     line.branches?.forEach((b, i) => {
       if (!follow(b, b, branchLabel(label, i), names[i], flow)) ready = false;
     });
+    if (line.join) {
+      const problem = joinProblem(p, line);
+      if (problem) joinProblems.set(line.join.uid, problem);
+      if (!follow(line.join, line.join, label, JOIN_NAME, joinedFlow) || problem) ready = false;
+    }
     place.ready = ready;
     return ready;
   };
@@ -390,6 +437,7 @@ export function analyse(p: Pipeline): Analysis {
     lines,
     results: [...new Set(resultsByLine.flatMap((r) => r.formats))],
     resultsByLine,
+    joinProblems,
     emptyBranches,
     ready: steps.length > 0 && compatible && settingProblems(p).length === 0,
     lossySteps: steps.filter(isLossy),
@@ -604,6 +652,9 @@ const OWN_DATABASE_FROM_BRANCH = `own_database() {
 }
 `;
 
+/** A tool name comes from the catalog, but it can hold spaces or signs that the shell reads. */
+const quoted = (text: string) => (/^[\w.+-]+$/.test(text) ? text : `'${text.replaceAll("'", "")}'`);
+
 /** The place of the script in a line, with the data that waits there for the next step. */
 interface Place {
   line: Line;
@@ -705,6 +756,8 @@ export function toShellScript(p: Pipeline, name = "pipeline"): string {
   const sampleHome = (folders: string[]) => ["$RUN", comparing ? "$SAMPLE" : "$ROLE", ...folders].join("/");
   /** A file of this folder, named so that it can be read from any other folder. */
   const from = (folder: string, file: string) => (/^"?\$/.test(file) ? file : `"${folder}/${file}"`);
+  /** The file that each step wrote, once the samples have come together. */
+  const written = new Map<string, string>();
   const tableOf = (place: Place) => `step${numbers.get(place.line.steps[place.next].uid)}_samples.tsv`;
 
   const writeStep = (place: Place, step: Step, perSample: boolean) => {
@@ -757,9 +810,10 @@ export function toShellScript(p: Pipeline, name = "pipeline"): string {
           .replaceAll("{outdir}", `${prefix}_out`),
       ),
     );
-    const written = tool?.outputFiles?.[stepOutput(step)];
-    if (written) lines.push(`cp ${written} ${out}`);
+    const ownName = tool?.outputFiles?.[stepOutput(step)];
+    if (ownName) lines.push(`cp ${ownName} ${out}`);
     lines.push("");
+    if (!perSample) written.set(step.uid, from(home(folders), out));
     if (!isReportOnly(step)) {
       place.current = template.includes("{out1}") ? outs : [out];
       place.format = stepOutput(step);
@@ -812,6 +866,39 @@ export function toShellScript(p: Pipeline, name = "pipeline"): string {
     });
   };
 
+  /** Once every branch is done, compares their lists, then goes on with what the rule keeps. */
+  const joinLists = (place: Place) => {
+    const { line, label } = place;
+    const branches = branchesOf(place);
+    branches.forEach(joinLists);
+    if (!line.join) return;
+    const { kind, lists } = joinedLists(p, line, branches.map((b) => b.label));
+    const files = lists.flatMap(({ step, method }) => (written.has(step.uid) ? [{ method, file: written.get(step.uid)! }] : []));
+    if (files.length < 2) {
+      lines.push(`# The branches${label && ` of ${label}`} could not be joined: fewer than two of them give a list to compare.`, "");
+      return;
+    }
+    const number = numbers.get(line.join.uid);
+    const table = `step${number}_compared.${JOIN_OUTPUTS[0]}`;
+    const limit = settingText({ setting: JOIN_LIMIT, text: "{value}" }, { [JOIN_LIMIT.id]: line.join.maxP });
+    const rule = ruleOf({ keep: line.join.keep, from: files.map((f) => f.file) });
+    const into: Place = { ...place, line: line.join, folders: [...place.folders, "joined"], others: [], next: 0, current: [table], format: JOIN_OUTPUTS[0], conversions: 0 };
+    lines.push(
+      `# ==== Branches ${lists.map((l) => l.label).join(", ")} joined`,
+      `mkdir -p "${home(into.folders)}"`,
+      `cd "${home(into.folders)}"`,
+      "",
+      `# Step ${number}: ${JOIN_NAME.toLowerCase()} of ${kind} (${{ all: "found by all the methods", two: "found by at least two methods", one: "found by at least one method" }[rule]})`,
+      "cat > compare_lists.R <<'END_OF_SCRIPT'",
+      JOIN_SCRIPT.trimEnd(),
+      "END_OF_SCRIPT",
+      `Rscript compare_lists.R ${kind} ${rule} ${limit} ${table} step${number}_overlap.${JOIN_OUTPUTS[1]} \\`,
+      ...files.map(({ method, file }, i) => `  ${quoted(method)}=${file}${i < files.length - 1 ? " \\" : ""}`),
+      "",
+    );
+    run(into, false);
+  };
+
   /** The steps before the samples come together, with the folders of their branch, and the places where they do. */
   const before: { step: Step; folders: string[] }[] = [];
   const meetings: Place[] = [];
@@ -828,6 +915,7 @@ export function toShellScript(p: Pipeline, name = "pipeline"): string {
   // A control that is compared from the start needs no loop: both files are the user's.
   if (!comparing && !(controlled && before.length)) {
     run(start, false);
+    joinLists(start);
     return lines.join("\n");
   }
 
@@ -892,6 +980,7 @@ export function toShellScript(p: Pipeline, name = "pipeline"): string {
     if (place.folders.length) open(place, false);
     run(place, false);
   }
+  joinLists(start);
   return lines.join("\n");
 }
 
@@ -917,7 +1006,7 @@ export function parsePipeline(value: unknown): Pipeline | null {
 }
 
 function parseLine(value: unknown, depth: number): Line | null {
-  const { steps, branches } = value as Record<string, unknown>;
+  const { steps, branches, join } = value as Record<string, unknown>;
   if (!Array.isArray(steps) || steps.length > 200) return null;
   const clean: Step[] = [];
   for (const s of steps as Record<string, unknown>[]) {
@@ -928,7 +1017,7 @@ function parseLine(value: unknown, depth: number): Line | null {
       clean.push({ uid: s.uid, kind: "converter", converterId: s.converterId, acceptedLoss: s.acceptedLoss === true });
     } else return null;
   }
-  if (branches === undefined) return { steps: clean };
+  if (branches === undefined) return join === undefined ? { steps: clean } : null;
   if (!Array.isArray(branches) || branches.length < 2 || branches.length > MAX_BRANCHES || depth >= MAX_DEPTH) return null;
   const parsed: Branch[] = [];
   for (const b of branches as Record<string, unknown>[]) {
@@ -936,5 +1025,17 @@ function parseLine(value: unknown, depth: number): Line | null {
     if (!line) return null;
     parsed.push({ uid: b.uid as string, ...(shortText(b.name) && { name: b.name }), ...line });
   }
-  return { steps: clean, branches: parsed };
+  if (join === undefined) return { steps: clean, branches: parsed };
+  const joined = parseJoin(join, parsed);
+  return joined && { steps: clean, branches: parsed, join: joined };
+}
+
+function parseJoin(value: unknown, branches: Branch[]): Join | null {
+  if (!value || typeof value !== "object") return null;
+  const { uid, from, keep, maxP } = value as Record<string, unknown>;
+  const line = parseLine(value, MAX_DEPTH);
+  const rule = JOIN_RULES.find((r) => r === keep);
+  if (!line || !rule || !shortText(uid) || !shortText(maxP) || !Array.isArray(from)) return null;
+  const known = branches.map((b) => b.uid).filter((b) => from.includes(b));
+  return known.length > 1 ? { uid, from: known, keep: rule, maxP, steps: line.steps } : null;
 }
