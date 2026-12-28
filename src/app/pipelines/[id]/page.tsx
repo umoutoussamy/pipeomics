@@ -1,9 +1,9 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { templates, getTemplate, getTool } from "@/lib/catalog";
+import { templates, getTemplate } from "@/lib/catalog";
 import { Arrow, Card, Container, FormatChip } from "@/components/ui";
-import { templateOutput } from "@/components/PipelineCard";
+import { templateOutputs, templateRows } from "@/lib/templates";
 
 export function generateStaticParams() {
   return templates.map((t) => ({ id: t.id }));
@@ -19,7 +19,8 @@ export default async function TemplatePage({ params }: PageProps<"/pipelines/[id
   const { id } = await params;
   const t = getTemplate(id);
   if (!t) notFound();
-  const steps = t.steps.map((s) => getTool(s)!).filter(Boolean);
+  const rows = templateRows(t);
+  const steps = [...new Set(rows.flatMap((r) => r.tools))];
   const extras = [...new Map(steps.flatMap((s) => s.extraInputs ?? []).map((x) => [x.label, x])).values()];
 
   return (
@@ -41,19 +42,30 @@ export default async function TemplatePage({ params }: PageProps<"/pipelines/[id
       <Container className="py-8 flex flex-col gap-6">
         <Card className="flex flex-col gap-4">
           <h2 className="font-display text-xl font-semibold m-0">Steps</h2>
-          <div className="flex flex-wrap items-center gap-2.5">
-            <FormatChip id={t.input} />
-            {steps.map((s) => (
-              <span key={s.id} className="contents">
-                <Arrow />
-                <Link href={`/tools/${s.id}`} className="px-3 py-2 rounded-lg bg-sf border border-bd font-semibold text-sm hover:border-ac">
-                  {s.name}
-                </Link>
-              </span>
-            ))}
-            <Arrow />
-            <FormatChip id={templateOutput(t)} on />
-          </div>
+          {rows.map((r) => (
+            <div key={r.label} className={r.label ? `border-l-2 border-bd pl-4 ${r.label.length > 1 ? "ml-8" : "ml-2"}` : undefined}>
+              {r.label && (
+                <h3 className="m-0 mb-2 text-base font-semibold"><span className="font-mono text-ac">{r.label}</span> {r.name}</h3>
+              )}
+              <div className="flex flex-wrap items-center gap-2.5">
+                {!r.label && <FormatChip id={t.input} />}
+                {r.tools.map((s, i) => (
+                  <span key={s.id} className="contents">
+                    {(i > 0 || !r.label) && <Arrow />}
+                    <Link href={`/tools/${s.id}`} className="px-3 py-2 rounded-lg bg-sf border border-bd font-semibold text-sm hover:border-ac">
+                      {s.name}
+                    </Link>
+                  </span>
+                ))}
+                {(t.branches ? r.outputs : templateOutputs(t)).map((f, i) => (
+                  <span key={f} className="contents">
+                    {i === 0 && <Arrow />}
+                    <FormatChip id={f} on />
+                  </span>
+                ))}
+              </div>
+            </div>
+          ))}
           <ol className="m-0 pl-5 flex flex-col gap-2">
             {steps.map((s) => (
               <li key={s.id}>

@@ -1,16 +1,11 @@
 import Link from "next/link";
 import { getTool, formatName } from "@/lib/catalog";
+import { templateOutputs } from "@/lib/templates";
 import type { PipelineTemplate } from "@/lib/types";
 import { Arrow, FormatChip } from "./ui";
 
-export function templateOutput(t: PipelineTemplate): string {
-  // Each tool passes on its main (first) output by default.
-  const last = getTool(t.steps[t.steps.length - 1]);
-  return last?.outputs[0] ?? t.input;
-}
-
 export function PipelineCard({ t }: { t: PipelineTemplate }) {
-  const out = templateOutput(t);
+  const outs = templateOutputs(t);
   return (
     <Link
       href={`/pipelines/${t.id}`}
@@ -18,12 +13,12 @@ export function PipelineCard({ t }: { t: PipelineTemplate }) {
     >
       <span className="text-xs font-semibold text-mu uppercase tracking-wider">{t.dataType}</span>
       <span className="font-display text-lg font-semibold">{t.name}</span>
-      <span className="flex items-center gap-2" aria-label={`${formatName(t.input)} to ${formatName(out)}`}>
+      <span className="flex flex-wrap items-center gap-2" aria-label={`${formatName(t.input)} to ${outs.map(formatName).join(", ")}`}>
         <FormatChip id={t.input} link={false} />
         <Arrow />
-        <FormatChip id={out} on link={false} />
+        {outs.map((f) => <FormatChip key={f} id={f} on link={false} />)}
       </span>
-      <span className="font-mono text-xs text-mu">{t.steps.map((s) => getTool(s)?.name ?? s).join(" → ")}</span>
+      <span className="font-mono text-xs text-mu">{[...t.steps.map((s) => getTool(s)?.name ?? s), ...(t.branches ? [`${t.branches.length} branches`] : [])].join(" → ")}</span>
     </Link>
   );
 }

@@ -45,15 +45,20 @@ export function allSteps(line: Line): Step[] {
   return allLines(line).flatMap((l) => l.steps);
 }
 
-/** The steps that the data goes through before this one. */
-function stepsBefore(line: Line, step: Step): Step[] | null {
-  const i = line.steps.indexOf(step);
-  if (i >= 0) return line.steps.slice(0, i);
-  for (const b of line.branches ?? []) {
-    const before = stepsBefore(b, step);
-    if (before) return [...line.steps, ...before];
+/** The steps that the data goes through before it reaches a line. */
+function stepsAbove(from: Line, line: Line): Step[] | null {
+  if (from === line) return [];
+  for (const b of from.branches ?? []) {
+    const above = stepsAbove(b, line);
+    if (above) return [...from.steps, ...above];
   }
   return null;
+}
+
+/** The steps that the data goes through before this one. */
+function stepsBefore(p: Pipeline, step: Step): Step[] {
+  const line = allLines(p).find((l) => l.steps.includes(step));
+  return line ? [...(stepsAbove(p, line) ?? []), ...line.steps.slice(0, line.steps.indexOf(step))] : [];
 }
 
 /** The letter of a branch, or its letter and number inside another branch: A, B, A1, A2. */
@@ -78,7 +83,7 @@ function pairedCommand(step: Step, twoFiles: boolean): string | undefined {
 
 /** The format that a step receives: that of the last step that changed the data. */
 function incomingFormat(p: Pipeline, step: Step): string {
-  const before = (stepsBefore(p, step) ?? []).filter((s) => !isReportOnly(s));
+  const before = stepsBefore(p, step).filter((s) => !isReportOnly(s));
   return before.length ? stepOutput(before[before.length - 1]) : p.input;
 }
 
@@ -301,7 +306,7 @@ export interface Analysis {
 }
 
 /** What travels along the pipeline, from one step to the next. */
-interface Flow {
+export interface Flow {
   format: string;
   /** An earlier tool wrote logs that MultiQC can collect. */
   logs: boolean;
@@ -309,7 +314,8 @@ interface Flow {
   twoFiles: boolean;
 }
 
-function linkTo(p: Pipeline, step: Step, flow: Flow): Link {
+/** How this data can reach a step, whether the step is already in the pipeline or not. */
+export function linkTo(p: Pipeline, step: Step, flow: Flow): Link {
   const { format } = flow;
   const readsLogs = flow.logs && stepAccepts(step).includes("qc-logs");
   const oneFileOnly = flow.twoFiles && !readsLogs && !pairedCommand(step, true);
@@ -327,6 +333,13 @@ function flowAfter(step: Step, flow: Flow): Flow {
   const logs = flow.logs || stepOutputs(step).includes("qc-logs");
   if (isReportOnly(step)) return { ...flow, logs };
   return { format: stepOutput(step), logs, twoFiles: flow.twoFiles && !!pairedCommand(step, true)?.includes("{out1}") };
+}
+
+const startFlow = (p: Pipeline): Flow => ({ format: p.input, logs: false, twoFiles: isPaired(p) });
+
+/** The data that waits at a position of a line. */
+export function flowAt(p: Pipeline, line: Line, index: number): Flow {
+  return [...(stepsAbove(p, line) ?? []), ...line.steps.slice(0, index)].reduce((flow, step) => flowAfter(step, flow), startFlow(p));
 }
 
 export function analyse(p: Pipeline): Analysis {
@@ -369,7 +382,7 @@ export function analyse(p: Pipeline): Analysis {
     return ready;
   };
 
-  const compatible = follow(p, null, "", "Shared steps", { format: p.input, logs: false, twoFiles: isPaired(p) });
+  const compatible = follow(p, null, "", "Shared steps", startFlow(p));
   const steps = allSteps(p);
   return {
     links,
@@ -384,15 +397,15 @@ export function analyse(p: Pipeline): Analysis {
 }
 
 /** A tool step, using the tool's main (first) output by default. */
-export function toolStep(toolId: string, output = getTool(toolId)?.outputs[0] ?? "", settings?: SettingValues): Step {
-  return { uid: newUid(), kind: "tool", toolId, output, ...(settings && { settings }) };
+export function toolStep(toolId: string, output = getTool(toolId)?.outputs[0] ?? "", settings?: SettingValues, uid = newUid()): Step {
+  return { uid, kind: "tool", toolId, output, ...(settings && { settings }) };
 }
 
-/** The pipeline of a ready-made one, with new steps. */
-export function templatePipeline(t: PipelineTemplate): Pipeline {
+/** The pipeline of a ready-made one, with new steps. A page rendered in advance needs ids that never change: it gives its own. */
+export function templatePipeline(t: PipelineTemplate, uid = newUid): Pipeline {
   const line = (l: TemplateLine): Line => ({
-    steps: l.steps.map((id) => toolStep(id, l.outputs?.[id], l.settings?.[id])),
-    ...(l.branches && { branches: l.branches.map((b) => ({ uid: newUid(), ...(b.name && { name: b.name }), ...line(b) })) }),
+    steps: l.steps.map((id) => toolStep(id, l.outputs?.[id], l.settings?.[id], uid())),
+    ...(l.branches && { branches: l.branches.map((b) => ({ uid: uid(), ...(b.name && { name: b.name }), ...line(b) })) }),
   });
   return { input: t.input, ...line(t) };
 }

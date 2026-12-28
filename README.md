@@ -23,6 +23,7 @@ Until the official launch, every page is sent with `noindex, nofollow` (meta tag
 - `data/official-facts.json` holds facts read in the official documentation of imported tools (each with its source and the sentence that supports it) and corrections of wrong imported values. `scripts/build-catalog.py` applies it last. To complete a record, add it there and run the script again.
 - `src/lib/data/pipeline-ready.ts` lists the tools with the "Pipeline-ready" badge. Add a tool only after a real, successful run.
 - `src/lib/pipeline.ts` is the builder engine: it checks each link of a pipeline, finds the cheapest chain of converters when formats do not match (lossless conversions are preferred), and exports a pipeline as a shell script.
+- A pipeline can end in branches, and a branch can split once more (`Line` in `src/lib/pipeline.ts`, `branches` in `templates.ts`). In the script, the shared steps run once, then each branch runs in its own folder. A command of `tools.ts` that reads the reports of earlier steps uses `{logs}`. `src/lib/pipeline-edits.ts` holds the changes the builder can make.
 - `src/components/builder/` is the builder UI. Any conversion that loses information opens a warning, and the user decides whether to continue.
 
 ## Accounts
