@@ -742,3 +742,47 @@ export const MMVEC_EPOCHS: Setting = {
   max: 5000,
   default: "200",
 };
+
+export const HIC_CUT_SITE: Setting = {
+  id: "hicCutSite",
+  kind: "choice",
+  label: "Enzyme of the Hi-C experiment",
+  help: "The enzyme that cut the DNA before the ends were joined. Contigs are compared by how many of its sites they hold.",
+  options: [
+    { value: "GATC", label: "DpnII, MboI or Sau3AI (GATC)" },
+    { value: "AAGCTT", label: "HindIII (AAGCTT)" },
+    { value: "GATC,GANTC", label: "Arima kit (GATC and GANTC)" },
+  ],
+  default: "GATC",
+};
+
+export const STRAIN_COUNT: Setting = {
+  id: "strainCount",
+  kind: "number",
+  label: "Most strains to look for",
+  help: "The largest number of strains the infection may hold. Give one more than you expect: the spare ones come out near zero.",
+  min: 1,
+  max: 10,
+  default: "5",
+};
+
+export const FULL_ADAPTER: Setting = {
+  id: "fullAdapter",
+  kind: "text",
+  label: "Whole adapter",
+  help: "The adapter as it is read after a short insert, as far as the longest read can go. Reads that go beyond its end are left out. The default is the Illumina TruSeq adapter, with N for the six bases of the index.",
+  pattern: "[ACGTNacgtn]{10,120}",
+  format: "10 to 120 letters among A, C, G, T and N",
+  required: true,
+  default: "AGATCGGAAGAGCACACGTCTGAACTCCAGTCACNNNNNNATCTCGTATGCCGTCTTCTGCTTG",
+};
+
+export const CORE_SHARE: Setting = {
+  id: "coreShare",
+  kind: "number",
+  label: "Share of the genomes that must hold a gene",
+  help: "In per cent. A gene found in fewer genomes is left out of the profile.",
+  min: 50,
+  max: 100,
+  default: "95",
+};
