@@ -29,8 +29,49 @@ DATA_TYPES = {
     "RNA": r"\bRNA\b|transcript|gene expression",
     "Proteins": r"protein|proteom|enzyme",
     "Metagenomics": r"metagenom|microbial ecology|microbiome",
-    "Structure": r"structure prediction|protein structure|structural biology|molecular dynamics|protein fold|structure analysis",
 }
+# "Structure" (3D shape of proteins, nucleic acids and their ligands). The topics given by the sources are not enough: sequence
+# aligners are often filed under "Nucleic acid structure analysis", and OpenMM or ChimeraX under other topics. So a tool needs
+# two different signs among its topics, its operations, its description and its file formats (see is_structure).
+STRUCTURE_TOPICS = (
+    r"structure prediction|protein structure|structural biology|structural genomics|molecular dynamics|biomolecular simulation|"
+    r"molecular modelling|protein fold|structure analysis|structural motifs|structural domains|secondary structure|tertiary structure|"
+    r"RNA structure|nucleic acid folding|X-ray|crystallograph|electron microscopy|\bNMR\b|electron tomography|structure determination"
+)
+STRUCTURE_OPERATIONS = (
+    r"molecular dynamics|docking|"
+    r"structure (visuali[sz]ation|prediction|analysis|comparison|validation|classification|clustering|alignment|assignment|database search|editing)|"
+    r"structural similarity search|(protein|backbone|side chain|loop|homology) modelling|model (validation|refinement)|"
+    r"molecular (surface|replacement)|protein fold recognition|protein folding|forcefield|residue (contact|distance)|protein geometry|"
+    r"secondary structure|virtual ligand|ligand-binding|protein threading|protein design|crystalli"
+)
+STRUCTURE_WORDS = (
+    r""
+    r"(protein|RNA|nucleic acid|macromolecul\w+|tertiary|quaternary|secondary|molecular|crystal|complex|antibody|loop|3-?d|three-dimensional|atomic|NMR|PDB|peptide|native|domain|enzyme|backbone|biomolecular|membrane)[ -]+(\w+[ -]+)?(structur|fold|conformation)|"
+    r"structure[- ]based|structural (bioinformatics|biology|alignment|similarity|model)|"
+    r"structures? of (\w+ )?(protein|RNA|macromolec|biomolec|nucleic)|tertiary|\bdock(ing)?\b|"
+    r"molecular (dynamics|simulation|modell?ing|graphics|visuali[sz]ation|replacement)|crystallograph|X-ray diffraction|"
+    r"diffraction data|cryo-?(em|et|electron)|\bPDB\b|protein data bank|homology model|comparative model|force ?field|"
+    r"protein (design|model|folding|stability|complex|structure|flexibility|dynamics)|macromolecul|conformer|conformational|normal mode|"
+    r"biomolec|RNA folding|binding (site|pocket|affinit)|pockets?\b|virtual screening|ligand|side[- ]chain|residue contact|contact map|"
+    r"protein-protein interface|electron density|single[- ]particle|cryo-microscopy|C-alphas?\b|alpha-carbon|lipid[- ]bilayer|effects? of (\w+ ){0,3}mutations? (on|in) (\w+[- ]){0,2}proteins?\b|NMR (struct|relax|assign)|chemical shift|coarse-grained|"
+    r"molecular mechanics|\bGROMACS|\bAMBER\b|\bRosetta|AlphaFold|3-?d (model|coordinat|protein|RNA)|thermodynamic stability|"
+    r"transmembrane (topology|heli)|intrinsically disordered|disordered (region|protein)|\bChimera\b|PyMOL|in silico mutagenesis|"
+    r"coiled[- ]coil"
+)
+STRUCTURE_FORMATS = {"pdb", "mmcif", "mol2", "PDBQT", "PQR", "DCD", "XTC", "TRR", "Gromacs XTC", "MTZ", "MRC map", "NMR-STAR", "Tertiary structure format"}
+# Words about RNA-protein binding along the genome, chromatin or metabolites: "binding site" or "folding" then mean something else.
+NOT_STRUCTURE = r"circRNA|structural varia|CLIP-seq|PAR-CLIP|ChIP|Hi-C|metabolomic|chromatin"
+# Words that leave no doubt count on their own: many records from Bioconda and publications have no topic at all.
+STRUCTURE_WORDS_ALONE = (
+    r"macromolecular (model|structure)|molecular modell?ing (suite|software)|AutoDock|structure-aware|local distance difference|"
+    r"protein[- ](structures?|sequence design|ligand (dock|interaction)|design|fold(ing)?\b)|"
+    r"(RNA|macromolecular|crystal|tertiary|quaternary|protein complex|antibody|3-?d|three-dimensional) (3-?d )?structures?\b.*(predict|protein|refine|determin)|"
+    r"\bdocking\b|molecular dynamics|molecular (graphics|replacement)|crystallograph|cryo-?(em\b|et\b|electron)|protein data bank|"
+    r"\bPDB\b|homology model|biomolecular simulation|virtual screening|structure-based drug|force ?fields?\b|normal mode|binding pocket|"
+    r"AlphaFold"
+)
+NOT_STRUCTURE_ALONE = r"genome structure|population structure|metabolom|text mining"
 WARNINGS = {
     "article retracted": "A published article about this tool was retracted.",
     "declared legacy on bio.tools": "bio.tools lists this tool as legacy.",
@@ -61,6 +102,25 @@ def shard_of(tool_id):
     for b in tool_id.encode():
         h = (h * 31 + b) & 0xFFFFFFFF
     return h % SHARDS
+
+
+def is_structure(r):
+    """Whether a finished record is about 3D structures. Run last, once the official formats are in."""
+    titles = [p.get("title", "") for p in r.get("pubs", [])[:3]]
+    text = " ".join([r["name"], r.get("description") or "", *titles])
+    topics = [t for t in r.get("topics", []) if re.search(STRUCTURE_TOPICS, t, re.I)]
+    other_field = re.search(NOT_STRUCTURE, text, re.I)
+    # An article title counts only when there is no topic to tell what the tool is about.
+    alone = " ".join([r["name"], r.get("description") or ""] + ([] if r.get("topics") else titles[:1]))
+    if re.search(STRUCTURE_WORDS_ALONE, alone, re.I) and not other_field and not re.search(NOT_STRUCTURE_ALONE, alone, re.I):
+        return True
+    signs = [
+        topics,
+        re.search(STRUCTURE_OPERATIONS, "; ".join(r.get("operations", [])), re.I),
+        re.search(STRUCTURE_WORDS, text, re.I) and not other_field,
+        any(f.lower() in {x.lower() for x in STRUCTURE_FORMATS} for f in r.get("inputs", []) + r.get("outputs", [])),
+    ]
+    return sum(map(bool, signs)) >= 2 or len(topics) >= 3
 
 
 def compact(d):
@@ -141,6 +201,9 @@ def main(path):
         }))
 
     apply_official({r["id"]: r for r in records}, {r["conda_package"]: r for r in rows.values() if r["conda_package"]})
+    for r in records:
+        if is_structure(r):
+            r["dataTypes"] = r.get("dataTypes", []) + ["Structure"]
     records = [compact(r) for r in records]
 
     # Best documented first; a warning always ranks below the same tool without one.
