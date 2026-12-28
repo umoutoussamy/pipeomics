@@ -8,6 +8,7 @@ import {
   BIN_PREFERENCE,
   CELL_CHEMISTRY,
   CONTROL,
+  CORE_SHARE,
   COVERAGE,
   DISTANCE,
   ENZYME,
@@ -15,9 +16,11 @@ import {
   FRAGMENT_LENGTH,
   FRAGMENT_TOLERANCE,
   FRAGMENTATION,
+  FULL_ADAPTER,
   GENETIC_CODE,
   GENOME_SIZE,
   GO_BRANCH,
+  HIC_CUT_SITE,
   INFLATION,
   KINASE_ORGANISM,
   KMER,
@@ -60,6 +63,7 @@ import {
   RESOLUTION,
   SAMPLE_SEX,
   SEURAT_RESOLUTION,
+  STRAIN_COUNT,
   STRAND,
   TMT_KIT,
   TRNA_ORGANISM,
@@ -9200,5 +9204,412 @@ print("pairs:", len(pairs), "samples:", len(shared), file=sys.stderr)
     homepage: "https://github.com/oschwengers/platon",
     citation: "Schwengers O. et al. (2020) Platon: identification and characterization of bacterial plasmid contigs in short-read draft assemblies exploiting protein sequence-based replicon distribution scores. Microbial Genomics 6(10):mgen000398.",
     popularity: 63,
+  },
+  {
+    id: "ray",
+    name: "Ray",
+    dataTypes: ["DNA", "Metagenomics"],
+    category: "Genome assembly",
+    summary: "Assembles short reads with several processes working together.",
+    description:
+      "Ray spreads the k-mers of the reads over several processes that talk to each other through MPI, so one assembly can use many cores, or many machines. The step uses words of 31 bases and one process per thread. It writes scaffolds, and the folder ray_out keeps the contigs and the statistics.",
+    inputs: ["fastq"],
+    outputs: ["fasta"],
+    pairsOnly: true,
+    install: {
+      conda: "conda install -c conda-forge -c bioconda ray",
+      docker: "docker pull quay.io/biocontainers/ray:<tag>",
+      source: "https://github.com/sebhtml/ray",
+    },
+    command:
+      "rm -rf ray_out && zcat -f {in1} > ray_1.fastq && zcat -f {in2} > ray_2.fastq && OMPI_MCA_plm_rsh_agent=sh mpiexec --allow-run-as-root --oversubscribe -n {threads} Ray -k 31 -p ray_1.fastq ray_2.fastq -o ray_out && cp ray_out/Scaffolds.fasta {out} && rm -f ray_1.fastq ray_2.fastq",
+    pairedCommand:
+      "rm -rf ray_out && zcat -f {in1} > ray_1.fastq && zcat -f {in2} > ray_2.fastq && OMPI_MCA_plm_rsh_agent=sh mpiexec --allow-run-as-root --oversubscribe -n {threads} Ray -k 31 -p ray_1.fastq ray_2.fastq -o ray_out && cp ray_out/Scaffolds.fasta {out} && rm -f ray_1.fastq ray_2.fastq",
+    license: "GPL-3.0-or-later",
+    language: "C++",
+    homepage: "http://denovoassembler.sourceforge.net",
+    citation: "Boisvert S. et al. (2010) Ray: Simultaneous Assembly of Reads from a Mix of High-Throughput Sequencing Technologies. Journal of Computational Biology 17(11):1519-1533.",
+    popularity: 463,
+  },
+  {
+    id: "ssake",
+    name: "SSAKE",
+    dataTypes: ["DNA"],
+    category: "Genome assembly",
+    summary: "Assembles short reads by extending them base by base.",
+    description:
+      "SSAKE takes a read, looks for the reads that overlap its end, and extends it one base at a time for as long as they agree. It has no word length to choose, and suits small genomes such as viruses, plasmids or a captured region. Trim the reads first, and give the length of your fragments, which it uses to join the contigs.",
+    inputs: ["fastq"],
+    outputs: ["fasta"],
+    pairsOnly: true,
+    install: {
+      conda: "conda install -c conda-forge -c bioconda ssake",
+      docker: "docker pull quay.io/biocontainers/ssake:<tag>",
+      source: "https://github.com/bcgsc/SSAKE",
+    },
+    settings: [{ setting: FRAGMENT_LENGTH, text: "{value}" }],
+    command:
+      "paste -d: <(zcat -f {in1} | awk 'NR % 4 == 2') <(zcat -f {in2} | awk 'NR % 4 == 2') | awk '{ print \">pair\" NR \":{set.fragment}\"; print }' > ssake_pairs.fa && SSAKE -f ssake_pairs.fa -w 5 -p 1 -b ssake_out && cp ssake_out_scaffolds.fa {out} && rm -f ssake_pairs.fa",
+    pairedCommand:
+      "paste -d: <(zcat -f {in1} | awk 'NR % 4 == 2') <(zcat -f {in2} | awk 'NR % 4 == 2') | awk '{ print \">pair\" NR \":{set.fragment}\"; print }' > ssake_pairs.fa && SSAKE -f ssake_pairs.fa -w 5 -p 1 -b ssake_out && cp ssake_out_scaffolds.fa {out} && rm -f ssake_pairs.fa",
+    license: "GPL-2.0",
+    language: "Perl",
+    homepage: "http://www.bcgsc.ca/platform/bioinfo/software/ssake",
+    citation: "Warren R.L. et al. (2007) Assembling millions of short DNA sequences using SSAKE. Bioinformatics 23(4):500-501.",
+    popularity: 0,
+  },
+  {
+    id: "hapog",
+    name: "Hapo-G",
+    dataTypes: ["DNA"],
+    category: "Genome assembly",
+    summary: "Corrects an assembly with accurate reads, one haplotype at a time.",
+    description:
+      "Hapo-G aligns accurate reads to an assembly and corrects the bases they disagree with. On a genome with two copies it follows the reads of one copy at a time, so that it does not mix the two in one sequence. Give it the assembly and paired short reads of the same sample. Contigs it did not change are kept in the result.",
+    inputs: ["fastq"],
+    outputs: ["fasta"],
+    pairsOnly: true,
+    extraInputs: [{ label: "Assembly to correct", formats: ["fasta"] }],
+    install: {
+      conda: "conda install -c conda-forge -c bioconda \"hapog>=1.3.8\"",
+      docker: "docker pull quay.io/biocontainers/hapog:<tag>",
+      source: "https://github.com/institut-de-genomique/HAPO-G",
+    },
+    command:
+      "rm -rf hapog_out && hapog --genome {ref} --pe1 {in1} --pe2 {in2} -o hapog_out -t {threads} -u --samtools-mem 1G && cp hapog_out/hapog_results/hapog.fasta {out}",
+    pairedCommand:
+      "rm -rf hapog_out && hapog --genome {ref} --pe1 {in1} --pe2 {in2} -o hapog_out -t {threads} -u --samtools-mem 1G && cp hapog_out/hapog_results/hapog.fasta {out}",
+    license: "CECILL-2.1",
+    language: "C, Python",
+    homepage: "https://github.com/institut-de-genomique/HAPO-G",
+    citation: "Aury J.-M. & Istace B. (2021) Hapo-G, haplotype-aware polishing of genome assemblies with accurate reads. NAR Genomics and Bioinformatics 3(2):lqab034.",
+    popularity: 38,
+  },
+  {
+    id: "nextpolish",
+    name: "NextPolish",
+    dataTypes: ["DNA"],
+    category: "Genome assembly",
+    summary: "Corrects the bases of a long-read assembly with short reads.",
+    description:
+      "NextPolish aligns short reads to an assembly and corrects wrong, missing and extra bases, in two passes of two methods each. It is made for assemblies of long reads, which keep small errors that short reads can settle. Give it the assembly and paired short reads of the same sample.",
+    inputs: ["fastq"],
+    outputs: ["fasta"],
+    pairsOnly: true,
+    extraInputs: [{ label: "Assembly to correct", formats: ["fasta"] }],
+    install: {
+      conda: "conda install -c conda-forge -c bioconda nextpolish \"python<3.12\"",
+      docker: "docker pull quay.io/biocontainers/nextpolish:<tag>",
+      source: "https://github.com/Nextomics/NextPolish",
+    },
+    command:
+      "rm -rf nextpolish_out && realpath {in1} {in2} > nextpolish_reads.txt && printf '[General]\\njob_type = local\\ntask = best\\nrewrite = yes\\nparallel_jobs = 1\\nmultithread_jobs = %s\\ngenome = %s\\ngenome_size = auto\\nworkdir = ./nextpolish_out\\npolish_options = -p {multithread_jobs}\\n[sgs_option]\\nsgs_fofn = ./nextpolish_reads.txt\\nsgs_options = -max_depth 100 -bwa\\n' {threads} \"$(realpath {ref})\" > nextpolish.cfg && nextPolish nextpolish.cfg && cp nextpolish_out/genome.nextpolish.fasta {out}",
+    pairedCommand:
+      "rm -rf nextpolish_out && realpath {in1} {in2} > nextpolish_reads.txt && printf '[General]\\njob_type = local\\ntask = best\\nrewrite = yes\\nparallel_jobs = 1\\nmultithread_jobs = %s\\ngenome = %s\\ngenome_size = auto\\nworkdir = ./nextpolish_out\\npolish_options = -p {multithread_jobs}\\n[sgs_option]\\nsgs_fofn = ./nextpolish_reads.txt\\nsgs_options = -max_depth 100 -bwa\\n' {threads} \"$(realpath {ref})\" > nextpolish.cfg && nextPolish nextpolish.cfg && cp nextpolish_out/genome.nextpolish.fasta {out}",
+    license: "GPL-3.0-or-later",
+    language: "C, Python",
+    homepage: "https://github.com/Nextomics/NextPolish",
+    citation: "Hu J. et al. (2020) NextPolish: a fast and efficient genome polishing tool for long-read assembly. Bioinformatics 36(7):2253-2255.",
+    popularity: 38,
+  },
+  {
+    id: "salsa",
+    name: "SALSA",
+    dataTypes: ["DNA"],
+    category: "Genome assembly",
+    summary: "Orders contigs into chromosomes with Hi-C reads.",
+    description:
+      "Two pieces of DNA that sit close on a chromosome are joined more often in a Hi-C experiment. SALSA counts those contacts between the ends of the contigs and lays the contigs out in order and direction. Give the Hi-C reads aligned to the assembly, and the same assembly. Reads placed with little confidence are left out. A few joins can be wrong, so look at the contact map before you trust the scaffolds.",
+    inputs: ["bam"],
+    outputs: ["fasta"],
+    extraInputs: [{ label: "Assembly the reads were aligned to", formats: ["fasta"] }],
+    install: {
+      conda: "conda install -c conda-forge -c bioconda salsa2 bedtools",
+      docker: "docker pull quay.io/biocontainers/salsa2:<tag>",
+      source: "https://github.com/marbl/SALSA",
+    },
+    settings: [{ setting: HIC_CUT_SITE, text: "{value}" }],
+    command:
+      "rm -rf salsa_out && bedtools bamtobed -i {in} | awk '$5 >= 10' | LC_ALL=C sort -k4,4 > salsa_reads.bed && awk '/^>/ { if (name != \"\") print name \"\\t\" size; name = substr($1, 2); size = 0; next } { size += length($0) } END { print name \"\\t\" size }' {ref} > salsa_lengths.txt && run_pipeline.py -a {ref} -l salsa_lengths.txt -b salsa_reads.bed -e {set.hicCutSite} -o salsa_out -m no && cp salsa_out/scaffolds_FINAL.fasta {out} && rm -f salsa_reads.bed",
+    license: "MIT",
+    language: "Python, C++",
+    homepage: "https://github.com/machinegun/SALSA",
+    citation: "Ghurye J. et al. (2019) Integrating Hi-C links with assembly graphs for chromosome-scale assembly. PLOS Computational Biology 15(8):e1007273.",
+    popularity: 37,
+  },
+  {
+    id: "spotyping",
+    name: "SpoTyping",
+    dataTypes: ["DNA"],
+    category: "Genotyping",
+    summary: "Reads the spoligotype of a tuberculosis strain from its reads.",
+    description:
+      "Spoligotyping sorts the strains of Mycobacterium tuberculosis by which of 43 known spacers they carry. SpoTyping looks for those spacers directly in the reads, or in an assembly, and writes the pattern as 43 zeros and ones and as the octal code used in the databases. The step does not query the SITVIT database.",
+    inputs: ["fastq", "fasta"],
+    outputs: ["tsv"],
+    install: {
+      conda: "conda install -c conda-forge -c bioconda spotyping",
+      docker: "docker pull quay.io/biocontainers/spotyping:<tag>",
+      source: "https://github.com/xiaeryu/SpoTyping-v2.0",
+    },
+    command:
+      "SpoTyping.py --noQuery -o spotyping_out {in} && awk 'BEGIN { print \"sample\\tbinary_code\\toctal_code\" } NF { print \"{sample}\\t\" $(NF-1) \"\\t\" $NF }' spotyping_out > {out}",
+    commandFrom: {
+      fasta: "SpoTyping.py --noQuery --seq -o spotyping_out {in} && awk 'BEGIN { print \"sample\\tbinary_code\\toctal_code\" } NF { print \"{sample}\\t\" $(NF-1) \"\\t\" $NF }' spotyping_out > {out}",
+    },
+    pairedCommand:
+      "SpoTyping.py --noQuery -o spotyping_out {in1} {in2} && awk 'BEGIN { print \"sample\\tbinary_code\\toctal_code\" } NF { print \"{sample}\\t\" $(NF-1) \"\\t\" $NF }' spotyping_out > {out}",
+    license: "GPL-3",
+    language: "Python",
+    homepage: "https://github.com/xiaeryu/SpoTyping-v2.0",
+    citation: "Xia E. et al. (2016) SpoTyping: fast and accurate in silico Mycobacterium spoligotyping from sequence reads. Genome Medicine 8(1):19.",
+    popularity: 85,
+  },
+  {
+    id: "strainge",
+    name: "StrainGE",
+    dataTypes: ["Metagenomics"],
+    category: "Taxonomic profiling",
+    summary: "Finds which known strains are closest to those in a community.",
+    description:
+      "StrainGE cuts each reference genome and the reads into k-mers, then looks for the reference that explains the sample best, sets its k-mers aside and looks again. It tells apart strains of the same species and can find several at once. Give a FASTA file with one sequence for each reference strain. The column rapct is its estimate of the share of each strain in the reads.",
+    inputs: ["fastq"],
+    outputs: ["tsv"],
+    extraInputs: [{ label: "Reference strains, one sequence each", formats: ["fasta"] }],
+    install: {
+      conda: "conda install -c conda-forge -c bioconda strainge",
+      docker: "docker pull quay.io/biocontainers/strainge:<tag>",
+      source: "https://github.com/broadinstitute/strainge",
+    },
+    command:
+      "rm -rf strainge_ref strainge_sample.hdf5 && mkdir strainge_ref && awk '/^>/ { close(file); name = substr($1, 2); gsub(/[^A-Za-z0-9._-]/, \"_\", name); file = \"strainge_ref/\" name \".fa\" } { print > file }' {ref} && for genome in strainge_ref/*.fa; do straingst kmerize -k 23 -o \"${genome%.fa}.hdf5\" \"$genome\"; done && straingst createdb -o strainge_db.hdf5 strainge_ref/*.hdf5 && straingst kmerize -k 23 -o strainge_sample.hdf5 {in} && straingst run -O -o strainge_out strainge_db.hdf5 strainge_sample.hdf5 && cp strainge_out.strains.tsv {out}",
+    license: "BSD-3-Clause",
+    language: "Python",
+    homepage: "https://github.com/broadinstitute/strainge",
+    citation: "van Dijk L.R. et al. (2022) StrainGE: a toolkit to track and characterize low-abundance strains in complex microbial communities. Genome Biology 23(1):74.",
+    popularity: 29,
+  },
+  {
+    id: "spacepharer",
+    name: "SpacePHARER",
+    dataTypes: ["DNA", "Metagenomics"],
+    category: "Similarity search",
+    summary: "Finds the phages a bacterium has met, from its CRISPR spacers.",
+    description:
+      "A bacterium keeps short pieces of the phages it has met between its CRISPR repeats. SpacePHARER compares those spacers with phage genomes at the level of proteins, which still finds a phage after some of its bases have changed. Give the spacers, and a FASTA file of phage genomes. It prints the matches it trusts at a false discovery rate of 5 per cent.",
+    inputs: ["fasta"],
+    outputs: ["tsv"],
+    extraInputs: [{ label: "Phage genomes", formats: ["fasta"] }],
+    install: {
+      conda: "conda install -c conda-forge -c bioconda spacepharer",
+      docker: "docker pull quay.io/biocontainers/spacepharer:<tag>",
+      source: "https://github.com/soedinglab/spacepharer",
+    },
+    command:
+      "rm -rf spacepharer_tmp && spacepharer createsetdb {ref} spacepharer_phages spacepharer_tmp --threads {threads} && spacepharer createsetdb {ref} spacepharer_phages_rev spacepharer_tmp --reverse-fragments 1 --threads {threads} && spacepharer easy-predict {in} spacepharer_phages spacepharer_out.tsv spacepharer_tmp --threads {threads} && awk 'BEGIN { FS = OFS = \"\\t\"; print \"spacer\", \"phage\", \"p_value\", \"spacer_start\", \"spacer_end\", \"phage_start\", \"phage_end\" } /^>/ { print substr($1, 2), $2, $3, $4, $5, $6, $7 }' spacepharer_out.tsv > {out} && rm -rf spacepharer_tmp",
+    license: "GPL-3.0",
+    language: "C++",
+    homepage: "https://spacepharer.soedinglab.org/",
+    citation: "Zhang R. et al. (2021) SpacePHARER: sensitive identification of phages from CRISPR spacers in prokaryotic hosts. Bioinformatics 37(19):3364-3366.",
+    popularity: 59,
+  },
+  {
+    id: "hifiadapterfilt",
+    name: "HiFiAdapterFilt",
+    dataTypes: ["DNA"],
+    category: "Read processing",
+    summary: "Removes the HiFi reads that still hold a PacBio adapter.",
+    description:
+      "A few PacBio HiFi reads keep the adapter in their middle, and an assembler can then join pieces that do not belong together. HiFiAdapterFilt looks for the PacBio adapters in every read and removes the whole read when it finds one. Use it before assembling HiFi reads. The file hifi_reads.blocklist names the reads that were removed.",
+    inputs: ["fastq"],
+    outputs: ["fastq"],
+    install: {
+      conda: "conda install -c conda-forge -c bioconda hifiadapterfilt",
+      docker: "docker pull quay.io/biocontainers/hifiadapterfilt:<tag>",
+      source: "https://github.com/sheinasim/HiFiAdapterFilt",
+    },
+    command:
+      "zcat -f {in} > hifi_reads.fastq && PATH=\"$(dirname \"$(command -v hifiadapterfilt.sh)\")/HiFiAdapterFilt/DB:$PATH\" hifiadapterfilt.sh -p hifi_reads -t {threads} && test -s hifi_reads.stats && gunzip -c hifi_reads.filt.fastq.gz > {out} && rm -f hifi_reads.fastq",
+    license: "GPL-3.0-or-later",
+    language: "Bash",
+    homepage: "https://github.com/sheinasim/HiFiAdapterFilt",
+    citation: "Sim S.B. et al. (2022) HiFiAdapterFilt, a memory efficient read processing pipeline, prevents occurrence of adapter sequence in PacBio HiFi reads and their negative impacts on genome assembly. BMC Genomics 23(1):157.",
+    popularity: 88,
+  },
+  {
+    id: "tagdust2",
+    name: "TagDust2",
+    dataTypes: ["DNA", "RNA"],
+    category: "Read trimming",
+    summary: "Extracts short inserts, such as small RNAs, from reads that run into the adapter.",
+    description:
+      "TagDust2 describes a read as a series of parts, here the insert and then the adapter, and works out for each read where one ends and the other begins. It keeps the insert alone. Use it only when the inserts are shorter than the reads, as with small RNAs: a read that shows less than about four bases of adapter does not fit the description and is left out, so an ordinary library would lose most of its reads. Those reads are in tagdust_out_un.fq. It reads one file at a time.",
+    inputs: ["fastq"],
+    outputs: ["fastq"],
+    install: {
+      conda: "conda install -c conda-forge -c bioconda tagdust2",
+      docker: "docker pull quay.io/biocontainers/tagdust2:<tag>",
+      source: "https://sourceforge.net/projects/tagdust/",
+    },
+    settings: [{ setting: FULL_ADAPTER, text: "{value}" }],
+    command:
+      "zcat -f {in} > tagdust_in.fastq && tagdust -t {threads} -1 R:N -2 P:{set.fullAdapter} tagdust_in.fastq -o tagdust_out && cp tagdust_out.fq {out} && rm -f tagdust_in.fastq",
+    license: "GPL-3.0",
+    language: "C",
+    homepage: "http://tagdust.sourceforge.net/",
+    citation: "Lassmann T. (2015) TagDust2: a generic method to extract reads from sequencing data. BMC Bioinformatics 16(1):24.",
+    popularity: 32,
+  },
+  {
+    id: "deploid",
+    name: "DEploid",
+    dataTypes: ["DNA"],
+    category: "Population genetics",
+    summary: "Separates the strains mixed in one malaria infection.",
+    description:
+      "A person can carry several strains of the malaria parasite at once. DEploid uses the share of reads that carry each allele to work out how many strains there are, the proportion of each, and the sequence of each at the sites tested. The VCF needs the AD field, and a table must give the frequency of each allele in the population, with the columns CHROM, POS and PLAF. Proportions are in the file deploid_out.prop, the last line being the final estimate. A strain below a tenth of the mixture is read less surely.",
+    inputs: ["vcf"],
+    outputs: ["tsv"],
+    extraInputs: [{ label: "Allele frequencies in the population (CHROM, POS, PLAF)", formats: ["tsv"] }],
+    install: {
+      conda: "conda install -c conda-forge -c bioconda deploid",
+      docker: "docker pull quay.io/biocontainers/deploid:<tag>",
+      source: "https://github.com/DEploid-dev/DEploid",
+    },
+    settings: [{ setting: STRAIN_COUNT, text: "{value}" }],
+    command:
+      "zcat -f {in} > deploid_in.vcf && dEploid -vcf deploid_in.vcf -plaf {ref} -noPanel -k {set.strainCount} -seed 1 -o deploid_out && cp deploid_out.hap {out}",
+    license: "GPLv3",
+    language: "C++",
+    homepage: "https://github.com/mcveanlab/DEploid",
+    citation: "Zhu S.J. et al. (2018) Deconvolution of multiple infections in Plasmodium falciparum from high throughput sequencing data. Bioinformatics 34(1):9-15.",
+    popularity: 48,
+  },
+  {
+    id: "gassst",
+    name: "GASSST",
+    dataTypes: ["DNA"],
+    category: "Read alignment",
+    summary: "Aligns short sequences to a genome from end to end.",
+    description:
+      "GASSST aligns each short sequence over its whole length, with mismatches and gaps, instead of keeping only the part that fits best. The step keeps the alignments that are at least 90 per cent identical, on both strands, and writes them as a BLAST table. It suits primers, probes and short reads given as FASTA. A sequence found in several places can have several lines.",
+    inputs: ["fasta"],
+    outputs: ["blast-tab"],
+    extraInputs: [{ label: "Genome to search", formats: ["fasta"] }],
+    install: {
+      conda: "conda install -c conda-forge -c bioconda gassst",
+      docker: "docker pull quay.io/biocontainers/gassst:<tag>",
+      source: "http://www.irisa.fr/symbiose/projects/gassst/",
+    },
+    command:
+      "Gassst -d {ref} -i {in} -o gassst_out.txt -p 90 -m 8 -n {threads} && awk 'BEGIN { FS = OFS = \"\\t\" } NF > 11 { for (i = 1; i <= NF; i++) gsub(/ /, \"\", $i); NF = 12; print }' gassst_out.txt > {out}",
+    license: "CeCILL FREE SOFTWARE LICENSE AGREEMENT",
+    language: "C++",
+    homepage: "http://www.irisa.fr/symbiose/projects/gassst/",
+    citation: "Rizk G. & Lavenier D. (2010) GASSST: global alignment short sequence search tool. Bioinformatics 26(20):2534-2540.",
+    popularity: 81,
+  },
+  {
+    id: "chewbbaca",
+    name: "chewBBACA",
+    dataTypes: ["DNA"],
+    category: "Comparative genomics",
+    summary: "Compares bacterial strains gene by gene (cgMLST).",
+    description:
+      "chewBBACA finds the genes shared by a set of assemblies of one species, gives a number to each version of each gene, and describes every strain by its list of numbers. Two strains that differ by few numbers are close, which is how outbreaks are followed. The step builds its own list of genes from your genomes, so its numbers cannot be compared with those of a public scheme. In the table, 0 means that the gene could not be called.",
+    inputs: ["fasta"],
+    outputs: ["tsv"],
+    comparesSamples: true,
+    ungrouped: true,
+    install: {
+      conda: "conda install -c conda-forge -c bioconda \"chewbbaca>=3.5\"",
+      docker: "docker pull quay.io/biocontainers/chewbbaca:<tag>",
+      source: "https://github.com/B-UMMI/chewBBACA",
+    },
+    settings: [{ setting: CORE_SHARE, text: "{value}" }],
+    command:
+      "rm -rf chew_in chew_schema chew_calls && mkdir chew_in && while IFS=$'\\t' read -r name condition file; do zcat -f \"$file\" > \"chew_in/$name.fasta\"; done < <(tail -n +2 {in}) && chewBBACA.py CreateSchema -i chew_in -o chew_schema --n schema --cpu {threads} && chewBBACA.py AlleleCall -i chew_in -g chew_schema/schema -o chew_calls --cpu {threads} && python3 clean_profiles.py chew_calls/results_alleles.tsv {set.coreShare} > {out}",
+    script: { name: "clean_profiles.py", code: `
+# Keeps the loci found in enough genomes and writes a plain table of allele numbers.
+# chewBBACA marks an allele seen for the first time INF-3: only the number is kept.
+# Every other word (LNF, NIPH, ASM...) means the locus could not be called: 0.
+import re
+import sys
+
+share = float(sys.argv[2]) / 100
+with open(sys.argv[1]) as handle:
+    rows = [line.rstrip("\\n").split("\\t") for line in handle if line.strip()]
+header, profiles = rows[0], rows[1:]
+
+
+def allele(value):
+    match = re.fullmatch(r"(?:INF-)?\\*?(\\d+)", value)
+    return match.group(1) if match else "0"
+
+
+table = [[allele(value) for value in row[1:]] for row in profiles]
+kept = [
+    column
+    for column in range(len(header) - 1)
+    if sum(row[column] != "0" for row in table) >= share * len(table)
+]
+print("\\t".join(["sample"] + [header[column + 1] for column in kept]))
+for row, alleles in zip(profiles, table):
+    print("\\t".join([row[0]] + [alleles[column] for column in kept]))
+` },
+    license: "GPL-3.0-or-later",
+    language: "Python",
+    homepage: "https://github.com/B-UMMI/chewBBACA",
+    citation: "Silva M. et al. (2018) chewBBACA: A complete suite for gene-by-gene schema creation and strain identification. Microbial Genomics 4(3):e000166.",
+    popularity: 276,
+  },
+  {
+    id: "dinosaur",
+    name: "Dinosaur",
+    dataTypes: ["Proteins"],
+    category: "Mass spectrometry",
+    summary: "Finds the peptides seen in the survey scans of a run.",
+    description:
+      "A peptide shows up in the survey scans as a group of regularly spaced peaks that rises and falls as it leaves the column. Dinosaur finds those groups and writes for each one its mass, charge, time and intensity, whether or not the instrument went on to fragment it. It does not name the peptides. Pictures that help to check the run are in the folder dinosaur_out/qc.",
+    inputs: ["mzml"],
+    outputs: ["tsv"],
+    install: {
+      conda: "conda install -c conda-forge -c bioconda dinosaur",
+      docker: "docker pull quay.io/biocontainers/dinosaur:<tag>",
+      source: "https://github.com/fickludd/dinosaur",
+    },
+    command:
+      "mkdir -p dinosaur_out && cp {in} dinosaur_in.mzML && dinosaur --concurrency={threads} --seed=1 --outDir=dinosaur_out --outName=dinosaur dinosaur_in.mzML && cp dinosaur_out/dinosaur.features.tsv {out} && rm -f dinosaur_in.mzML",
+    license: "Apache-2.0",
+    language: "Scala",
+    homepage: "https://github.com/fickludd/dinosaur/",
+    citation: "Teleman J. et al. (2016) Dinosaur: A Refined Open-Source Peptide MS Feature Detector. Journal of Proteome Research 15(7):2143-2151.",
+    popularity: 26,
+  },
+  {
+    id: "srst2",
+    name: "SRST2",
+    dataTypes: ["DNA"],
+    category: "Genotyping",
+    summary: "Finds which genes of a collection are in the reads, and in which version.",
+    description:
+      "SRST2 aligns the reads of a bacterium to a collection of genes, such as resistance genes, and reports the genes that are present with the closest version of each, without assembling the genome. The names in the collection must follow its rule: cluster number, gene, allele and sequence number, joined by two underscores. A question mark in the uncertainty column, or a value there, means the call needs a second look.",
+    inputs: ["fastq"],
+    outputs: ["tsv"],
+    extraInputs: [{ label: "Collection of genes, named for SRST2", formats: ["fasta"] }],
+    install: {
+      conda: "conda install -c conda-forge -c bioconda srst2",
+      docker: "docker pull quay.io/biocontainers/srst2:<tag>",
+      source: "https://github.com/katholt/srst2",
+    },
+    command:
+      "zcat -f {in} > srst2_in_1.fastq && srst2 --input_se srst2_in_1.fastq --gene_db {ref} --output srst2_out --threads {threads} --log && cp srst2_out__fullgenes__*__results.txt {out} && rm -f srst2_in_*.fastq",
+    pairedCommand:
+      "zcat -f {in1} > srst2_in_1.fastq && zcat -f {in2} > srst2_in_2.fastq && srst2 --input_pe srst2_in_1.fastq srst2_in_2.fastq --gene_db {ref} --output srst2_out --threads {threads} --log && cp srst2_out__fullgenes__*__results.txt {out} && rm -f srst2_in_*.fastq",
+    license: "BSD",
+    language: "Python",
+    homepage: "https://github.com/katholt/srst2",
+    citation: "Inouye M. et al. (2014) SRST2: Rapid genomic surveillance for public health and hospital microbiology labs. Genome Medicine 6(11):90.",
+    popularity: 0,
   },
 ];

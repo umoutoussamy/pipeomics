@@ -468,6 +468,22 @@ export const PIPELINE_READY: Record<string, { testedOn: string; version: string 
   tassel: { testedOn: "2026-12-28", version: "5.2.89" },
   mmvec: { testedOn: "2026-12-28", version: "1.0.3" },
   platon: { testedOn: "2026-12-28", version: "1.7" },
+  // Lot 11 of the complete records, tried on 2026-12-28.
+  ray: { testedOn: "2026-12-28", version: "2.3.1" },
+  ssake: { testedOn: "2026-12-28", version: "4.0" },
+  hapog: { testedOn: "2026-12-28", version: "1.3.8" },
+  nextpolish: { testedOn: "2026-12-28", version: "1.4.1" },
+  salsa: { testedOn: "2026-12-28", version: "2.3" },
+  spotyping: { testedOn: "2026-12-28", version: "2.1" },
+  strainge: { testedOn: "2026-12-28", version: "1.3.9" },
+  spacepharer: { testedOn: "2026-12-28", version: "5.c2e680a" },
+  hifiadapterfilt: { testedOn: "2026-12-28", version: "3.0.0" },
+  tagdust2: { testedOn: "2026-12-28", version: "2.33.1" },
+  deploid: { testedOn: "2026-12-28", version: "0.5" },
+  gassst: { testedOn: "2026-12-28", version: "1.28" },
+  chewbbaca: { testedOn: "2026-12-28", version: "3.5.4" },
+  dinosaur: { testedOn: "2026-12-28", version: "1.2.0" },
+  srst2: { testedOn: "2026-12-28", version: "0.2.0" },
 };
 
 export function isPipelineReady(id: string): boolean {
