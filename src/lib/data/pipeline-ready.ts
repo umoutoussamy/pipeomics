@@ -484,6 +484,18 @@ export const PIPELINE_READY: Record<string, { testedOn: string; version: string 
   chewbbaca: { testedOn: "2026-12-28", version: "3.5.4" },
   dinosaur: { testedOn: "2026-12-28", version: "1.2.0" },
   srst2: { testedOn: "2026-12-28", version: "0.2.0" },
+  // Lot 12 of the complete records, tried on 2026-12-28.
+  minimod: { testedOn: "2026-12-28", version: "0.5.0" },
+  isafe: { testedOn: "2026-12-28", version: "1.1.1" },
+  authentict: { testedOn: "2026-12-28", version: "1.0.1" },
+  wally: { testedOn: "2026-12-28", version: "0.9.1" },
+  quasirecomb: { testedOn: "2026-12-28", version: "1.2" },
+  commet: { testedOn: "2026-12-28", version: "24.7.14" },
+  takeabreak: { testedOn: "2026-12-28", version: "1.1.2" },
+  illustrate: { testedOn: "2026-12-28", version: "2024.08.17" },
+  suchtree: { testedOn: "2026-12-28", version: "1.3" },
+  inmoose: { testedOn: "2026-12-28", version: "0.9.1" },
+  "gene-tidy": { testedOn: "2026-12-28", version: "0.2.0" },
 };
 
 export function isPipelineReady(id: string): boolean {

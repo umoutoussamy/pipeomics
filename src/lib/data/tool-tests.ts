@@ -438,6 +438,19 @@ export const TOOL_TESTS: Record<string, ToolTest> = {
   chewbbaca: { data: "six simulated strains of a 1 Mb stretch of E. coli, in two groups of three", result: "887 shared genes, with 29 to 37 differences inside a group and 220 to 231 between the groups.", note: "The strains differed by 40 bases inside a group and 340 between groups. No gene was gained or lost." },
   dinosaur: { data: "a simulated run of 400 E. coli peptides, survey scans only", result: "398 of the 400 peptides found at the right mass, charge and time, with 6 features that match none.", note: "The peptides seldom overlap in this run: a real one is far more crowded." },
   srst2: { data: "40-fold reads of a genome carrying 12 genes, and a collection of 40 genes in three versions each", result: "The 12 genes found, each in its right version.", note: "It also reported a thirteenth gene, with a warning, whose sequence is almost all shared with one of the twelve." },
+
+  // Lot 12 of the complete records, tried on 2026-12-28.
+  minimod: { data: "400 simulated long reads over the lambda phage, whose CpGs were methylated at five known levels", result: "Levels of 5, 20, 50, 80 and 95 per cent all measured within one point.", note: "The marks in the reads were written by our simulation, not by a basecaller." },
+  isafe: { data: "100 simulated people, in a region of 1 Mb where one mutation spread to half of them", result: "The favoured mutation came third of the 170 that were scored, and the first one was 8 kb away.", note: "One simulated sweep only, with a strong advantage and the ancestral alleles known." },
+  authentict: { data: "simulated ancient fragments mixed with 0, 20 and 50 per cent of modern ones", result: "0.1, 22 and 47 per cent found with 3,000 fragments, and 25 per cent for the 20 per cent mixture with 5,000.", note: "The standard error was between 3 and 5 points. The run on 20,000 fragments took under 4 minutes." },
+  wally: { data: "400 simulated long reads over the lambda phage, with a change of methylation at position 10,000", result: "The picture shows the change at the right place, blue on one side and mixed with red on the other." },
+  quasirecomb: { data: "simulated reads of four virus variants at 50, 30, 15 and 5 per cent, over 400 bases", result: "The four sequences rebuilt without an error, at 52, 28, 14 and 5 per cent.", note: "When we let the tool choose the number of variants itself, it did not give the right mixture: the step fixes it." },
+  commet: { data: "three simulated samples: two holding the same three bacteria, the third sharing one of them", result: "96 per cent of reads shared by the two alike, and 32 per cent with the third, for a true third." },
+  takeabreak: { data: "paired reads of a 1 Mb stretch with 20 inversions, present on one copy out of two", result: "The 20 inversions found, and nothing else.", note: "With the first file of the pairs alone, half the depth, 11 of the 20 were found." },
+  illustrate: { data: "the structure of human haemoglobin, PDB entry 2HHB", result: "A clean picture with the four chains in four colours and the haems in red." },
+  suchtree: { data: "a random tree of 60 leaves whose distances are known", result: "The 1,770 distances all exact." },
+  inmoose: { data: "simulated counts of 3,000 genes in two batches of six samples, with 300 genes changed by a treatment", result: "The planted batch effect removed almost whole, 1 per cent of it left, and the treatment effect kept, 1.55 before and after on a log2 scale.", note: "Each batch held as many treated samples as controls, which is the best case." },
+  "gene-tidy": { data: "ten identifiers written in different ways, old names, numbers and one name turned into a date", result: "The eight that can be settled all right. The date and the invented name were set aside.", note: "A very small test." },
 };
 
 /** Tools of the builder that do not have the badge, and why. Ignored once the tool has the badge. */

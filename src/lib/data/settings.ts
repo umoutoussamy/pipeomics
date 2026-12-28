@@ -786,3 +786,26 @@ export const CORE_SHARE: Setting = {
   max: 100,
   default: "95",
 };
+
+export const ANALYSED_REGION: Setting = {
+  id: "analysedRegion",
+  kind: "text",
+  label: "Region to analyse",
+  help: "The name of the sequence, as in the file, then the first and last positions.",
+  pattern: "[A-Za-z0-9_.|-]{1,60}:[0-9]{1,10}-[0-9]{1,10}",
+  format: "a region, such as chr2:136000000-137000000",
+  required: true,
+  default: "",
+};
+
+export const BASE_MODIFICATION: Setting = {
+  id: "baseModification",
+  kind: "choice",
+  label: "Modification",
+  help: "It must be one that the basecaller looked for.",
+  options: [
+    { value: "m", label: "5mC, methylated cytosine" },
+    { value: "h", label: "5hmC, hydroxymethylated cytosine" },
+  ],
+  default: "m",
+};
