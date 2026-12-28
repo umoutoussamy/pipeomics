@@ -16,8 +16,10 @@ export interface PipelineRow {
   /** Format id of the starting data. */
   input: string;
   inputName: string;
-  outputName: string;
-  steps: string[];
+  outputNames: string[];
+  /** The shared steps, then one line per branch. */
+  lines: { label: string; name: string; steps: string[] }[];
+  stepCount: number;
   needs: string[];
 }
 
@@ -52,7 +54,7 @@ function readQuery(params: URLSearchParams): Query {
 
 /** `skip` leaves one filter out, to count what each of its choices would show. */
 function matches(p: PipelineRow, query: Query, skip?: Facet): boolean {
-  const text = [p.name, p.summary, p.youGet, p.inputName, p.outputName, topicName(p.topic), ...p.steps].join(" ").toLowerCase();
+  const text = [p.name, p.summary, p.youGet, p.inputName, ...p.outputNames, topicName(p.topic), ...p.lines.flatMap((l) => [...l.steps, l.label && l.name])].join(" ").toLowerCase();
   return (
     (skip === "topic" || !query.topic || p.topic === query.topic) &&
     (skip === "data" || !query.data.length || query.data.includes(p.input)) &&
@@ -306,12 +308,13 @@ export function PipelineList({ rows, params = new URLSearchParams() }: { rows: P
 
 function sorted(rows: PipelineRow[], sort: string): PipelineRow[] {
   const byName = (a: PipelineRow, b: PipelineRow) => a.name.localeCompare(b.name, "en");
-  if (sort === "short") return rows.toSorted((a, b) => a.steps.length - b.steps.length || byName(a, b));
-  if (sort === "long") return rows.toSorted((a, b) => b.steps.length - a.steps.length || byName(a, b));
+  if (sort === "short") return rows.toSorted((a, b) => a.stepCount - b.stepCount || byName(a, b));
+  if (sort === "long") return rows.toSorted((a, b) => b.stepCount - a.stepCount || byName(a, b));
   return rows.toSorted(byName);
 }
 
 function Row({ p, showTopic = false, hidden = false }: { p: PipelineRow; showTopic?: boolean; hidden?: boolean }) {
+  const branches = p.lines.filter((l) => l.label.length === 1).length;
   const line = [showTopic && topicName(p.topic), p.youGet && `You get: ${p.youGet}`].filter(Boolean).join(" · ");
   return (
     <li className={hidden ? "max-lg:hidden" : undefined}>
@@ -321,15 +324,15 @@ function Row({ p, showTopic = false, hidden = false }: { p: PipelineRow; showTop
             <span className="block font-semibold leading-snug">{p.name}</span>
             {line && <span className="block text-sm text-mu">{line}</span>}
           </span>
-          <span className="flex items-center gap-2">
+          <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
             <span className="chip">{p.inputName}</span>
             <span aria-hidden="true">→</span>
             <span className="sr-only">to</span>
-            <span className="chip chip-on">{p.outputName}</span>
+            {p.outputNames.map((name) => <span key={name} className="chip chip-on">{name}</span>)}
           </span>
           <span className="whitespace-nowrap flex items-center gap-2 text-[13px] text-mu">
-            <StepDots n={p.steps.length} />
-            {p.steps.length} {p.steps.length === 1 ? "step" : "steps"}
+            {branches > 0 ? <BranchDots n={branches} /> : <StepDots n={p.stepCount} />}
+            {branches > 0 ? `${branches} branches` : `${p.stepCount} ${p.stepCount === 1 ? "step" : "steps"}`}
           </span>
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--mu)" strokeWidth="2.5" aria-hidden="true" className="absolute right-4 top-4 md:top-[calc(50%-8px)] group-open:rotate-180">
             <path d="M6 9l6 6 6-6" />
@@ -337,14 +340,19 @@ function Row({ p, showTopic = false, hidden = false }: { p: PipelineRow; showTop
         </summary>
         <div className="px-4 pt-3.5 pb-5 flex flex-col gap-3.5">
           <p className="m-0 max-w-2xl">{p.summary}</p>
-          <ol aria-label="Steps" className="list-none m-0 p-0 flex flex-wrap items-center gap-x-1.5 gap-y-2">
-            {p.steps.map((s, i) => (
-              <li key={i} className="flex items-center gap-1.5 text-mu">
-                {i > 0 && <span aria-hidden="true">→</span>}
-                <span className="px-2.5 py-1 rounded-lg border border-bd text-sm font-semibold text-tx">{s}</span>
-              </li>
-            ))}
-          </ol>
+          {p.lines.map((l) => (l.steps.length > 0 || l.label) && (
+            <div key={l.label} className={l.label ? `border-l-2 border-bd pl-3 ${l.label.length > 1 ? "ml-6" : "ml-1"}` : undefined}>
+              {l.label && <p className="m-0 mb-1.5 text-sm font-semibold"><span className="font-mono text-ac">{l.label}</span> {l.name}</p>}
+              <ol aria-label={l.label ? `Steps of branch ${l.label}` : "Steps"} className="list-none m-0 p-0 flex flex-wrap items-center gap-x-1.5 gap-y-2">
+                {l.steps.map((s, i) => (
+                  <li key={i} className="flex items-center gap-1.5 text-mu">
+                    {i > 0 && <span aria-hidden="true">→</span>}
+                    <span className="px-2.5 py-1 rounded-lg border border-bd text-sm font-semibold text-tx">{s}</span>
+                  </li>
+                ))}
+              </ol>
+            </div>
+          ))}
           {p.needs.length > 0 && (
             <div>
               <p className="m-0 font-semibold">Besides your data, you need</p>
@@ -366,6 +374,22 @@ function Row({ p, showTopic = false, hidden = false }: { p: PipelineRow; showTop
         </div>
       </details>
     </li>
+  );
+}
+
+/** One start, several results. */
+function BranchDots({ n }: { n: number }) {
+  const height = (n - 1) * 8 + 7;
+  return (
+    <svg width="35" height={height} aria-hidden="true" fill="var(--ac)" stroke="var(--ac)" strokeWidth="1.5" className="shrink-0">
+      <circle cx="3.5" cy={height / 2} r="3.5" stroke="none" />
+      {Array.from({ length: n }, (_, i) => (
+        <g key={i}>
+          <path d={`M3.5 ${height / 2}H17V${3.5 + i * 8}H31`} fill="none" />
+          <circle cx="31" cy={3.5 + i * 8} r="3" stroke="none" />
+        </g>
+      ))}
+    </svg>
   );
 }
 

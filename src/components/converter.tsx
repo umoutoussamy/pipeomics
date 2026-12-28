@@ -1,7 +1,9 @@
+import type { ReactNode } from "react";
 import Link from "next/link";
 import { formatName, getConverter, getTool } from "@/lib/catalog";
-import type { Step } from "@/lib/pipeline";
+import { analyse, type Line, type Pipeline, type Step } from "@/lib/pipeline";
 import type { Converter } from "@/lib/types";
+import { Arrow, FormatChip } from "./ui";
 
 /**
  * Everything that says "this is a converter, not a tool": violet, two opposite arrows, and a
@@ -51,8 +53,41 @@ export function LossTag() {
   return <span className="text-xs font-semibold px-2 py-0.5 rounded-md bg-ors text-or whitespace-nowrap">Loses information</span>;
 }
 
-/** The steps of a pipeline on one line, with converters set apart from tools. */
-export function StepTrail({ steps }: { steps: Step[] }) {
+/** What a pipeline does, in short: its input, its steps and its results. One line per branch. */
+export function PipelineTrail({ pipeline }: { pipeline: Pipeline }) {
+  const { lines, resultsByLine } = analyse(pipeline);
+  const results = (id: string | null) => resultsByLine.find((r) => r.branch === id && !r.onTheWay)?.formats ?? [];
+  const row = (line: Line, id: string | null, start: ReactNode) => (
+    <span className="flex flex-wrap items-center gap-2">
+      {start}
+      {line.steps.length > 0 && <StepTrail steps={line.steps} />}
+      {results(id).length > 0 && <Arrow />}
+      {results(id).map((f) => <FormatChip key={f} id={f} on link={false} />)}
+    </span>
+  );
+  const branches = (line: Line): ReactNode =>
+    line.branches && (
+      <span className="flex flex-col gap-2 border-l-2 border-bd pl-3">
+        {line.branches.map((b) => (
+          <span key={b.uid} className="flex flex-col gap-2">
+            {row(b, b.uid, (
+              <span className="font-semibold"><span className="font-mono text-ac">{lines.get(b.uid)?.label}</span> {lines.get(b.uid)?.name}</span>
+            ))}
+            {branches(b)}
+          </span>
+        ))}
+      </span>
+    );
+  return (
+    <span className="flex flex-col gap-2 text-sm">
+      {row(pipeline, null, <><FormatChip id={pipeline.input} link={false} />{pipeline.steps.length > 0 && <Arrow />}</>)}
+      {branches(pipeline)}
+    </span>
+  );
+}
+
+/** Steps on one line, with converters set apart from tools. */
+function StepTrail({ steps }: { steps: Step[] }) {
   return (
     <span className="flex flex-wrap items-center gap-1.5">
       {steps.map((s, i) => {

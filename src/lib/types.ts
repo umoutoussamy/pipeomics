@@ -77,6 +77,7 @@ export interface Tool {
   /**
    * Shell template. {in} = main input, {out} = main output, {ref}/{annot} = extra inputs, {sample} = sample name,
    * {threads} = number of cores to use.
+   * {logs} = the folders that hold the reports of the earlier steps.
    * {shared} goes before a file or folder that all samples share, such as an index.
    */
   command: string;
@@ -130,15 +131,27 @@ export interface Impossible {
   reason: string;
 }
 
-export interface PipelineTemplate {
+/** Tools that follow each other, by id. They may end in branches, which all start from the data of the last one. */
+export interface TemplateLine {
+  /** Can be empty at the top: the branches then start from the data of the user. */
+  steps: string[];
+  /** Output of a step of this line, by tool id, where it is not the tool's main one. */
+  outputs?: Record<string, string>;
+  /** Settings of a step of this line, by tool id, where they are not the usual ones. */
+  settings?: Record<string, Record<string, string>>;
+  /** Two to six. A branch can split once more. */
+  branches?: TemplateBranch[];
+}
+
+export interface TemplateBranch extends TemplateLine {
+  /** What the branch is for, in a few words. */
+  name?: string;
+}
+
+export interface PipelineTemplate extends TemplateLine {
   id: string;
   name: string;
   dataType: DataType;
   summary: string;
   input: string;
-  steps: string[];
-  /** Output of a step, by tool id, where it is not the tool's main one. */
-  outputs?: Record<string, string>;
-  /** Settings of a step, by tool id, where they are not the usual ones. */
-  settings?: Record<string, Record<string, string>>;
 }

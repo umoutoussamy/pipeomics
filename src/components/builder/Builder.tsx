@@ -1,41 +1,40 @@
 "use client";
 
-import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { converters, formats, formatName, getConverter, getTemplate, getTool, detectFormat, tools } from "@/lib/catalog";
 import {
+  allSteps,
   analyse,
   comparesSamples,
   converterStep,
+  flowAt,
+  linkTo,
   newUid,
-  passableOutputs,
   sampleSheetExample,
-  sheetHelp,
   settingProblems,
   sharedSettings,
+  sheetHelp,
   stepName,
-  stepOutput,
-  stepSettings,
-  usesControl,
-  toShellScript,
-  toolNumbers,
+  stepNumbers,
+  templatePipeline,
   toolStep,
-  type Link as PipeLink,
+  toShellScript,
+  usesControl,
   type Pipeline,
   type Step,
 } from "@/lib/pipeline";
+import { addBranch, findLine, insertSteps, lineId, moveStep, pathTo, removeBranch, removeStep, renameBranch, splitLine, TRUNK, updateStep } from "@/lib/pipeline-edits";
 import { savePipelineAction } from "@/lib/actions";
 import { loadSaved, savePipeline, type SavedPipeline } from "@/lib/storage";
-import type { Converter, Setting } from "@/lib/types";
-import { ConversionLabel, ConverterIcon, ConverterMark, LossTag, ToolIcon } from "../converter";
-import { Arrow, FormatChip } from "../ui";
+import type { Converter } from "@/lib/types";
+import { ConversionLabel, ConverterIcon, ConverterMark, ToolIcon } from "../converter";
+import { FormatChip } from "../ui";
 import { LossDialog, type LossRequest } from "./LossDialog";
-import { SettingField, StepSettings } from "./SettingField";
-
-type DragPayload = { kind: "tool"; id: string } | { kind: "converter"; id: string } | { kind: "move"; uid: string };
-
-const DRAG_MIME = "application/x-pipeomics";
+import { LineView, type LineActions } from "./LineView";
+import { Overview } from "./Overview";
+import { SettingField } from "./SettingField";
+import { DRAG_MIME } from "./drag";
 
 interface Initial {
   pipeline: Pipeline;
@@ -51,7 +50,7 @@ function initialState(params: URLSearchParams, fromAccount: SavedPipeline | unde
   const add = params.get("add");
   if (templateId) {
     const t = getTemplate(templateId);
-    if (t) return { pipeline: { input: t.input, steps: t.steps.map((id) => toolStep(id, t.outputs?.[id], t.settings?.[id])) }, name: t.name, savedId: null };
+    if (t) return { pipeline: templatePipeline(t), name: t.name, savedId: null };
   } else if (fromAccount) {
     return { pipeline: fromAccount.pipeline, name: fromAccount.name, savedId: fromAccount.id };
   } else if (saved && typeof window !== "undefined") {
@@ -62,6 +61,12 @@ function initialState(params: URLSearchParams, fromAccount: SavedPipeline | unde
     if (tool) return { ...blank, pipeline: { input: tool.inputs[0], steps: [toolStep(tool.id)] } };
   }
   return blank;
+}
+
+/** A short message, with the state to go back to when it tells of a change. */
+interface Notice {
+  text: string;
+  before?: { pipeline: Pipeline; chosen: string };
 }
 
 interface BuilderProps {
@@ -84,7 +89,14 @@ function BuilderView({ query, accounts, saved }: BuilderProps & { query: string 
   const [savedId, setSavedId] = useState<string | null>(initial.savedId);
   const [fileName, setFileName] = useState<string | null>(null);
   const [lossRequest, setLossRequest] = useState<LossRequest | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
+  const [notice, setNotice] = useState<Notice | null>(null);
+  /** The line that receives the tools of the list, when it still exists. */
+  const [chosen, setChosen] = useState(TRUNK);
+  /** The branch shown, by line, where there is no room for all of them. */
+  const [tabs, setTabs] = useState<Record<string, string>>({});
+  /** The line whose search is open. */
+  const [picking, setPicking] = useState<string | null>(null);
+  const afterRender = useRef<{ focus?: string; show?: string } | null>(null);
   const [runOpen, setRunOpen] = useState(false);
   const [adding, setAdding] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -93,73 +105,136 @@ function BuilderView({ query, accounts, saved }: BuilderProps & { query: string 
   const analysis = useMemo(() => analyse(pipeline), [pipeline]);
   const shared = useMemo(() => sharedSettings(pipeline), [pipeline]);
   const problems = useMemo(() => settingProblems(pipeline), [pipeline]);
-  const numbers = toolNumbers(pipeline.steps);
-  const toolCount = pipeline.steps.filter((s) => s.kind === "tool").length;
-  const converterCount = pipeline.steps.length - toolCount;
+  const numbers = useMemo(() => stepNumbers(pipeline), [pipeline]);
+  const steps = allSteps(pipeline);
+  const toolCount = steps.filter((s) => s.kind === "tool").length;
+  const converterCount = steps.length - toolCount;
+  const branched = !!pipeline.branches;
+  const active = analysis.lines.has(chosen) ? chosen : TRUNK;
+  const activeLine = analysis.lines.get(active)!;
 
-  function flash(msg: string) {
-    setNotice(msg);
-    setTimeout(() => setNotice((n) => (n === msg ? null : n)), 3500);
+  useEffect(() => {
+    if (!notice) return;
+    const timer = setTimeout(() => setNotice(null), notice.before ? 8000 : 4000);
+    return () => clearTimeout(timer);
+  }, [notice]);
+
+  // What a change adds can be out of sight, and the button that was pressed can be gone.
+  useEffect(() => {
+    const next = afterRender.current;
+    if (!next) return;
+    afterRender.current = null;
+    if (next.show) document.getElementById(`line-${next.show}`)?.scrollIntoView({ block: "nearest", inline: "nearest" });
+    if (next.focus) document.getElementById(next.focus)?.focus({ preventScroll: !!next.show });
+  });
+
+  function flash(text: string) {
+    setNotice({ text });
   }
 
-  function insertSteps(index: number, steps: Step[]) {
-    setPipeline((p) => ({ ...p, steps: [...p.steps.slice(0, index), ...steps, ...p.steps.slice(index)] }));
+  /** Changes the pipeline. With a message, the change can be undone. */
+  function change(next: Pipeline, text?: string) {
+    setPipeline(next);
+    setNotice(text ? { text, before: { pipeline, chosen: active } } : null);
   }
 
-  /** Inserts converters, asking first when one of them loses information. */
-  function requestConverters(index: number, path: Converter[]) {
-    if (path.some((c) => c.loss)) {
-      setLossRequest({ converters: path, onConfirm: () => insertSteps(index, path.map((c) => converterStep(c, true))) });
-    } else {
-      insertSteps(index, path.map((c) => converterStep(c)));
-    }
+  function undo() {
+    if (!notice?.before) return;
+    setPipeline(notice.before.pipeline);
+    setChosen(notice.before.chosen);
+    setNotice(null);
   }
 
-  function addTool(toolId: string, index = pipeline.steps.length) {
-    insertSteps(index, [toolStep(toolId)]);
-    const before = pipeline.steps.slice(0, index).filter((s) => s.kind === "tool").length;
-    flash(`${getTool(toolId)?.name} added at step ${before + 1}.`);
+  /** Makes a line the one that receives the tools, and shows it. */
+  function choose(id: string, p = pipeline) {
+    setChosen(id);
+    const path = pathTo(p, id).map(lineId);
+    setTabs((t) => ({ ...t, ...Object.fromEntries(path.slice(1).map((uid, i) => [path[i], uid])) }));
   }
 
-  function addConverter(id: string, index = pipeline.steps.length) {
-    const c = getConverter(id);
-    if (c) requestConverters(index, [c]);
+  function insert(id: string, index: number, added: Step[]) {
+    const step = added[added.length - 1];
+    const converted = added.slice(0, -1).map(stepName);
+    const place = analysis.lines.get(id)!;
+    change(
+      insertSteps(pipeline, id, index, added),
+      `${stepName(step)} added${place.label ? ` to branch ${place.label}` : ""}${converted.length ? `, with a converter: ${converted.join(", then ")}` : ""}.`,
+    );
+    choose(id);
+    setPicking(null);
+    afterRender.current = { focus: `add-${id}` };
   }
 
-  function moveStep(uid: string, to: number) {
-    setPipeline((p) => {
-      const from = p.steps.findIndex((s) => s.uid === uid);
-      if (from < 0) return p;
-      const steps = [...p.steps];
-      const [s] = steps.splice(from, 1);
-      steps.splice(to > from ? to - 1 : to, 0, s);
-      return { ...p, steps };
-    });
+  /** Asks first when one of the converters loses information. */
+  function withConsent(path: Converter[], go: (converted: Step[]) => void) {
+    if (path.some((c) => c.loss)) setLossRequest({ converters: path, onConfirm: () => go(path.map((c) => converterStep(c, true))) });
+    else go(path.map((c) => converterStep(c)));
   }
 
-  function removeStep(uid: string) {
-    setPipeline((p) => ({ ...p, steps: p.steps.filter((s) => s.uid !== uid) }));
+  /** A tool that cannot read the data as it is brings its converters along. */
+  function addTool(toolId: string, id = active, index?: number) {
+    const line = findLine(pipeline, id);
+    if (!line) return;
+    const at = index ?? line.steps.length;
+    const step = toolStep(toolId);
+    const link = linkTo(pipeline, step, flowAt(pipeline, line, at));
+    withConsent(link.status === "convert" ? link.path : [], (converted) => insert(id, at, [...converted, step]));
   }
 
-  function setOutput(uid: string, output: string) {
-    setPipeline((p) => ({ ...p, steps: p.steps.map((s) => (s.uid === uid && s.kind === "tool" ? { ...s, output } : s)) }));
+  function addConverter(converterId: string, id = active, index?: number) {
+    const c = getConverter(converterId);
+    const line = findLine(pipeline, id);
+    if (c && line) withConsent([c], (converted) => insert(id, index ?? line.steps.length, converted));
   }
 
-  function setStepSetting(uid: string, id: string, value: string) {
-    setPipeline((p) => ({
-      ...p,
-      steps: p.steps.map((s) => (s.uid === uid && s.kind === "tool" ? { ...s, settings: { ...s.settings, [id]: value } } : s)),
-    }));
-  }
+  const actions: LineActions = {
+    choose,
+    openPicker: (id) => {
+      choose(id);
+      setPicking(id);
+      afterRender.current = { focus: `find-${id}` };
+    },
+    closePicker: () => {
+      afterRender.current = { focus: `add-${picking}` };
+      setPicking(null);
+    },
+    addTool,
+    fix: (id, index, path) =>
+      withConsent(path, (converted) => change(insertSteps(pipeline, id, index, converted), converted.length > 1 ? "Converters inserted." : "Converter inserted.")),
+    drop: (id, index, payload) => {
+      if (payload.kind === "tool") addTool(payload.id, id, index);
+      else if (payload.kind === "converter") addConverter(payload.id, id, index);
+      else change(moveStep(pipeline, payload.uid, id, index));
+    },
+    move: (id, uid, index) => change(moveStep(pipeline, uid, id, index)),
+    remove: (step) => change(removeStep(pipeline, step.uid), `${stepName(step)} removed.`),
+    output: (uid, output) => change(updateStep(pipeline, uid, (s) => ({ ...s, output }))),
+    setting: (uid, setting, value) => change(updateStep(pipeline, uid, (s) => ({ ...s, settings: { ...s.settings, [setting]: value } }))),
+    split: (id, index) => {
+      const { pipeline: next, added } = splitLine(pipeline, id, index);
+      change(next, "The analysis splits here. Choose a tool for the new branch.");
+      choose(added, next);
+      setPicking(null);
+      afterRender.current = { focus: `find-${added}`, show: added };
+    },
+    addBranch: (id) => {
+      const { pipeline: next, added } = addBranch(pipeline, id);
+      change(next, "New branch added. Choose a tool for it.");
+      choose(added, next);
+      afterRender.current = { focus: `find-${added}`, show: added };
+    },
+    removeBranch: (uid) => {
+      const parent = lineId(pathTo(pipeline, uid).at(-2)!);
+      change(removeBranch(pipeline, uid), `Branch ${analysis.lines.get(uid)!.label} removed.`);
+      setChosen(parent);
+      afterRender.current = { focus: `line-${parent}` };
+    },
+    rename: (uid, value) => change(renameBranch(pipeline, uid, value)),
+  };
 
-  function onDrop(index: number, e: React.DragEvent) {
-    e.preventDefault();
-    const raw = e.dataTransfer.getData(DRAG_MIME);
-    if (!raw) return;
-    const payload = JSON.parse(raw) as DragPayload;
-    if (payload.kind === "tool") addTool(payload.id, index);
-    else if (payload.kind === "converter") addConverter(payload.id, index);
-    else moveStep(payload.uid, index);
+  function goTo(id: string) {
+    choose(id);
+    afterRender.current = { show: id, focus: `line-${id}` };
   }
 
   function onFile(file: File | undefined) {
@@ -167,8 +242,7 @@ function BuilderView({ query, accounts, saved }: BuilderProps & { query: string 
     setFileName(file.name);
     const f = detectFormat(file.name);
     if (f) {
-      setPipeline((p) => ({ ...p, input: f.id }));
-      flash(`Detected ${f.name} from the file name.`);
+      change({ ...pipeline, input: f.id }, `Detected ${f.name} from the file name.`);
     } else {
       flash("Format not recognised from the file name. Pick it from the list.");
     }
@@ -223,13 +297,15 @@ function BuilderView({ query, accounts, saved }: BuilderProps & { query: string 
     download(toShellScript(pipeline, name), "text/x-shellscript", `${name.replace(/[^\w-]+/g, "_").toLowerCase() || "pipeline"}.sh`);
   }
 
-  const issues = analysis.links.filter((l) => l.status !== "ok").length;
+  const issues = [...analysis.links.values()].filter((l) => l.status !== "ok").length;
+  const toFix = issues + analysis.emptyBranches;
 
   return (
     <>
-      <div className="mx-auto max-w-[1400px] px-4 sm:px-8 pt-4 lg:py-6 grid gap-6 sm:grid-cols-[minmax(0,1fr)_260px] lg:grid-cols-[280px_1fr_300px]">
+      <div className="mx-auto max-w-[1400px] px-4 sm:px-8 pt-4 lg:py-6 grid gap-6 sm:grid-cols-[minmax(0,1fr)_260px] lg:grid-cols-[280px_minmax(0,1fr)_300px]">
         <Palette
           open={adding}
+          target={branched ? (activeLine.label ? `branch ${activeLine.label}, ${activeLine.name}` : "the shared steps") : null}
           onClose={() => setAdding(false)}
           onAddTool={(id) => {
             addTool(id);
@@ -241,7 +317,7 @@ function BuilderView({ query, accounts, saved }: BuilderProps & { query: string 
           }}
         />
 
-        <section aria-label="Pipeline" className="flex flex-col gap-0 min-w-0">
+        <section aria-label="Pipeline" className="@container flex flex-col gap-0 min-w-0">
           <div className="flex flex-wrap items-center gap-3 mb-4">
             <label htmlFor="pipe-name" className="sr-only">Pipeline name</label>
             <input
@@ -252,6 +328,8 @@ function BuilderView({ query, accounts, saved }: BuilderProps & { query: string 
             />
           </div>
 
+          {branched && <Overview pipeline={pipeline} analysis={analysis} numbers={numbers} onOpen={goTo} />}
+
           <div className="bg-sf border border-bd rounded-2xl p-4 flex flex-col gap-3">
             <span className="text-xs font-semibold text-mu uppercase tracking-wider">Input data</span>
             <div className="flex flex-wrap items-center gap-3">
@@ -259,7 +337,7 @@ function BuilderView({ query, accounts, saved }: BuilderProps & { query: string 
                 Format
                 <select
                   value={pipeline.input}
-                  onChange={(e) => setPipeline((p) => ({ ...p, input: e.target.value }))}
+                  onChange={(e) => change({ ...pipeline, input: e.target.value })}
                   className="h-10 px-2 rounded-lg border border-bd bg-sf text-tx"
                 >
                   {formats
@@ -274,7 +352,7 @@ function BuilderView({ query, accounts, saved }: BuilderProps & { query: string 
                   Reads
                   <select
                     value={pipeline.paired ? "paired" : "single"}
-                    onChange={(e) => setPipeline((p) => ({ ...p, paired: e.target.value === "paired" }))}
+                    onChange={(e) => change({ ...pipeline, paired: e.target.value === "paired" })}
                     className="h-10 px-2 rounded-lg border border-bd bg-sf text-tx"
                   >
                     <option value="single">One file (single-end)</option>
@@ -294,7 +372,7 @@ function BuilderView({ query, accounts, saved }: BuilderProps & { query: string 
                 key={s.id}
                 setting={s}
                 values={pipeline.settings}
-                onChange={(value) => setPipeline((p) => ({ ...p, settings: { ...p.settings, [s.id]: value } }))}
+                onChange={(value) => change({ ...pipeline, settings: { ...pipeline.settings, [s.id]: value } })}
               />
             ))}
             {usesControl(pipeline) && (
@@ -319,55 +397,13 @@ function BuilderView({ query, accounts, saved }: BuilderProps & { query: string 
             )}
           </div>
 
-          <DropZone index={0} onDrop={onDrop} empty={pipeline.steps.length === 0} />
-
-          {pipeline.steps.map((step, i) => (
-            <div key={step.uid} className="flex flex-col">
-              <LinkView
-                link={analysis.links[i]}
-                besideConverter={step.kind === "converter" || pipeline.steps[i - 1]?.kind === "converter"}
-                onFix={(path) => requestConverters(i, path)}
-              />
-              {step.kind === "converter" ? (
-                <ConverterConnector
-                  step={step}
-                  index={i}
-                  count={pipeline.steps.length}
-                  onRemove={() => removeStep(step.uid)}
-                  onMove={(to) => moveStep(step.uid, to)}
-                />
-              ) : (
-                <ToolCard
-                  step={step}
-                  number={numbers[i]}
-                  passedOn={analysis.passedOn[i]}
-                  index={i}
-                  count={pipeline.steps.length}
-                  onRemove={() => removeStep(step.uid)}
-                  onMove={(to) => moveStep(step.uid, to)}
-                  onOutput={(o) => setOutput(step.uid, o)}
-                  settings={stepSettings(pipeline, step).map((s) => s.setting)}
-                  onSetting={(id, value) => setStepSetting(step.uid, id, value)}
-                />
-              )}
-              <DropZone index={i + 1} onDrop={onDrop} />
-            </div>
-          ))}
-
-          {pipeline.steps.length > 0 && (
-            <div className="flex flex-wrap items-center gap-2 text-sm text-mu pl-2">
-              Final result:
-              {analysis.results.map((f) => (
-                <FormatChip key={f} id={f} on />
-              ))}
-            </div>
-          )}
+          <LineView line={pipeline} depth={0} view={{ pipeline, analysis, numbers, active, tabs, picking }} actions={actions} />
         </section>
 
         <aside id="pipeline-status" aria-label="Pipeline status" className="scroll-mt-4 flex flex-col gap-4">
           <div className="bg-sf border border-bd rounded-2xl p-4 flex flex-col gap-3 sm:sticky sm:top-4 sm:max-lg:max-h-[calc(100dvh-6rem)] sm:max-lg:overflow-y-auto">
             <span className="font-display text-lg font-semibold">Status</span>
-            {pipeline.steps.length > 0 && (
+            {steps.length > 0 && (
               <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
                 <span className="inline-flex items-center gap-1.5 text-ac">
                   <ToolIcon /> {toolCount} {toolCount === 1 ? "tool" : "tools"}
@@ -377,7 +413,7 @@ function BuilderView({ query, accounts, saved }: BuilderProps & { query: string 
                 </span>
               </div>
             )}
-            {pipeline.steps.length === 0 ? (
+            {steps.length === 0 && !branched ? (
               <p className="m-0 text-sm text-mu">Add tools from the list, or drag them into the pipeline.</p>
             ) : analysis.ready ? (
               <p className="m-0 text-sm text-ac font-medium">Every link is compatible.</p>
@@ -386,6 +422,13 @@ function BuilderView({ query, accounts, saved }: BuilderProps & { query: string 
                 {issues > 0 && (
                   <p className="m-0 text-sm text-rd font-medium">
                     {issues} {issues === 1 ? "link needs" : "links need"} attention.
+                  </p>
+                )}
+                {analysis.emptyBranches > 0 && (
+                  <p className="m-0 text-sm text-rd font-medium">
+                    {analysis.emptyBranches === 1
+                      ? "One branch is empty: add a tool to it, or remove it."
+                      : `${analysis.emptyBranches} branches are empty: add a tool to each, or remove them.`}
                   </p>
                 )}
                 {problems.map((x) => (
@@ -403,6 +446,29 @@ function BuilderView({ query, accounts, saved }: BuilderProps & { query: string 
                 ))}
               </div>
             )}
+            {branched && analysis.resultsByLine.length > 0 && (
+              <div className="flex flex-col gap-1 text-sm">
+                <span className="font-semibold">
+                  {analysis.resultsByLine.length} {analysis.resultsByLine.length === 1 ? "result" : "results"} from one run
+                </span>
+                {analysis.resultsByLine.map((r) => (
+                  <button
+                    key={r.branch ?? TRUNK}
+                    type="button"
+                    onClick={() => goTo(r.branch ?? TRUNK)}
+                    className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-2 gap-y-1 text-left px-2 py-1.5 min-h-11 rounded-lg border border-bd cursor-pointer hover:border-ac"
+                  >
+                    <span className="font-mono font-bold text-ac">{r.label || "–"}</span>
+                    <span>{r.name}{r.onTheWay && r.label && ", before it splits"}</span>
+                    <span className="col-start-2 flex flex-wrap gap-1">
+                      {r.formats.map((f) => (
+                        <FormatChip key={f} id={f} link={false} />
+                      ))}
+                    </span>
+                  </button>
+                ))}
+              </div>
+            )}
             <button
               type="button"
               disabled={!analysis.ready}
@@ -413,7 +479,7 @@ function BuilderView({ query, accounts, saved }: BuilderProps & { query: string 
             </button>
             <button
               type="button"
-              disabled={pipeline.steps.length === 0 || problems.length > 0}
+              disabled={steps.length === 0 || problems.length > 0}
               onClick={downloadScript}
               className="min-h-11 rounded-xl border border-bd font-medium cursor-pointer hover:bg-sf2 disabled:opacity-40 disabled:cursor-not-allowed"
             >
@@ -421,7 +487,7 @@ function BuilderView({ query, accounts, saved }: BuilderProps & { query: string 
             </button>
             <button
               type="button"
-              disabled={pipeline.steps.length === 0 || saving}
+              disabled={steps.length === 0 || saving}
               onClick={save}
               className="min-h-11 rounded-xl border border-bd font-medium cursor-pointer hover:bg-sf2 disabled:opacity-40 disabled:cursor-not-allowed"
             >
@@ -435,7 +501,7 @@ function BuilderView({ query, accounts, saved }: BuilderProps & { query: string 
             <button
               type="button"
               onClick={() => {
-                setPipeline((p) => ({ ...p, steps: [] }));
+                change({ ...pipeline, steps: [], branches: undefined }, "The pipeline is empty again.");
                 setSavedId(null);
                 setName("Untitled pipeline");
               }}
@@ -443,7 +509,6 @@ function BuilderView({ query, accounts, saved }: BuilderProps & { query: string 
             >
               Start over
             </button>
-            <p role="status" aria-live="polite" className="m-0 text-sm text-ac min-h-5">{notice}</p>
           </div>
         </aside>
 
@@ -454,20 +519,34 @@ function BuilderView({ query, accounts, saved }: BuilderProps & { query: string 
       {/* Small screens: the tools open from here, over the pipeline. */}
       <div className="mt-6 lg:hidden sticky bottom-0 z-30 bg-sf border-t border-bd px-4 pt-2 pb-[max(8px,env(safe-area-inset-bottom))] flex items-center gap-2">
         <a href="#pipeline-status" className="flex-1 min-w-0 min-h-11 flex flex-col justify-center text-sm leading-tight">
-          <span className="font-semibold">{toolCount} {toolCount === 1 ? "tool" : "tools"}</span>
-          <span className={!notice && (issues > 0 || problems.length > 0) ? "text-rd" : "text-mu"}>
-            {notice ? notice : toolCount === 0 ? "Empty pipeline" : analysis.ready ? "Every link is compatible" : issues > 0 ? `${issues} to fix` : "A setting is missing"}
+          <span className="font-semibold">
+            {toolCount} {toolCount === 1 ? "tool" : "tools"}
+            {branched && `, ${analysis.resultsByLine.length} ${analysis.resultsByLine.length === 1 ? "result" : "results"}`}
+          </span>
+          <span className={steps.length > 0 && !analysis.ready ? "text-rd" : "text-mu"}>
+            {steps.length === 0 ? "Empty pipeline" : analysis.ready ? "Every link is compatible" : toFix > 0 ? `${toFix} to fix` : "A setting is missing"}
           </span>
         </a>
         <button type="button" onClick={() => setAdding(true)} className="min-h-11 px-4 rounded-xl bg-ac text-sf font-semibold cursor-pointer">
           Add a tool
         </button>
       </div>
+
+      <div role="status" className="fixed z-40 inset-x-4 bottom-[calc(76px+env(safe-area-inset-bottom))] lg:bottom-6 flex justify-center pointer-events-none">
+        {notice && (
+          <div className="pointer-events-auto flex items-center gap-4 rounded-xl bg-tx text-bg px-4 py-2 text-sm shadow-lg">
+            {notice.text}
+            {notice.before && (
+              <button type="button" onClick={undo} className="min-h-11 lg:min-h-8 font-semibold underline underline-offset-2 cursor-pointer">Undo</button>
+            )}
+          </div>
+        )}
+      </div>
     </>
   );
 }
 
-function Palette({ open, onClose, onAddTool, onAddConverter }: { open: boolean; onClose: () => void; onAddTool: (id: string) => void; onAddConverter: (id: string) => void }) {
+function Palette({ open, target, onClose, onAddTool, onAddConverter }: { open: boolean; target: string | null; onClose: () => void; onAddTool: (id: string) => void; onAddConverter: (id: string) => void }) {
   const [tab, setTab] = useState<"tools" | "converters">("tools");
   const [q, setQ] = useState("");
   const [showLossy, setShowLossy] = useState(true);
@@ -525,10 +604,11 @@ function Palette({ open, onClose, onAddTool, onAddConverter }: { open: boolean; 
           </button>
         ))}
       </div>
+      {target && <p className="m-0 shrink-0 rounded-lg bg-acs text-ac px-3 py-2 text-[13px] font-semibold">Adding to {target}</p>}
       <label htmlFor="pal-q" className="sr-only">Filter</label>
       <input id="pal-q" type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Filter by name or format" className="shrink-0 h-10 px-3 rounded-xl border border-bd bg-sf" />
       <p className="m-0 text-xs text-mu shrink-0">
-        {tab === "tools" ? "Tools analyse your data. Each one is a step of the pipeline." : "Converters only change the file format, between two tools."}
+        {tab === "tools" ? "Tools analyse your data. Each one is a step of the pipeline." : "Converters only change the file format, between two tools. Adding a tool brings the one it needs."}
       </p>
       {tab === "converters" && (
         <label className="shrink-0 flex items-center gap-2.5 min-h-11 lg:min-h-8 text-sm cursor-pointer">
@@ -585,181 +665,6 @@ function Palette({ open, onClose, onAddTool, onAddConverter }: { open: boolean; 
             ))}
       </ul>
     </aside>
-  );
-}
-
-function DropZone({ index, onDrop, empty = false }: { index: number; onDrop: (i: number, e: React.DragEvent) => void; empty?: boolean }) {
-  const [over, setOver] = useState(false);
-  return (
-    <div
-      onDragOver={(e) => {
-        e.preventDefault();
-        setOver(true);
-      }}
-      onDragLeave={() => setOver(false)}
-      onDrop={(e) => {
-        setOver(false);
-        onDrop(index, e);
-      }}
-      className={`rounded-xl transition-all ${
-        empty
-          ? `my-3 min-h-28 border-2 border-dashed grid place-items-center text-sm text-mu ${over ? "border-ac bg-acs" : "border-bd"}`
-          : `${over ? "h-12 my-1 border-2 border-dashed border-ac bg-acs" : "h-3"}`
-      }`}
-    >
-      {!empty && !over && <span aria-hidden="true" className="block w-px h-full ml-6 bg-bd" />}
-      {empty && "Drop a tool here, or use Add in the list"}
-    </div>
-  );
-}
-
-function LinkView({ link, besideConverter, onFix }: { link: PipeLink; besideConverter: boolean; onFix: (path: Converter[]) => void }) {
-  if (link.status === "ok") {
-    // A converter already names both formats, so the line alone is enough next to it.
-    if (besideConverter) return <span aria-hidden="true" className="ml-6 w-px h-3 bg-bd" />;
-    return (
-      <div className="flex items-center gap-2 pl-6 py-1.5 text-xs text-mu">
-        <span aria-hidden="true" className="w-px h-5 bg-bd" />
-        <FormatChip id={link.format} link={false} /> compatible
-      </div>
-    );
-  }
-  if (link.status === "convert") {
-    const label = link.path.map((c) => `${formatName(c.from)} → ${formatName(c.to)}`).join(", then ");
-    return (
-      <div className={`my-1.5 rounded-xl p-3 text-sm flex flex-wrap items-center gap-3 ${link.lossy ? "bg-ors text-or" : "bg-cvs text-cv"}`}>
-        <ConverterIcon size={18} />
-        <span className="flex-1 min-w-[200px]">
-          {formatName(link.format)} does not fit here. Insert a converter ({label})?
-          {link.lossy && " This conversion loses information."}
-        </span>
-        <button type="button" onClick={() => onFix(link.path)} className="min-h-9 px-3 rounded-lg bg-sf text-tx border border-bd font-medium cursor-pointer hover:bg-sf2">
-          Insert converter
-        </button>
-      </div>
-    );
-  }
-  return (
-    <div className="my-1.5 rounded-xl p-3 text-sm bg-rds text-rd" role="alert">
-      <span className="font-semibold">Incompatible. </span>
-      {link.reason}
-    </div>
-  );
-}
-
-interface StepControls {
-  index: number;
-  count: number;
-  onRemove: () => void;
-  onMove: (to: number) => void;
-}
-
-function MoveButtons({ index, count, onRemove, onMove, what }: StepControls & { what: string }) {
-  const button = "w-11 h-11 lg:w-9 lg:h-9 rounded-lg border border-bd bg-sf grid place-items-center cursor-pointer disabled:opacity-30";
-  return (
-    <span className="flex items-center gap-2 ml-auto">
-      <button type="button" disabled={index === 0} onClick={() => onMove(index - 1)} aria-label={`Move ${what} up`} className={`${button} hover:bg-sf2`}>
-        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d="M6 15l6-6 6 6" /></svg>
-      </button>
-      <button type="button" disabled={index === count - 1} onClick={() => onMove(index + 2)} aria-label={`Move ${what} down`} className={`${button} hover:bg-sf2`}>
-        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d="M6 9l6 6 6-6" /></svg>
-      </button>
-      <button type="button" onClick={onRemove} aria-label={`Remove ${what}`} className={`${button} hover:bg-rds hover:text-rd`}>
-        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
-      </button>
-    </span>
-  );
-}
-
-/** A converter joins two steps: a compact pill on the line, with no step number. */
-function ConverterConnector({ step, ...controls }: { step: Extract<Step, { kind: "converter" }> } & StepControls) {
-  const conv = getConverter(step.converterId);
-  if (!conv) return null;
-  return (
-    <div
-      draggable
-      onDragStart={(e) => e.dataTransfer.setData(DRAG_MIME, JSON.stringify({ kind: "move", uid: step.uid }))}
-      className="self-start max-w-full ml-1 rounded-3xl bg-cvs p-1.5 flex flex-col gap-1 cursor-grab"
-    >
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 pl-1">
-        <ConverterMark />
-        <ConversionLabel c={conv} />
-        <span className="text-xs text-mu">Converter, with {conv.tool}</span>
-        {conv.loss && <LossTag />}
-        <MoveButtons {...controls} what={`${stepName(step)} converter`} />
-      </div>
-      {conv.loss && <span className="text-sm text-or pl-11 pr-3 pb-1.5">{conv.loss}</span>}
-      {conv.note && <span className="text-sm text-mu pl-11 pr-3 pb-1.5">{conv.note}</span>}
-    </div>
-  );
-}
-
-function ToolCard({
-  step,
-  number,
-  passedOn,
-  onOutput,
-  settings,
-  onSetting,
-  ...controls
-}: {
-  step: Extract<Step, { kind: "tool" }>;
-  number: number;
-  passedOn: string;
-  onOutput: (o: string) => void;
-  settings: Setting[];
-  onSetting: (id: string, value: string) => void;
-} & StepControls) {
-  const tool = getTool(step.toolId);
-  const own = settings.filter((s) => !s.shared);
-  const fromInput = settings.filter((s) => s.shared);
-  return (
-    <div
-      draggable
-      onDragStart={(e) => e.dataTransfer.setData(DRAG_MIME, JSON.stringify({ kind: "move", uid: step.uid }))}
-      className="bg-sf border border-bd rounded-2xl p-4 flex flex-col gap-2 cursor-grab"
-    >
-      <div className="flex flex-wrap items-center gap-2">
-        <span className="font-mono w-7 h-7 rounded-lg grid place-items-center bg-acs text-ac text-sm">{number}</span>
-        <span className="font-semibold">
-          {tool ? <Link className="hover:text-ac" href={`/tools/${tool.id}`}>{tool.name}</Link> : stepName(step)}
-        </span>
-        <MoveButtons {...controls} what={stepName(step)} />
-      </div>
-      {tool && <span className="text-sm text-mu">{tool.summary}</span>}
-      {tool?.extraInputs && tool.extraInputs.length > 0 && (
-        <span className="text-xs text-mu">Also needs: {tool.extraInputs.map((x) => x.label).join(", ")}</span>
-      )}
-      <div className="flex flex-wrap items-center gap-2 text-sm">
-        <Arrow />
-        {tool?.reportOnly ? (
-          <>
-            Writes
-            {tool.outputs.map((o) => (
-              <FormatChip key={o} id={o} link={false} />
-            ))}
-          </>
-        ) : tool && passableOutputs(tool).length > 1 ? (
-          <label className="flex items-center gap-2">
-            Passes on
-            <select value={stepOutput(step)} onChange={(e) => onOutput(e.target.value)} className="h-9 px-2 rounded-lg border border-bd bg-sf text-tx">
-              {passableOutputs(tool).map((o) => (
-                <option key={o} value={o}>{formatName(o)}</option>
-              ))}
-            </select>
-          </label>
-        ) : (
-          <FormatChip id={stepOutput(step)} link={false} />
-        )}
-      </div>
-      {tool?.reportOnly && (
-        <span className="text-xs text-mu">Only reads your data: the {formatName(passedOn)} continues unchanged to the next step.</span>
-      )}
-      {fromInput.length > 0 && (
-        <span className="text-xs text-mu">Follows your choice in Input data: {fromInput.map((s) => s.label).join(", ")}</span>
-      )}
-      {own.length > 0 && <StepSettings settings={own} values={step.settings} toolName={stepName(step)} onChange={onSetting} />}
-    </div>
   );
 }
 

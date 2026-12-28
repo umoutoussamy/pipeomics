@@ -3,27 +3,11 @@
 import Link from "next/link";
 import { useState, useTransition } from "react";
 import { deletePipelineAction, refreshAction, savePipelineAction } from "@/lib/actions";
-import { analyse, stepName } from "@/lib/pipeline";
+import { allLines, allSteps, analyse, stepName } from "@/lib/pipeline";
 import type { SavedPipeline } from "@/lib/storage";
-import { StepTrail } from "../converter";
-import { Arrow, FormatChip } from "../ui";
+import { PipelineTrail } from "../converter";
 
 const button = "inline-flex items-center min-h-10 px-3.5 rounded-xl border border-bd text-sm font-medium cursor-pointer hover:bg-sf2 disabled:opacity-50";
-
-/** What a pipeline does: its input, its steps and its results. */
-export function PipelineSummary({ pipeline }: Pick<SavedPipeline, "pipeline">) {
-  return (
-    <span className="flex flex-wrap items-center gap-2 text-sm">
-      <FormatChip id={pipeline.input} link={false} />
-      <Arrow />
-      <StepTrail steps={pipeline.steps} />
-      <Arrow />
-      {analyse(pipeline).results.map((f) => (
-        <FormatChip key={f} id={f} on link={false} />
-      ))}
-    </span>
-  );
-}
 
 export function MyPipelines({ list }: { list: SavedPipeline[] }) {
   const [q, setQ] = useState("");
@@ -31,7 +15,7 @@ export function MyPipelines({ list }: { list: SavedPipeline[] }) {
   const [error, setError] = useState<string | null>(null);
   const [busy, start] = useTransition();
   const needle = q.trim().toLowerCase();
-  const shown = list.filter((p) => `${p.name} ${p.pipeline.steps.map(stepName).join(" ")}`.toLowerCase().includes(needle));
+  const shown = list.filter((p) => `${p.name} ${allSteps(p.pipeline).map(stepName).join(" ")} ${allLines(p.pipeline).map((l) => ("name" in l ? l.name : "")).join(" ")}`.toLowerCase().includes(needle));
 
   function run(work: () => Promise<void>) {
     setError(null);
@@ -99,7 +83,7 @@ export function MyPipelines({ list }: { list: SavedPipeline[] }) {
                   Edited {new Date(p.savedAt).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })}
                 </span>
               </div>
-              <PipelineSummary pipeline={p.pipeline} />
+              <PipelineTrail pipeline={p.pipeline} />
               <div className="flex flex-wrap gap-2 items-center">
                 <Link href={`/builder?saved=${p.id}`} className="inline-flex items-center min-h-10 px-3.5 rounded-xl bg-ac text-sf font-semibold text-sm">
                   Open

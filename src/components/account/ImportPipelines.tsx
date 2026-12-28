@@ -3,7 +3,7 @@
 import { useState, useTransition } from "react";
 import { refreshAction, savePipelineAction } from "@/lib/actions";
 import { forgetBrowserPipeline, useBrowserPipelines } from "@/lib/use-browser-pipelines";
-import { PipelineSummary } from "./MyPipelines";
+import { PipelineTrail } from "../converter";
 
 /** Offers to move the pipelines saved in this browser into the account. Shows nothing when there are none. */
 export function ImportPipelines() {
@@ -51,7 +51,7 @@ export function ImportPipelines() {
           />
           <span className="flex flex-col gap-1.5 min-w-0">
             <span className="font-medium break-words">{p.name}</span>
-            <PipelineSummary pipeline={p.pipeline} />
+            <PipelineTrail pipeline={p.pipeline} />
           </span>
         </label>
       ))}

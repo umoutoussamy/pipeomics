@@ -1,9 +1,9 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
-import { formatName, getTool, templates } from "@/lib/catalog";
+import { formatName, templates } from "@/lib/catalog";
 import { OTHER_TOPIC, pipelineInfo } from "@/lib/data/pipeline-topics";
+import { templateOutputs, templateRows } from "@/lib/templates";
 import { PageHeader } from "@/components/ui";
-import { templateOutput } from "@/components/PipelineCard";
 import { PipelineExplorer, PipelineList, type PipelineRow } from "@/components/PipelineExplorer";
 
 export const metadata: Metadata = { title: "Ready-made pipelines" };
@@ -16,7 +16,8 @@ function pipelineRows(): PipelineRow[] {
     .sort((a, b) => rank(a.id) - rank(b.id))
     .map((t) => {
       const info = pipelineInfo[t.id];
-      const steps = t.steps.map((id) => getTool(id)).filter((s) => s !== undefined);
+      const lines = templateRows(t);
+      const tools = lines.flatMap((l) => l.tools);
       return {
         id: t.id,
         name: t.name,
@@ -27,9 +28,10 @@ function pipelineRows(): PipelineRow[] {
         twoConditions: info?.twoConditions ?? false,
         input: t.input,
         inputName: formatName(t.input),
-        outputName: formatName(templateOutput(t)),
-        steps: steps.map((s) => s.name),
-        needs: [...new Set(steps.flatMap((s) => s.extraInputs ?? []).map((x) => x.label))],
+        outputNames: templateOutputs(t).map(formatName),
+        lines: lines.map((l) => ({ label: l.label, name: l.name, steps: l.tools.map((s) => s.name) })),
+        stepCount: tools.length,
+        needs: [...new Set(tools.flatMap((s) => s.extraInputs ?? []).map((x) => x.label))],
       };
     });
 }

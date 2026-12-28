@@ -3,8 +3,7 @@
 import Link from "next/link";
 import { forgetBrowserPipeline, useBrowserPipelines } from "@/lib/use-browser-pipelines";
 import { analyse } from "@/lib/pipeline";
-import { StepTrail } from "./converter";
-import { Arrow, FormatChip } from "./ui";
+import { PipelineTrail } from "./converter";
 
 /** Pipelines saved in this browser, for as long as accounts are not open. */
 export function Workspace() {
@@ -36,15 +35,7 @@ export function Workspace() {
               <span className="font-display text-lg font-semibold flex-1">{p.name}</span>
               <span className="text-xs text-mu">Saved {new Date(p.savedAt).toLocaleString()}</span>
             </div>
-            <div className="flex flex-wrap items-center gap-2 text-sm">
-              <FormatChip id={p.pipeline.input} link={false} />
-              <Arrow />
-              <StepTrail steps={p.pipeline.steps} />
-              <Arrow />
-              {a.results.map((f) => (
-                <FormatChip key={f} id={f} on link={false} />
-              ))}
-            </div>
+            <PipelineTrail pipeline={p.pipeline} />
             <div className="flex flex-wrap gap-2 items-center">
               <Link href={`/builder?saved=${p.id}`} className="inline-flex items-center min-h-10 px-3.5 rounded-xl bg-ac text-sf font-semibold text-sm">
                 Open
