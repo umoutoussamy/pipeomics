@@ -553,6 +553,7 @@ export const templates: PipelineTemplate[] = [
       { name: "Plasmids", steps: ["plasmidfinder"] },
       { name: "Quality of the assembly", steps: ["quast"] },
     ],
+    tested: "Run on simulated reads (about 50 times) of Klebsiella pneumoniae HS11286, whose genome and six plasmids are known. The assembly holds 5.60 of its 5.68 million bases, in 129 pieces. The type is right (ST11), and so are the 15 resistance genes and the 6 plasmid families, the same as in the complete genome. The genes that Prokka names were not compared one by one. It took 38 minutes on a shared machine, most of it for SPAdes.",
     basedOn: [
       { title: "Petit and Read 2020, Bactopia: a flexible pipeline for complete analysis of bacterial genomes", doi: "10.1128/mSystems.00190-20" },
       { title: "Quijada et al. 2019, TORMES: an automated pipeline for whole bacterial genome analysis", doi: "10.1093/bioinformatics/btz220" },
@@ -621,6 +622,7 @@ export const templates: PipelineTemplate[] = [
       { name: "Scanpy and cell types", steps: ["scanpy", "celltypist"], outputs: { scanpy: "h5ad" } },
       { name: "Seurat", steps: ["seurat"] },
     ],
+    tested: "Run on half of the reads of a public 10x Genomics sample of human blood cells (pbmc_1k_v3). Of 1,216 cells after Scrublet, 1,194 were kept. Scanpy and Seurat each found 12 groups, and they agree well (adjusted Rand index of 0.82). CellTypist named T cells, monocytes, B cells and the other types expected in blood; it calls 56 cells ILC, a family that includes the NK cells. It took 18 minutes and 7 GB of memory.",
     basedOn: [
       { title: "Heumos et al. 2023, Best practices for single-cell analysis across modalities", doi: "10.1038/s41576-023-00586-w" },
       { title: "Luecken and Theis 2019, Current best practices in single-cell RNA-seq analysis: a tutorial", doi: "10.15252/msb.20188746" },
