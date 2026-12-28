@@ -8,6 +8,7 @@ import {
   BASE_MODIFICATION,
   BIN,
   BIN_PREFERENCE,
+  CAPTURE_EFFICIENCY,
   CELL_CHEMISTRY,
   CLUSTER_IDENTITY,
   CNV_BIN,
@@ -27,6 +28,7 @@ import {
   FRAGMENTATION,
   FULL_ADAPTER,
   GENE_EXTENSION,
+  GENE_PAIRS,
   GENETIC_CODE,
   GENOME_PACKAGE,
   GENOME_SIZE,
@@ -76,6 +78,7 @@ import {
   POPULATIONS,
   PRECURSOR_TOLERANCE,
   QUANT_TOLERANCE,
+  RARE_WINDOW,
   READ_LENGTH,
   REGION,
   REQUIRED_GENOME_SIZE,
@@ -93,6 +96,7 @@ import {
   TAXONOMIC_DIVISION,
   TMT_KIT,
   TRAINING_ROUNDS,
+  TRAIT_TEST,
   TRNA_ORGANISM,
   VARIANT_FREQUENCY,
   VARIANT_QUALITY,
@@ -11972,5 +11976,706 @@ write.table(data.frame(motif = "motif", group_p_value = signif(grp$p.value[1], 4
     homepage: "https://bioconductor.org/packages/PWMEnrich",
     citation: "Stojnic R. and Diez D. (2015) PWMEnrich: PWM enrichment analysis. Bioconductor package.",
     popularity: 0,
+  },
+  {
+    id: "podkat",
+    name: "podkat",
+    dataTypes: ["DNA"],
+    category: "Population genetics",
+    summary: "Tests whether the rare variants of each region go with a trait.",
+    description:
+      "A rare variant is seen in too few people to be tested on its own, so the test has to gather the variants of a region and ask whether the region as a whole goes with the trait. podkat does that with a kernel test, which does not mind that some variants raise the trait and others lower it. Give a VCF of the variants and a table with one line per sample: the first column holds the sample name, as written in the VCF, and the next one the trait. Regions can be supplied as a BED, otherwise the genome is cut into equal windows.",
+    inputs: ["vcf", "bcf"],
+    outputs: ["tsv"],
+    extraInputs: [{ label: "Trait of each sample", formats: ["tsv", "csv"] }, { label: "Regions to test", formats: ["bed"] }],
+    install: {
+      conda: "conda install -c conda-forge -c bioconda bioconductor-podkat",
+      docker: "docker pull quay.io/biocontainers/bioconductor-podkat:<tag>",
+      source: "https://bioconductor.org/packages/podkat",
+    },
+    settings: [{ setting: RARE_WINDOW, text: "{value}" }],
+    command:
+      "Rscript podkat_run.R {in} {ref} {set.rareWindow} {out} {annot}",
+    script: { name: "podkat_run.R", code: `
+# Tests, window by window, whether the rare variants of a region go with the trait.
+# Usage: podkat_run.R vcf phenotype windowSize out [regions.bed]
+suppressMessages({library(podkat); library(GenomicRanges); library(Rsamtools)})
+a <- commandArgs(trailingOnly = TRUE)
+vcfPath <- a[1]; phenoPath <- a[2]; winSize <- a[3]; outPath <- a[4]
+bedPath <- if (length(a) >= 5 && nzchar(a[5]) && file.exists(a[5])) a[5] else NA
+readSize <- function(x) {
+  x <- trimws(x); mult <- c(k = 1e3, K = 1e3, m = 1e6, M = 1e6)
+  last <- substr(x, nchar(x), nchar(x))
+  if (last %in% names(mult)) round(as.numeric(substr(x, 1, nchar(x) - 1)) * mult[[last]])
+  else round(as.numeric(x))
+}
+win <- readSize(winSize)
+pheno <- read.delim(phenoPath, sep = "\\t", check.names = FALSE)
+if (ncol(pheno) < 2) stop("The phenotype file needs a sample column and a trait column.")
+names(pheno)[1:2] <- c("sample", "trait")
+# the VCF has to be compressed and indexed to be read window by window
+gz <- paste0(basename(vcfPath), ".bgz")
+if (!grepl("\\\\.(gz|bgz)$", vcfPath)) {
+  bgzip(vcfPath, dest = gz, overwrite = TRUE)
+} else {
+  file.copy(vcfPath, gz, overwrite = TRUE)
+}
+indexTabix(gz, format = "vcf")
+tf <- TabixFile(gz)
+z <- readGenotypeMatrix(tf)
+cat("Variants read:", ncol(z), " samples:", nrow(z), "\\n")
+keep <- intersect(rownames(z), as.character(pheno$sample))
+if (length(keep) < 10) stop("Fewer than ten samples are both in the VCF and in the phenotype file.")
+pheno <- pheno[match(keep, pheno$sample), ]
+z <- z[keep, ]
+if (!is.na(bedPath)) {
+  d <- read.delim(bedPath, header = FALSE, comment.char = "#")
+  windows <- GRanges(as.character(d[[1]]), IRanges(d[[2]] + 1, d[[3]]))
+  if (ncol(d) >= 4) names(windows) <- as.character(d[[4]])
+} else {
+  sq <- seqinfo(tf)
+  windows <- partitionRegions(GRanges(seqnames(sq), IRanges(1, seqlengths(sq))),
+                              width = win, overlap = 0)
+}
+cat("Windows tested:", length(windows), "\\n")
+# podkat matches the samples by the row names of the phenotype table.
+rownames(pheno) <- as.character(pheno$sample)
+model <- nullModel(trait ~ 1, pheno)
+res <- assocTest(z, model, windows)
+res <- p.adjust(res, method = "BH")
+# the result is a GRanges: its columns hold the p value of each window
+tb <- as.data.frame(res)
+tb <- cbind(window = rownames(tb), tb)
+names(tb)[names(tb) == "p.value"] <- "p_value"
+if ("p.value.adj" %in% names(tb)) names(tb)[names(tb) == "p.value.adj"] <- "p_adjusted"
+if (!"p_adjusted" %in% names(tb)) tb$p_adjusted <- stats::p.adjust(tb$p_value, method = "BH")
+tb <- tb[!is.na(tb$p_value), ]
+tb <- tb[order(tb$p_value), ]
+write.table(tb, outPath, sep = "\\t", quote = FALSE, row.names = FALSE)
+cat("Windows with a p value:", nrow(tb), " under 0.05 after correction:",
+    sum(tb$p_adjusted < 0.05, na.rm = TRUE), "\\n")
+print(utils::head(tb, 5), row.names = FALSE)
+` },
+    license: "GPL (>= 2)",
+    language: "R",
+    homepage: "https://bioconductor.org/packages/podkat",
+    citation: "Bodenhofer U. (2025) podkat: an R package for association testing involving rare and private variants. Bioconductor package.",
+    popularity: 0,
+  },
+  {
+    id: "pics",
+    name: "PICS",
+    dataTypes: ["DNA"],
+    category: "Peak calling",
+    summary: "Finds the enriched regions of a ChIP experiment and the site inside each.",
+    description:
+      "PICS reads the reads of both strands as what they are, the two ends of fragments that surrounded the same site, and fits where that site sat and how wide the fragments were. The position it reports is therefore the binding site itself rather than the middle of a pile of reads. With a control library it also estimates the false discovery rate by swapping the two files, which gives a score threshold instead of a bare ranking. Give the aligned reads of the experiment, and the control as the second input.",
+    inputs: ["bam"],
+    outputs: ["tsv"],
+    extraInputs: [{ label: "Control reads", formats: ["bam"] }],
+    install: {
+      conda: "conda install -c conda-forge -c bioconda bioconductor-pics",
+      docker: "docker pull quay.io/biocontainers/bioconductor-pics:<tag>",
+      source: "https://bioconductor.org/packages/PICS",
+    },
+    command:
+      "Rscript pics_run.R {in} {out} {ref}",
+    script: { name: "pics_run.R", code: `
+# Finds the enriched regions of a ChIP experiment and the position of the site inside each.
+# Usage: pics_run.R chip.bam out [control.bam]
+suppressMessages({library(PICS); library(GenomicAlignments); library(GenomicRanges)})
+a <- commandArgs(trailingOnly = TRUE)
+chipPath <- a[1]; outPath <- a[2]
+controlPath <- if (length(a) >= 3 && nzchar(a[3]) && file.exists(a[3])) a[3] else NA
+readBamAsGR <- function(p) {
+  ga <- readGAlignments(p)
+  gr <- granges(ga)
+  GenomicRanges::mcols(gr) <- NULL
+  gr
+}
+chip <- readBamAsGR(chipPath)
+cat("ChIP reads:", length(chip), "\\n")
+control <- if (!is.na(controlPath)) readBamAsGR(controlPath) else NULL
+if (!is.null(control)) cat("Control reads:", length(control), "\\n")
+seg <- segmentPICS(chip, dataC = control, minReads = 5, maxLregion = 1200,
+                   minLregion = 80, jitter = TRUE)
+cat("Candidate regions:", length(seg@List), "\\n")
+pics <- PICS(seg, nCores = 1)
+# The score alone says nothing about the share of errors. PICS reads that share
+# by running the same search with the two files swapped, which gives a score
+# threshold: above it, this many regions would be found in the control alone.
+threshold <- 0
+if (!is.null(control)) {
+  segRev <- segmentPICS(control, dataC = chip, minReads = 5, maxLregion = 1200,
+                        minLregion = 80, jitter = TRUE)
+  picsRev <- PICS(segRev, nCores = 1)
+  fdr <- PICS::picsFDR(pics, picsRev)
+  ok <- fdr[fdr[, "FDR"] <= 0.05, , drop = FALSE]
+  threshold <- if (nrow(ok)) min(ok[, "score"]) else Inf
+  cat("Score threshold for 5 % of errors:", round(threshold, 3), "\\n")
+}
+# GenomicRanges brings its own score(), so name the one of PICS.
+gr <- PICS::makeGRangesOutput(pics, type = "fixed", length = 200,
+                              filter = list(score = c(threshold, Inf), delta = c(0, Inf),
+                                            se = c(0, Inf), sigmaSqF = c(0, Inf),
+                                            sigmaSqR = c(0, Inf)))
+df <- data.frame(chrom = as.character(GenomicRanges::seqnames(gr)),
+                 start = GenomicRanges::start(gr), end = GenomicRanges::end(gr),
+                 site = round((GenomicRanges::start(gr) + GenomicRanges::end(gr)) / 2),
+                 score = round(GenomicRanges::mcols(gr)$score, 3))
+df <- df[order(-df$score), ]
+write.table(df, outPath, sep = "\\t", quote = FALSE, row.names = FALSE)
+cat("Binding sites reported:", nrow(df), "\\n")
+print(utils::head(df, 5), row.names = FALSE)
+` },
+    license: "Artistic-2.0",
+    language: "R",
+    homepage: "http://bioconductor.org/packages/release/bioc/html/PICS.html",
+    citation: "Zhang X. et al. (2011) PICS: Probabilistic Inference for ChIP-seq. Biometrics 67(1):151-163.",
+    popularity: 49,
+  },
+  {
+    id: "diffhic",
+    name: "diffHic",
+    dataTypes: ["DNA"],
+    category: "Genome arithmetic",
+    summary: "Finds the pairs of regions whose contacts change between two conditions.",
+    description:
+      "A Hi-C experiment counts how often two parts of the genome were found together. diffHic treats those counts the way a count model treats reads on a gene, so a change in contact is tested with the same statistics as a change in expression, replicate by replicate. Give a table with one line per pair of bins, the two bin numbers then one column of counts per sample, a sample sheet that says which condition each sample belongs to, and the BED of the bins so that the result comes out as coordinates.",
+    inputs: ["tsv", "csv"],
+    outputs: ["tsv"],
+    extraInputs: [{ label: "Sample sheet with the condition of each sample", formats: ["tsv", "csv"] }, { label: "Bins of the contact table", formats: ["bed"] }],
+    install: {
+      conda: "conda install -c conda-forge -c bioconda bioconductor-diffhic",
+      docker: "docker pull quay.io/biocontainers/bioconductor-diffhic:<tag>",
+      source: "https://bioconductor.org/packages/diffHic",
+    },
+    command:
+      "Rscript diffhic_run.R {in} {ref} {annot} {out}",
+    script: { name: "diffhic_run.R", code: `
+# Finds the pairs of regions whose contacts change between two conditions.
+# Usage: diffhic_run.R contacts sheet bins.bed out
+# contacts: one line per pair of bins, columns bin1, bin2 then one column per sample.
+suppressMessages({library(diffHic); library(InteractionSet); library(edgeR); library(GenomicRanges)})
+a <- commandArgs(trailingOnly = TRUE)
+countPath <- a[1]; sheetPath <- a[2]; binPath <- a[3]; outPath <- a[4]
+cnt <- read.delim(countPath, sep = "\\t", check.names = FALSE)
+for (col in c("bin1", "bin2")) if (!col %in% colnames(cnt))
+  stop("The table of contacts needs the columns bin1 and bin2.")
+sheet <- read.delim(sheetPath, sep = "\\t", check.names = FALSE)
+if (!"sample" %in% colnames(sheet)) stop("The sample sheet needs a sample column.")
+grpCol <- setdiff(colnames(sheet), "sample")[1]
+if (is.na(grpCol)) stop("The sample sheet needs a column of conditions beside sample.")
+missing <- setdiff(sheet$sample, colnames(cnt))
+if (length(missing)) stop(paste("Samples missing from the table:", paste(missing, collapse = ", ")))
+m <- as.matrix(cnt[, as.character(sheet$sample)]); mode(m) <- "numeric"
+d <- read.delim(binPath, header = FALSE, comment.char = "#")
+regions <- GRanges(as.character(d[[1]]), IRanges(d[[2]] + 1, d[[3]]))
+gi <- GInteractions(as.integer(cnt$bin1), as.integer(cnt$bin2), regions, mode = "reverse")
+data <- InteractionSet(list(counts = m), gi,
+                       colData = data.frame(totals = colSums(m)))
+cat("Pairs read:", nrow(data), " samples:", ncol(data), "\\n")
+keep <- filterDirect(data)$abundances > aveLogCPM(5, lib.size = mean(colSums(m)))
+cat("Pairs kept after filtering:", sum(keep), "\\n")
+data <- data[keep, ]
+design <- model.matrix(~ factor(sheet[[grpCol]]))
+# diffHic hands the counts to edgeR; the library sizes are the total contacts.
+y <- DGEList(assay(data), lib.size = colSums(m))
+y <- calcNormFactors(y)
+y <- estimateDisp(y, design)
+fit <- glmQLFit(y, design, robust = TRUE)
+res <- glmQLFTest(fit, coef = 2)
+tb <- topTags(res, n = nrow(y))$table
+an <- anchors(data)
+out <- data.frame(bin1 = as.character(seqnames(an$first)), start1 = start(an$first) - 1,
+                  end1 = end(an$first), bin2 = as.character(seqnames(an$second)),
+                  start2 = start(an$second) - 1, end2 = end(an$second))
+out <- cbind(out[as.integer(rownames(tb)), ], logFC = round(tb$logFC, 4),
+             pValue = signif(tb$PValue, 4), fdr = signif(tb$FDR, 4))
+# coordinates are written as plain integers, never in scientific notation
+for (col in c("start1", "end1", "start2", "end2")) {
+  out[[col]] <- format(as.integer(out[[col]]), scientific = FALSE, trim = TRUE)
+}
+write.table(out, outPath, sep = "\\t", quote = FALSE, row.names = FALSE)
+cat("Pairs under an FDR of 0.05:", sum(out$fdr < 0.05), "\\n")
+print(utils::head(out, 5), row.names = FALSE)
+` },
+    license: "GPL-3",
+    language: "R",
+    homepage: "https://bioconductor.org/packages/diffHic",
+    citation: "Lun A.T.L. and Smyth G.K. (2015) diffHic: a Bioconductor package to detect differential genomic interactions in Hi-C data. BMC Bioinformatics 16:258.",
+    popularity: 0,
+  },
+  {
+    id: "traser",
+    name: "traseR",
+    dataTypes: ["DNA"],
+    category: "Functional analysis",
+    summary: "Tells which traits the published association signals in a set of regions belong to.",
+    description:
+      "Once a set of regions is in hand, from peaks, from selection or from a screen, the question is whether published genetic associations fall in them more often than chance. traseR carries the catalogue of trait-associated variants and tests every trait and every trait class against the regions given. Give a BED of the regions; the result lists the traits by p value, with the number of variants of that trait found inside and the enrichment.",
+    inputs: ["bed"],
+    outputs: ["tsv"],
+    install: {
+      conda: "conda install -c conda-forge -c bioconda bioconductor-traser",
+      docker: "docker pull quay.io/biocontainers/bioconductor-traser:<tag>",
+      source: "https://bioconductor.org/packages/traseR",
+    },
+    settings: [{ setting: TRAIT_TEST, text: "{value}" }],
+    command:
+      "Rscript traser_run.R {in} {set.traitTest} {out}",
+    script: { name: "traser_run.R", code: `
+# Tells which traits the published association signals in a set of regions belong to.
+# Usage: traser_run.R regions.bed test out
+suppressMessages({library(traseR); library(GenomicRanges)})
+a <- commandArgs(trailingOnly = TRUE)
+bedPath <- a[1]; test <- a[2]; outPath <- a[3]
+d <- read.delim(bedPath, header = FALSE, comment.char = "#")
+reg <- GRanges(as.character(d[[1]]), IRanges(d[[2]] + 1, d[[3]]))
+cat("Regions read:", length(reg), "\\n")
+data(taSNP, package = "traseR", envir = environment())
+snps <- get("taSNP", envir = environment())
+cat("Trait-associated variants in the catalogue:", length(snps), "\\n")
+res <- traseR(snpdb = snps, region = reg, test.method = test, rankby = "pvalue")
+tb <- as.data.frame(res$tb1)
+tb <- tb[order(tb$p.value), ]
+names(tb)[names(tb) == "p.value"] <- "p_value"
+write.table(tb, outPath, sep = "\\t", quote = FALSE, row.names = FALSE)
+cat("Traits reported:", nrow(tb), "\\n")
+print(utils::head(tb[, intersect(c("Trait", "taSNP.hits", "odds.ratio", "p_value"), names(tb))], 5),
+      row.names = FALSE)
+cls <- as.data.frame(res$tb2)
+if (nrow(cls)) {
+  write.table(cls[order(cls$p.value), ], sub("\\\\.(tsv|txt)$", "_classes.tsv", outPath),
+              sep = "\\t", quote = FALSE, row.names = FALSE)
+}
+` },
+    license: "GPL",
+    language: "R",
+    homepage: "https://bioconductor.org/packages/traseR",
+    citation: "Chen L. and Qin Z.S. (2016) traseR: an R package for performing trait-associated SNP enrichment analysis in genomic intervals. Bioinformatics 32(8):1214-1216.",
+    popularity: 0,
+  },
+  {
+    id: "motifstack",
+    name: "motifStack",
+    dataTypes: ["DNA", "Proteins"],
+    category: "Motif discovery",
+    summary: "Draws a stack of sequence logos, aligned and ordered by how alike the motifs are.",
+    description:
+      "A list of matrices is hard to read and a list of logos is hardly better, because nothing says which motifs are versions of the same thing. motifStack aligns the motifs, measures the distance between them, orders them by that distance and draws the logos one under the other, so a family stands out at a glance. Give the matrices, one file each or one folder, and you get the figure plus the table of distances and the order the tool chose.",
+    inputs: ["pwm-matrix"],
+    outputs: ["png"],
+    install: {
+      conda: "conda install -c conda-forge -c bioconda bioconductor-motifstack",
+      docker: "docker pull quay.io/biocontainers/bioconductor-motifstack:<tag>",
+      source: "https://bioconductor.org/packages/motifStack",
+    },
+    command:
+      "Rscript motifstack_run.R {in} {out}",
+    script: { name: "motifstack_run.R", code: `
+# Draws a stack of sequence logos, aligned and ordered by how alike the motifs are.
+# Usage: motifstack_run.R matrixFolderOrFile out [more.pwm ...]
+suppressMessages({library(motifStack); library(grid)})
+a <- commandArgs(trailingOnly = TRUE)
+outPath <- a[2]
+paths <- c(a[1], if (length(a) > 2) a[-(1:2)] else character(0))
+paths <- paths[nzchar(paths) & file.exists(paths)]
+files <- unlist(lapply(paths, function(p)
+  if (dir.exists(p)) list.files(p, pattern = "\\\\.(pwm|pfm|mat|txt)$", full.names = TRUE) else p))
+files <- unique(files)
+if (length(files) < 2) stop("Give at least two matrices, or a folder holding them.")
+cat("Matrices read:", length(files), "\\n")
+pcms <- lapply(files, function(f) {
+  m <- as.matrix(read.table(f))
+  if (nrow(m) != 4) stop(paste("The matrix", basename(f), "needs one line per base, A C G T."))
+  rownames(m) <- c("A", "C", "G", "T")
+  new("pcm", mat = m, name = sub("\\\\.[^.]+$", "", basename(f)))
+})
+names(pcms) <- sapply(pcms, function(p) p@name)
+# the distance between motifs, as the alignment of their matrices gives it
+d <- matalign(pcms)
+hc <- motifHclust(d, method = "average")
+order_names <- hc$labels[hc$order]
+png(outPath, width = 1200, height = 200 * length(pcms), res = 150)
+motifStack(pcms[hc$labels], layout = "tree")
+dev.off()
+tsv <- sub("\\\\.(png|svg|pdf)$", "", outPath)
+write.table(data.frame(order = seq_along(order_names), motif = order_names),
+            paste0(tsv, "_order.tsv"), sep = "\\t", quote = FALSE, row.names = FALSE)
+dd <- as.data.frame(d)
+write.table(dd, paste0(tsv, "_distances.tsv"), sep = "\\t", quote = FALSE, row.names = FALSE)
+cat("Order of the motifs in the figure:", paste(order_names, collapse = ", "), "\\n")
+` },
+    license: "GPL (>= 2)",
+    language: "R",
+    homepage: "https://bioconductor.org/packages/motifStack",
+    citation: "Ou J. et al. (2018) motifStack for the analysis of transcription factor binding site evolution. Nature Methods 15(1):8-9.",
+    popularity: 0,
+  },
+  {
+    id: "destiny",
+    name: "destiny",
+    dataTypes: ["RNA"],
+    category: "Single cell",
+    summary: "Places the cells along a trajectory with a diffusion map.",
+    description:
+      "When cells are caught in the middle of a change, what matters is their order along that change rather than the group they fall in. A diffusion map builds that order: cells are connected to their neighbours and the first components of the result follow the paths through the data, which is why they bend with a trajectory instead of cutting it in pieces. destiny also gives the pseudotime of each cell from a chosen starting cell. Give a table of counts with the genes in rows and the cells in columns.",
+    inputs: ["expression-matrix", "tsv", "csv"],
+    outputs: ["tsv"],
+    install: {
+      conda: "conda install -c conda-forge -c bioconda bioconductor-destiny",
+      docker: "docker pull quay.io/biocontainers/bioconductor-destiny:<tag>",
+      source: "https://bioconductor.org/packages/destiny",
+    },
+    settings: [{ setting: COMPONENTS, text: "{value}" }],
+    command:
+      "Rscript destiny_run.R {in} {set.components} {out}",
+    script: { name: "destiny_run.R", code: `
+# Places the cells along a trajectory with a diffusion map.
+# Usage: destiny_run.R counts components out [cells.tsv]
+suppressMessages({library(destiny); library(Biobase)})
+a <- commandArgs(trailingOnly = TRUE)
+countPath <- a[1]; ncomp <- as.integer(a[2]); outPath <- a[3]
+sep <- if (grepl("\\\\.(tsv|txt)$", countPath)) "\\t" else ","
+d <- read.delim(countPath, sep = sep, row.names = 1, check.names = FALSE)
+m <- as.matrix(d); mode(m) <- "numeric"
+cat("Genes:", nrow(m), " cells:", ncol(m), "\\n")
+if (max(m, na.rm = TRUE) > 50) {
+  cat("The values look like counts, so each cell is scaled to its total and logged.\\n")
+  tot <- colSums(m); tot[tot == 0] <- 1
+  m <- log2(t(t(m) / tot) * 1e4 + 1)
+}
+# the cells go in rows for destiny
+x <- t(m)
+dm <- DiffusionMap(x, n_eigs = max(ncomp, 2), verbose = FALSE)
+ev <- as.data.frame(eigenvectors(dm)[, seq_len(ncomp), drop = FALSE])
+names(ev) <- paste0("DC", seq_len(ncomp))
+dpt <- DPT(dm)
+res <- data.frame(cell = colnames(m), ev, pseudotime = round(dpt$dpt, 5))
+write.table(res, outPath, sep = "\\t", quote = FALSE, row.names = FALSE)
+cat("Cells placed:", nrow(res), "\\n")
+cat("Eigenvalues:", paste(round(eigenvalues(dm)[seq_len(ncomp)], 4), collapse = ", "), "\\n")
+` },
+    license: "GPL-3",
+    language: "R",
+    homepage: "https://bioconductor.org/packages/destiny",
+    citation: "Angerer P. et al. (2016) destiny: diffusion maps for large-scale single-cell data in R. Bioinformatics 32(8):1241-1243.",
+    popularity: 0,
+  },
+  {
+    id: "baynorm",
+    name: "bayNorm",
+    dataTypes: ["RNA"],
+    category: "Single cell",
+    summary: "Normalises single-cell counts by asking what each cell probably held before capture.",
+    description:
+      "Most of the molecules of a cell never reach the library, and dividing by the total only rescales what was kept. bayNorm instead models the capture: it estimates how much of each cell was sampled, fits the spread of every gene across the cells, and returns the number of molecules the cell most likely carried. Zeros that come from a shallow cell are filled in, zeros that come from a silent gene are not. Give a table of raw counts, genes in rows and cells in columns, and the mean capture efficiency of the protocol.",
+    inputs: ["expression-matrix", "tsv", "csv"],
+    outputs: ["tsv"],
+    install: {
+      conda: "conda install -c conda-forge -c bioconda bioconductor-baynorm",
+      docker: "docker pull quay.io/biocontainers/bioconductor-baynorm:<tag>",
+      source: "https://bioconductor.org/packages/bayNorm",
+    },
+    settings: [{ setting: CAPTURE_EFFICIENCY, text: "{value}" }],
+    command:
+      "Rscript baynorm_run.R {in} {set.captureEfficiency} {out}",
+    script: { name: "baynorm_run.R", code: `
+# Normalises single-cell counts by asking what each cell probably held before capture.
+# Usage: baynorm_run.R counts captureEfficiency out
+suppressMessages(library(bayNorm))
+a <- commandArgs(trailingOnly = TRUE)
+countPath <- a[1]; beta <- as.numeric(a[2]); outPath <- a[3]
+sep <- if (grepl("\\\\.(tsv|txt)$", countPath)) "\\t" else ","
+d <- read.delim(countPath, sep = sep, row.names = 1, check.names = FALSE)
+m <- as.matrix(d); mode(m) <- "integer"
+cat("Genes:", nrow(m), " cells:", ncol(m), "\\n")
+if (is.na(beta) || beta <= 0 || beta >= 1) stop("The mean capture efficiency has to sit between 0 and 1.")
+# the capture efficiency of each cell is drawn from its total count, around the mean given
+betas <- BetaFun(Data = m, MeanBETA = beta)$BETA
+res <- bayNorm(Data = m, BETA_vec = betas, mean_version = TRUE, mode_version = FALSE,
+               S = 20, verbose = FALSE, parallel = FALSE)
+# with mean_version the result is the matrix Bay_out; the array version holds the draws
+out <- if (!is.null(res$Bay_out)) res$Bay_out else res$Bay_array
+if (length(dim(out)) == 3) out <- apply(out, c(1, 2), mean)
+out <- as.matrix(out)
+mode(out) <- "numeric"
+df <- data.frame(gene = rownames(out), round(out, 4), check.names = FALSE)
+write.table(df, outPath, sep = "\\t", quote = FALSE, row.names = FALSE)
+cat("Normalised values written for", nrow(df), "genes.\\n")
+cat("Capture efficiency used: mean", beta, "range",
+    paste(round(range(betas), 4), collapse = " to "), "\\n")
+` },
+    license: "GPL (>= 2)",
+    language: "R",
+    homepage: "https://bioconductor.org/packages/bayNorm",
+    citation: "Tang W. et al. (2020) bayNorm: Bayesian gene expression recovery, imputation and normalization for single-cell RNA-sequencing data. Bioinformatics 36(4):1174-1181.",
+    popularity: 0,
+  },
+  {
+    id: "switchbox",
+    name: "switchBox",
+    dataTypes: ["RNA", "Proteins"],
+    category: "Clustering",
+    summary: "Builds a classifier from a handful of gene pairs and tells how well it does.",
+    description:
+      "A classifier that compares two genes inside the same sample needs no normalisation and no batch correction, because only the order of the two values counts. switchBox picks the pairs whose order flips best between the two groups and votes with them. The result is a few lines that a person can read and that another laboratory can use on its own platform. Give a table of values, features in rows and samples in columns, and a sample sheet with the group of each sample and a set column marked train or test.",
+    inputs: ["expression-matrix", "tsv", "csv"],
+    outputs: ["tsv"],
+    extraInputs: [{ label: "Sample sheet with the group of each sample and a set column", formats: ["tsv", "csv"] }],
+    install: {
+      conda: "conda install -c conda-forge -c bioconda bioconductor-switchbox",
+      docker: "docker pull quay.io/biocontainers/bioconductor-switchbox:<tag>",
+      source: "https://bioconductor.org/packages/switchBox",
+    },
+    settings: [{ setting: GENE_PAIRS, text: "{value}" }],
+    command:
+      "Rscript switchbox_run.R {in} {ref} {set.genePairs} {out}",
+    script: { name: "switchbox_run.R", code: `
+# Builds a classifier from a handful of gene pairs and tells how well it does.
+# Usage: switchbox_run.R table sheet pairs out
+suppressMessages(library(switchBox))
+a <- commandArgs(trailingOnly = TRUE)
+tablePath <- a[1]; sheetPath <- a[2]; npairs <- as.integer(a[3]); outPath <- a[4]
+sep <- if (grepl("\\\\.(tsv|txt)$", tablePath)) "\\t" else ","
+d <- read.delim(tablePath, sep = sep, row.names = 1, check.names = FALSE)
+m <- as.matrix(d); mode(m) <- "numeric"
+sheet <- read.delim(sheetPath, sep = "\\t", check.names = FALSE)
+if (!"sample" %in% colnames(sheet)) stop("The sample sheet needs a sample column.")
+grpCol <- setdiff(colnames(sheet), c("sample", "set"))[1]
+if (is.na(grpCol)) stop("The sample sheet needs a column of groups beside sample.")
+missing <- setdiff(sheet$sample, colnames(m))
+if (length(missing)) stop(paste("Samples missing from the table:", paste(missing, collapse = ", ")))
+y <- factor(as.character(sheet[[grpCol]]))
+if (nlevels(y) != 2) stop("This classifier separates exactly two groups.")
+set <- if ("set" %in% colnames(sheet)) as.character(sheet$set) else rep("train", nrow(sheet))
+train <- as.character(sheet$sample[set != "test"])
+test <- as.character(sheet$sample[set == "test"])
+cat("Training samples:", length(train), " test samples:", length(test), "\\n")
+classifier <- SWAP.Train.KTSP(m[, train, drop = FALSE], y[set != "test"], krange = npairs)
+pairs <- as.data.frame(classifier$TSPs)
+names(pairs) <- c("gene1", "gene2")
+pairs$score <- round(classifier$score, 4)
+write.table(pairs, outPath, sep = "\\t", quote = FALSE, row.names = FALSE)
+cat("Pairs kept:", nrow(pairs), "\\n")
+print(pairs, row.names = FALSE)
+report <- function(names_, truth) {
+  if (!length(names_)) return(NULL)
+  pred <- SWAP.KTSP.Classify(m[, names_, drop = FALSE], classifier)
+  ok <- sum(pred == truth)
+  data.frame(set = NA, samples = length(names_), correct = ok,
+             share = round(ok / length(names_), 4))
+}
+rows <- rbind(cbind(set = "train", report(train, y[set != "test"])[, -1, drop = FALSE]),
+              if (length(test)) cbind(set = "test", report(test, y[set == "test"])[, -1, drop = FALSE]))
+write.table(rows, sub("\\\\.(tsv|txt)$", "_accuracy.tsv", outPath), sep = "\\t",
+            quote = FALSE, row.names = FALSE)
+print(rows, row.names = FALSE)
+` },
+    license: "GPL-2",
+    language: "R",
+    homepage: "https://bioconductor.org/packages/switchBox",
+    citation: "Afsari B. et al. (2015) switchBox: an R package for k-Top Scoring Pairs classifier development. Bioinformatics 31(2):273-274.",
+    popularity: 0,
+  },
+  {
+    id: "bbcanalyzer",
+    name: "BBCAnalyzer",
+    dataTypes: ["DNA"],
+    category: "Variant calling",
+    summary: "Counts, at every base of the target regions, how many reads carry each base.",
+    description:
+      "A caller answers yes or no, and when the answer is doubtful there is nothing left to look at. BBCAnalyzer goes back to the reads and writes, for every position of the regions given, how many reads read an A, a C, a G, a T, a deletion or an insertion, with their base qualities. It is what tells apart a position nobody covered from a position everybody covered with the reference base, and it shows the share of reads carrying a variant. Give the aligned reads and a file of the positions to look at.",
+    inputs: ["bam"],
+    outputs: ["tsv"],
+    extraInputs: [{ label: "Positions to count", formats: ["bed"] }],
+    install: {
+      conda: "conda install -c conda-forge -c bioconda bioconductor-bbcanalyzer",
+      docker: "docker pull quay.io/biocontainers/bioconductor-bbcanalyzer:<tag>",
+      source: "https://bioconductor.org/packages/BBCAnalyzer",
+    },
+    settings: [{ setting: GENOME_PACKAGE, text: "{value}" }],
+    command:
+      "Rscript bbcanalyzer_run.R {in} {ref} {set.genomePackage} {out}",
+    script: { name: "bbcanalyzer_run.R", code: `
+# Counts, at every base of the target regions, how many reads carry each base.
+# Usage: bbcanalyzer_run.R bam targets.bed reference.fasta out
+suppressMessages({library(BBCAnalyzer); library(GenomicRanges); library(Rsamtools)})
+a <- commandArgs(trailingOnly = TRUE)
+bamPath <- a[1]; bedPath <- a[2]; genomePkg <- a[3]; outPath <- a[4]
+if (!requireNamespace(genomePkg, quietly = TRUE))
+  stop(paste("The reference genome package", genomePkg, "is not installed."))
+suppressMessages(library(genomePkg, character.only = TRUE))
+ref <- get(genomePkg)
+work <- file.path(getwd(), "bbc_work")
+dir.create(work, showWarnings = FALSE)
+# BBCAnalyzer reads its input from folders, so lay the files out as it expects
+sampleName <- sub("\\\\.bam$", "", basename(bamPath))
+# it looks for <folder>/<sample name>.bam, and for an index named <sample name>.bai.
+# It also reads the reference base as chr + the name written in the target file, while
+# it reads the BAM with that name as it stands, so the BAM header must carry the bare
+# name (I, 1) and the genome package the prefixed one (chrI, chr1).
+target <- file.path(work, paste0(sampleName, ".bam"))
+header <- system2("samtools", c("view", "-H", shQuote(bamPath)), stdout = TRUE)
+if (any(grepl("SN:chr", header))) {
+  cat("The BAM names its chromosomes chr..., so a copy with the bare names is made.\\n")
+  hdr <- file.path(work, "header.sam")
+  writeLines(sub("SN:chr", "SN:", header), hdr)
+  system2("samtools", c("reheader", shQuote(hdr), shQuote(bamPath)), stdout = target)
+  indexBam(target)
+  file.copy(paste0(target, ".bai"), file.path(work, paste0(sampleName, ".bai")), overwrite = TRUE)
+} else {
+  file.copy(bamPath, target, overwrite = TRUE)
+}
+if (!file.exists(paste0(target, ".bai"))) {
+  idx <- indexBam(target)
+  file.copy(idx, file.path(work, paste0(sampleName, ".bai")), overwrite = TRUE)
+}
+d <- read.delim(bedPath, header = FALSE, comment.char = "#")
+# BBCAnalyzer puts "chr" in front of the name itself, so take it off here
+chroms <- sub("^chr", "", as.character(d[[1]]))
+targets <- data.frame(chr = chroms, start = d[[2]] + 1, end = d[[3]])
+write.table(targets, file.path(work, "targetRegions.txt"), sep = "\\t",
+            quote = FALSE, row.names = FALSE, col.names = FALSE)
+writeLines(sampleName, file.path(work, "sampleNames.txt"))
+res <- analyzeBases(sample_names = file.path(work, "sampleNames.txt"),
+                    bam_input = work,
+                    target_regions = file.path(work, "targetRegions.txt"),
+                    vcf_input = "", output = work, output_pictures = "",
+                    known_file = "", genome = ref,
+                    MQ_threshold = 20, BQ_threshold = 13, frequency_threshold = 0.01,
+                    qual_lower_bound = 58, qual_upper_bound = 63,
+                    marks = c(0.01), relative = TRUE, per_sample = TRUE)
+# the third element holds the count of each base at each position
+df <- as.data.frame(res[[3]][[1]])
+names(df) <- sub("^Ins_", "insertion_", names(df))
+for (col in setdiff(names(df), c("chr", "pos", "ref"))) df[[col]][is.na(df[[col]])] <- 0
+write.table(df, outPath, sep = "\\t", quote = FALSE, row.names = FALSE)
+cat("Positions reported:", nrow(df), "\\n")
+print(utils::head(df, 5), row.names = FALSE)
+` },
+    license: "LGPL-3",
+    language: "R",
+    homepage: "https://bioconductor.org/packages/BBCAnalyzer",
+    citation: "Sandmann S. et al. (2017) BBCAnalyzer: a visual approach to facilitate variant calling. PLoS ONE 12(3):e0174168.",
+    popularity: 0,
+  },
+  {
+    id: "genomicinteractions",
+    name: "GenomicInteractions",
+    dataTypes: ["DNA"],
+    category: "Peak annotation",
+    summary: "Says what each end of every interaction touches, and summarises the whole set.",
+    description:
+      "A list of contacts says little until each end is placed on the genome: a contact between two promoters is not the same thing as a contact between a promoter and a far-away region. GenomicInteractions annotates both ends with the features given, counts how many interactions fall in each category, and writes the detail interaction by interaction. Give the pairs as a BEDPE and the features, usually promoters, as a BED whose fourth column holds their names.",
+    inputs: ["bedpe"],
+    outputs: ["tsv"],
+    extraInputs: [{ label: "Features to annotate the ends with", formats: ["bed"] }],
+    install: {
+      conda: "conda install -c conda-forge -c bioconda bioconductor-genomicinteractions",
+      docker: "docker pull quay.io/biocontainers/bioconductor-genomicinteractions:<tag>",
+      source: "https://bioconductor.org/packages/GenomicInteractions",
+    },
+    command:
+      "Rscript genomicinteractions_run.R {in} {ref} {out}",
+    script: { name: "genomicinteractions_run.R", code: `
+# Says what each end of every interaction touches, and summarises the whole set.
+# Usage: genomicinteractions_run.R interactions.bedpe annotation.bed out
+suppressMessages({library(GenomicInteractions); library(GenomicRanges)})
+a <- commandArgs(trailingOnly = TRUE)
+pairPath <- a[1]; annPath <- a[2]; outPath <- a[3]
+p <- read.delim(pairPath, header = FALSE, comment.char = "#")
+if (ncol(p) < 6) stop("The interaction file needs at least six columns, three per end.")
+anchorOne <- GRanges(as.character(p[[1]]), IRanges(p[[2]] + 1, p[[3]]))
+anchorTwo <- GRanges(as.character(p[[4]]), IRanges(p[[5]] + 1, p[[6]]))
+counts <- if (ncol(p) >= 8) as.numeric(p[[8]]) else rep(1, nrow(p))
+gi <- GenomicInteractions(anchorOne, anchorTwo, counts = counts)
+cat("Interactions read:", length(gi), "\\n")
+d <- read.delim(annPath, header = FALSE, comment.char = "#")
+features <- GRanges(as.character(d[[1]]), IRanges(d[[2]] + 1, d[[3]]))
+names(features) <- if (ncol(d) >= 4) as.character(d[[4]]) else paste0("feature", seq_along(features))
+cat("Annotated features:", length(features), "\\n")
+annotateInteractions(gi, list(promoter = features))
+cl <- categoriseInteractions(gi)
+write.table(cl, outPath, sep = "\\t", quote = FALSE, row.names = FALSE)
+cat("Categories found:\\n")
+print(cl, row.names = FALSE)
+det <- data.frame(chrom1 = as.character(seqnames(anchorOne(gi))),
+                  start1 = start(anchorOne(gi)) - 1, end1 = end(anchorOne(gi)),
+                  chrom2 = as.character(seqnames(anchorTwo(gi))),
+                  start2 = start(anchorTwo(gi)) - 1, end2 = end(anchorTwo(gi)),
+                  counts = interactionCounts(gi),
+                  category = isInteractionType(gi, "promoter", "promoter"))
+names(det)[ncol(det)] <- "promoter_promoter"
+det$promoter_distal <- isInteractionType(gi, "promoter", "distal")
+det$distal_distal <- isInteractionType(gi, "distal", "distal")
+write.table(det, sub("\\\\.(tsv|txt)$", "_interactions.tsv", outPath), sep = "\\t",
+            quote = FALSE, row.names = FALSE)
+` },
+    license: "GPL-3",
+    language: "R",
+    homepage: "https://bioconductor.org/packages/GenomicInteractions",
+    citation: "Harmston N. et al. (2015) GenomicInteractions: an R/Bioconductor package for manipulating and investigating chromatin interaction data. BMC Genomics 16:963.",
+    popularity: 0,
+  },
+  {
+    id: "metacoder",
+    name: "metacoder",
+    dataTypes: ["Metagenomics"],
+    category: "Taxonomic profiling",
+    summary: "Turns a taxonomy table into a tree and sums the reads of every rank.",
+    description:
+      "A table of taxa holds a tree that nothing in the table shows: every lineage is a path, and the reads of a genus also belong to its family, its order and its phylum. metacoder parses the lineages, adds up the reads of every node, and draws the whole taxonomy as a tree whose branches carry those numbers. Give a table whose first column names each row, one column named taxonomy holds the lineage separated by semicolons, and the other columns hold the reads of each sample.",
+    inputs: ["tsv", "csv"],
+    outputs: ["tsv"],
+    install: {
+      conda: "conda install -c conda-forge -c bioconda r-metacoder",
+      docker: "docker pull quay.io/biocontainers/r-metacoder:<tag>",
+      source: "https://github.com/grunwaldlab/metacoder",
+    },
+    command:
+      "Rscript metacoder_run.R {in} {out} tree.png",
+    script: { name: "metacoder_run.R", code: `
+# Turns a taxonomy table into a tree and sums the reads of every rank.
+# Usage: metacoder_run.R abundance out [figure.png]
+suppressMessages(library(metacoder))
+a <- commandArgs(trailingOnly = TRUE)
+tablePath <- a[1]; outPath <- a[2]
+figPath <- if (length(a) >= 3 && nzchar(a[3])) a[3] else NA
+sep <- if (grepl("\\\\.(tsv|txt)$", tablePath)) "\\t" else ","
+d <- read.delim(tablePath, sep = sep, check.names = FALSE)
+taxCol <- intersect(c("taxonomy", "Taxonomy", "lineage", "taxon"), colnames(d))[1]
+if (is.na(taxCol)) stop("The table needs a taxonomy column holding the lineage of each row.")
+idCol <- colnames(d)[1]
+sampleCols <- setdiff(colnames(d), c(idCol, taxCol))
+cat("Rows:", nrow(d), " samples:", length(sampleCols), "\\n")
+obj <- parse_tax_data(d, class_cols = taxCol, class_sep = ";")
+obj$data$counts <- calc_taxon_abund(obj, "tax_data", cols = sampleCols)
+tot <- rowSums(obj$data$counts[, sampleCols, drop = FALSE])
+res <- data.frame(taxon_id = obj$data$counts$taxon_id,
+                  taxon = taxon_names(obj)[obj$data$counts$taxon_id],
+                  rank = vapply(obj$data$counts$taxon_id,
+                                function(i) length(strsplit(obj$taxon_ids()[[1]], "")[[1]]) * 0, numeric(1)),
+                  reads = tot)
+res$rank <- vapply(res$taxon_id, function(i) length(obj$supertaxa(i, value = "taxon_ids",
+                                                                  include_input = TRUE)[[1]]), numeric(1))
+res <- res[order(res$rank, -res$reads), ]
+write.table(res, outPath, sep = "\\t", quote = FALSE, row.names = FALSE)
+cat("Taxa in the tree:", nrow(res), "\\n")
+print(utils::head(res[res$rank == 2, ], 6), row.names = FALSE)
+if (!is.na(figPath)) {
+  set.seed(1)
+  p <- heat_tree(obj, node_label = taxon_names, node_size = tot, node_color = tot,
+                 layout = "davidson-harel", initial_layout = "reingold-tilford")
+  ggplot2::ggsave(figPath, p, width = 8, height = 8, dpi = 150)
+  cat("Figure written to", figPath, "\\n")
+}
+` },
+    license: "MIT",
+    language: "R",
+    homepage: "https://github.com/grunwaldlab/metacoder",
+    citation: "Foster Z.S.L. et al. (2017) Metacoder: an R package for visualization and manipulation of community taxonomic diversity data. PLoS Computational Biology 13(2):e1005404.",
+    popularity: 474,
   },
 ];
