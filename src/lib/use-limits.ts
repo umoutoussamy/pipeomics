@@ -102,6 +102,16 @@ export const TOOL_LIMITS: Record<string, UseLimit> = {
     text: "The software is free for everyone, but it contains sequences from ISfinder, which cannot be distributed in a web service without permission.",
     source: read("https://tncentral.ncc.unesp.br/ISfinder/about.php", "Read the terms of ISfinder"),
   },
+  finestructure: {
+    title: NOT_FREE,
+    text: "fineSTRUCTURE and ChromoPainter are free for academic and non-profit use. A company needs a license from the authors.",
+    source: read("https://people.maths.bris.ac.uk/~madjl/finestructure/finestructure_info.html", "Read the terms"),
+  },
+  bakta: {
+    title: LIMITED,
+    text: "The software is free for everyone, but its database carries sequences from ISfinder and from VFDB, which need permission for commercial use.",
+    source: read("https://tncentral.ncc.unesp.br/ISfinder/about.php", "Read the terms of ISfinder"),
+  },
   sortmerna: {
     title: UNCLEAR,
     text: "The software is free for everyone, but its version 4.3 database contains sequences from SILVA 132. The open license of SILVA clearly covers only version 138 and later. Check with SILVA before any commercial use.",

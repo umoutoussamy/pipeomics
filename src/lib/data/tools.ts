@@ -9,8 +9,10 @@ import {
   BIN,
   BIN_PREFERENCE,
   CELL_CHEMISTRY,
+  CLUSTER_IDENTITY,
   CONTROL,
   CORE_SHARE,
+  COUNT_TEST_ENGINE,
   COVERAGE,
   DISTANCE,
   ENZYME,
@@ -30,6 +32,7 @@ import {
   LONG_READ_PLATFORM,
   LONG_READS,
   MASS_SPECTROMETER,
+  MAX_CLUSTERS,
   MAX_INDEX_MISMATCH,
   MAX_MITO,
   MAX_P,
@@ -49,6 +52,8 @@ import {
   MOTIF_P_VALUE,
   MOTIF_WIDTH,
   MUTATION_RATE,
+  NASCENT_ASSAY,
+  NORMALISATION,
   NUMBERING_SCHEME,
   ORGANISM,
   OUTGROUP,
@@ -66,14 +71,17 @@ import {
   RESOLUTION,
   SAMPLE_SEX,
   SAMPLING_PROBABILITY,
+  SEED_COMPOUNDS,
   SEURAT_RESOLUTION,
   STRAIN_COUNT,
   STRAND,
   SUBMISSION_PROJECT,
   SUBMITTED_SPECIES,
   SUBMITTED_STRAIN,
+  TARGET_COMPOUNDS,
   TAXONOMIC_DIVISION,
   TMT_KIT,
+  TRAINING_ROUNDS,
   TRNA_ORGANISM,
   VARIANT_FREQUENCY,
   VARIANT_QUALITY,
@@ -10475,6 +10483,756 @@ with open(sys.argv[2], "w") as handle:
     language: "Python",
     homepage: "https://github.com/alchemab/gracer",
     citation: "Gaspariūnas A. et al. (2026) GRACER: fast, reproducible HMM-based numbering of antibody and T-cell receptor sequences. bioRxiv, doi:10.64898/2026.11.30.770188.",
+    popularity: 0,
+  },
+  {
+    id: "deeplc",
+    name: "DeepLC",
+    dataTypes: ["Proteins"],
+    category: "Quantification",
+    summary: "Predicts when a peptide leaves the column, even with an unseen modification.",
+    description:
+      "DeepLC guesses the retention time of a peptide from its sequence, and it is the only predictor that handles a modification it was never trained on, because it reads a modified residue as the chemical change it carries rather than as a name. The prediction serves to rescue identifications, to build a spectral library, or to check a result: a peptide found far from its predicted time is suspect. The step calibrates the general model on peptides of your own run whose time is known, then predicts the others. Give both files as CSV with the columns seq and modifications, and the calibration file with a third column tr, the measured time in seconds.",
+    inputs: ["csv"],
+    outputs: ["csv"],
+    extraInputs: [{ label: "Peptides with their measured retention time, for the calibration", formats: ["csv"] }],
+    install: {
+      conda: "conda install -c conda-forge -c bioconda \"python=3.10\" deeplc",
+      docker: "docker pull quay.io/biocontainers/python=3.10:<tag>",
+      source: "https://github.com/compomics/DeepLC",
+    },
+    command:
+      "deeplc --file_pred {in} --file_cal {ref} --file_pred_out {out} --n_threads {threads}",
+    license: "Apache-2.0",
+    language: "Python",
+    homepage: "http://compomics.github.io/projects/DeepLC",
+    citation: "Bouwmeester R. et al. (2021) DeepLC can predict retention times for peptides that carry as-yet unseen modifications. Nature Methods 18(11):1363-1369.",
+    popularity: 0,
+  },
+  {
+    id: "polystest",
+    name: "PolySTest",
+    dataTypes: ["Proteins"],
+    category: "Differential expression",
+    summary: "Finds what changes between conditions, missing values included.",
+    description:
+      "A quantitative experiment often leaves holes: a protein measured in one condition and not in the other. Dropping those rows loses the clearest changes, and filling them invents data. PolySTest adds a test of its own for the missing values and merges it with the usual tests, so a protein seen only in one condition is judged on that very fact. The result gives, for each feature, the fold change and the share of errors of PolySTest and of five other tests side by side. Give a table with one row per feature and one column per sample, and a sample sheet with the columns sample and condition. Every condition must have the same number of samples. The test works on the log scale; raw intensities are turned into log2 by the step.",
+    inputs: ["csv", "tsv", "expression-matrix"],
+    outputs: ["csv"],
+    extraInputs: [{ label: "Sample sheet with the condition of each sample", formats: ["tsv"] }],
+    install: {
+      conda: "conda install -c conda-forge -c bioconda polystest \"r-base=4.3\"",
+      docker: "docker pull quay.io/biocontainers/polystest:<tag>",
+      source: "https://bioconductor.org/packages/PolySTest",
+    },
+    settings: [{ setting: NORMALISATION, text: "{value}" }],
+    command:
+      "python3 polystest_prepare.py {in} {ref} polystest.yml polystest_in.csv polystest_res.csv {set.normalisation} && Rscript \"$CONDA_PREFIX\"/bin/runPolySTestCLI.R polystest.yml && cp polystest_res.csv {out}",
+    script: { name: "polystest_prepare.py", code: `
+# Writes the table and the parameter file that PolySTest reads, from a table of
+# quantities and a sample sheet.
+# Usage: polystest_prepare.py table sheet parameters table_out result_out normalisation
+import csv
+import math
+import sys
+
+table_path, sheet_path, par_path, data_path, result_path, normalisation = sys.argv[1:7]
+delimiter = "\\t" if table_path.endswith((".tsv", ".txt")) else ","
+rows = list(csv.reader(open(table_path), delimiter=delimiter))
+if len(rows) < 3:
+    sys.exit("The table of quantities holds no data.")
+header = rows[0]
+sheet = list(csv.DictReader(open(sheet_path), delimiter="\\t"))
+if not sheet or "sample" not in sheet[0] or "condition" not in sheet[0]:
+    sys.exit("The sample sheet needs the columns sample and condition.")
+missing = [row["sample"] for row in sheet if row["sample"] not in header]
+if missing:
+    sys.exit("These samples are not among the columns of the table: " + ", ".join(missing))
+conditions = list(dict.fromkeys(row["condition"] for row in sheet))
+if len(conditions) < 2:
+    sys.exit("PolySTest compares conditions: the sheet holds only " + conditions[0] + ".")
+groups = {c: [row["sample"] for row in sheet if row["condition"] == c] for c in conditions}
+sizes = {c: len(groups[c]) for c in conditions}
+if len(set(sizes.values())) != 1:
+    sys.exit("PolySTest needs the same number of samples in every condition, and the sheet gives " + str(sizes) + ".")
+if min(sizes.values()) < 2:
+    sys.exit("Every condition needs at least two samples.")
+order = [name for c in conditions for name in groups[c]]
+columns = [header.index(name) for name in order]
+
+values = []
+for row in rows[1:]:
+    if row:
+        values += [row[i] for i in columns]
+numbers = [float(v) for v in values if v not in ("", "NA", "NaN")]
+# PolySTest works on the log scale. Raw intensities are turned into log2 here.
+to_log = bool(numbers) and min(numbers) >= 0 and max(numbers) > 1000
+if to_log:
+    print("The quantities look like raw intensities, so they are turned into log2.")
+
+def cell(value):
+    if value in ("", "NA", "NaN"):
+        return "NA"
+    number = float(value)
+    if not to_log:
+        return "%.6f" % number
+    return "NA" if number <= 0 else "%.6f" % math.log2(number)
+
+with open(data_path, "w", newline="") as handle:
+    writer = csv.writer(handle, lineterminator="\\n")
+    writer.writerow([header[0]] + order)
+    for row in rows[1:]:
+        if row:
+            writer.writerow([row[0]] + [cell(row[i]) for i in columns])
+
+lines = ["numreps: %d" % sizes[conditions[0]],
+         "numcond: %d" % len(conditions),
+         "normalization: %s" % normalisation,
+         "paired: false",
+         "refcond: 0",
+         "firstquantcol: 2",
+         "rep_grouped: false",
+         'csvfile: "%s"' % data_path,
+         'delim: ","',
+         'decimal: "."',
+         "header: true",
+         'outfile: "%s"' % result_path,
+         "threads: 1"]
+open(par_path, "w").write("\\n".join(lines) + "\\n")
+print("conditions:", ", ".join("%s (%d)" % (c, sizes[c]) for c in conditions))
+` },
+    license: "GPL (>=2)",
+    language: "R",
+    homepage: "https://bioconductor.org/packages/PolySTest",
+    citation: "Schwämmle V. et al. (2020) PolySTest: Robust Statistical Testing of Proteomics Data with Missing Values Improves Detection of Biologically Relevant Features. Molecular & Cellular Proteomics 19(8):1396-1408.",
+    popularity: 0,
+  },
+  {
+    id: "vsclust",
+    name: "VSClust",
+    dataTypes: ["Proteins", "RNA"],
+    category: "Clustering",
+    summary: "Groups features by the shape of their profile, weighing how noisy each one is.",
+    description:
+      "Clustering a quantitative experiment usually treats every feature alike, so a noisy one drags a group towards it. VSClust uses the replicates: a feature whose replicates disagree weighs less in the grouping than one measured tightly. It is fuzzy clustering, so each feature also gets the strength of its membership, and the step keeps the number of groups that fits best among those it tries. Give a table with one row per feature and one column per sample, and a sample sheet with the columns sample and condition. Every condition needs the same number of replicates, at least two. Two shapes that differ only by a factor or an offset end up in the same group, because the profiles are centred and scaled first.",
+    inputs: ["csv", "tsv", "expression-matrix"],
+    outputs: ["csv"],
+    extraInputs: [{ label: "Sample sheet with the condition of each sample", formats: ["tsv"] }],
+    install: {
+      conda: "conda install -c conda-forge -c bioconda vsclust",
+      docker: "docker pull quay.io/biocontainers/vsclust:<tag>",
+      source: "https://bioconductor.org/packages/vsclust",
+    },
+    settings: [{ setting: MAX_CLUSTERS, text: "{value}" }],
+    command:
+      "Rscript vsclust_run.R {in} {ref} {set.maxClusters} {out}",
+    script: { name: "vsclust_run.R", code: `
+# Groups the features of a table of quantities by the shape of their profile.
+# Usage: vsclust_run.R table sheet maxClusters out
+suppressMessages({library(vsclust); library(matrixStats)})
+a <- commandArgs(trailingOnly = TRUE)
+tablePath <- a[1]; sheetPath <- a[2]; maxk <- as.integer(a[3]); outPath <- a[4]
+sep <- if (grepl("\\\\.(tsv|txt)$", tablePath)) "\\t" else ","
+d <- read.delim(tablePath, sep = sep, row.names = 1, check.names = FALSE)
+sheet <- read.delim(sheetPath, sep = "\\t", check.names = FALSE)
+if (!all(c("sample", "condition") %in% colnames(sheet)))
+  stop("The sample sheet needs the columns sample and condition.")
+missing <- setdiff(sheet$sample, colnames(d))
+if (length(missing)) stop(paste("Samples missing from the table:", paste(missing, collapse = ", ")))
+conds <- unique(as.character(sheet$condition))
+sizes <- sapply(conds, function(c) sum(sheet$condition == c))
+if (length(unique(sizes)) != 1)
+  stop("VSClust needs the same number of replicates in every condition.")
+nrep <- sizes[[1]]; ncond <- length(conds)
+# VSClust reads the columns replicate by replicate: all conditions of replicate 1,
+# then all conditions of replicate 2. The sheet is grouped by condition, so reorder.
+ordered <- unlist(lapply(seq_len(nrep), function(r)
+  sapply(conds, function(c) as.character(sheet$sample[sheet$condition == c])[r])))
+dat <- as.matrix(d[, ordered])
+mode(dat) <- "numeric"
+if (min(dat, na.rm = TRUE) >= 0 && max(dat, na.rm = TRUE) > 1000) {
+  cat("The quantities look like raw intensities, so they are turned into log2.\\n")
+  dat[dat <= 0] <- NA
+  dat <- log2(dat)
+}
+prep <- PrepareForVSClust(dat, NumReps = nrep, NumCond = ncond, isPaired = FALSE, isStat = TRUE)
+est <- estimClustNum(prep$dat, maxClust = maxk, cores = 2)
+best <- optimalClustNum(est)
+cl <- runClustWrapper(prep$dat, NClust = best, VSClust = TRUE, cores = 2)
+cc <- cl$Bestcl$cluster
+mm <- as.matrix(cl$Bestcl$membership)
+res <- data.frame(feature = names(cc), cluster = as.integer(cc),
+                  membership = round(apply(mm, 1, max), 4))
+write.csv(res, outPath, row.names = FALSE)
+cat("clusters:", best, " features:", nrow(res), "\\n")
+` },
+    license: "GPL (>=2)",
+    language: "R",
+    homepage: "http://computproteomics.bmb.sdu.dk/app_direct/VSClust/",
+    citation: "Schwämmle V. and Jensen O.N. (2018) VSClust: feature-based variance-sensitive clustering of omics data. Bioinformatics 34(17):2965-2972.",
+    popularity: 27,
+  },
+  {
+    id: "spec2vec",
+    name: "Spec2Vec",
+    dataTypes: ["Proteins"],
+    category: "Mass spectrometry",
+    summary: "Scores how alike two spectra are, by learning which peaks go together.",
+    description:
+      "Comparing two fragment spectra peak by peak misses molecules that break differently but share a structure. Spec2Vec borrows a trick from text: it treats each peak as a word and each spectrum as a sentence, learns on a large collection which peaks keep company, and then compares the spectra through what it learned. The step learns on the reference spectra you give and then, for every spectrum of the query file, lists its five closest neighbours among the queries. The model is only as good as the collection it learned on: a few hundred spectra give weak scores, a library of tens of thousands gives the behaviour described in the paper.",
+    inputs: ["mgf"],
+    outputs: ["tsv"],
+    extraInputs: [{ label: "Reference spectra to learn from", formats: ["mgf"] }],
+    install: {
+      conda: "conda install -c conda-forge -c bioconda spec2vec",
+      docker: "docker pull quay.io/biocontainers/spec2vec:<tag>",
+      source: "https://github.com/iomega/spec2vec",
+    },
+    settings: [{ setting: TRAINING_ROUNDS, text: "{value}" }],
+    command:
+      "python3 spec2vec_search.py {in} {ref} {set.trainingRounds} {out}",
+    script: { name: "spec2vec_search.py", code: `
+# Learns a Spec2Vec model on a set of reference spectra, then gives for each spectrum
+# of the query file its closest neighbours among the queries.
+# Usage: spec2vec_search.py query.mgf reference.mgf rounds out.tsv
+import sys
+from matchms.importing import load_from_mgf
+from matchms.filtering import default_filters, normalize_intensities, select_by_relative_intensity
+from matchms import calculate_scores
+from spec2vec import SpectrumDocument, Spec2Vec
+from spec2vec.model_building import train_new_word2vec_model
+
+query_path, reference_path, rounds, out_path = sys.argv[1], sys.argv[2], int(sys.argv[3]), sys.argv[4]
+TOP = 5
+
+
+def clean(spectrum):
+    spectrum = default_filters(spectrum)
+    spectrum = normalize_intensities(spectrum)
+    return select_by_relative_intensity(spectrum, intensity_from=0.01)
+
+
+def read(path):
+    spectra = [clean(s) for s in load_from_mgf(path)]
+    return [s for s in spectra if s is not None and len(s.peaks) > 4]
+
+
+reference = read(reference_path)
+if len(reference) < 50:
+    sys.exit("Spec2Vec learns from a collection of spectra, and %d is far too few." % len(reference))
+model = train_new_word2vec_model([SpectrumDocument(s, n_decimals=2) for s in reference],
+                                 iterations=[rounds], filename=None, vector_size=300,
+                                 workers=2, progress_logger=False)
+queries = read(query_path)
+if not queries:
+    sys.exit("No usable spectrum in " + query_path)
+measure = Spec2Vec(model=model, intensity_weighting_power=0.5, allowed_missing_percentage=100.0)
+scores = calculate_scores(queries, queries, measure, is_symmetric=True).to_array()
+names = [s.get("title") or s.get("scans") or ("spectrum %d" % (i + 1)) for i, s in enumerate(queries)]
+with open(out_path, "w") as handle:
+    handle.write("query\\tmatch\\tscore\\trank\\n")
+    for i, name in enumerate(names):
+        row = sorted(((scores[i][j], names[j]) for j in range(len(names)) if j != i), reverse=True)
+        for rank, (value, other) in enumerate(row[:TOP], 1):
+            handle.write("%s\\t%s\\t%.4f\\t%d\\n" % (name, other, value, rank))
+print("reference spectra %d, queries %d" % (len(reference), len(queries)))
+` },
+    license: "Apache-2.0",
+    language: "Python",
+    homepage: "https://github.com/iomega/spec2vec",
+    citation: "Huber F. et al. (2021) Spec2Vec: Improved mass spectral similarity scoring through learning of structural relationships. PLoS Computational Biology 17(2):e1008724.",
+    popularity: 0,
+  },
+  {
+    id: "riborex",
+    name: "Riborex",
+    dataTypes: ["RNA"],
+    category: "Differential expression",
+    summary: "Finds the genes whose translation changes, not just their transcription.",
+    description:
+      "Ribosome profiling counts the fragments protected by ribosomes, which measures translation, while RNA-seq measures how much message is there. A gene can be translated more without being transcribed more, and only the two together show it. Riborex fits the two sets of counts in a single model, with the engines of DESeq2 or edgeR, which makes it fast and lets it use what those engines already do well. Give two tables of counts, one for the RNA and one for the ribosome fragments, with the same genes in rows, and a sample sheet with two conditions. The result gives, per gene, the change in translation on the log2 scale and the share of errors.",
+    inputs: ["expression-matrix", "tsv"],
+    outputs: ["tsv"],
+    extraInputs: [{ label: "Ribosome profiling counts for the same genes", formats: ["expression-matrix", "tsv"] }, { label: "Sample sheet with the condition of each sample", formats: ["tsv"] }],
+    install: {
+      conda: "conda install -c conda-forge -c bioconda riborex \"libgfortran=3\"",
+      docker: "docker pull quay.io/biocontainers/riborex:<tag>",
+      source: "https://github.com/smithlabcode/riborex",
+    },
+    settings: [{ setting: COUNT_TEST_ENGINE, text: "{value}" }],
+    command:
+      "Rscript riborex_te.R {in} {ref} {annot} {set.countTestEngine} {out}",
+    script: { name: "riborex_te.R", code: `
+# Finds the genes whose translation changes, from RNA-seq and ribosome profiling counts.
+# Usage: riborex_te.R rna_counts rpf_counts sheet engine out
+suppressMessages(library(riborex))
+a <- commandArgs(trailingOnly = TRUE)
+rnaPath <- a[1]; rpfPath <- a[2]; sheetPath <- a[3]; engine <- a[4]; outPath <- a[5]
+readTable <- function(p) {
+  sep <- if (grepl("\\\\.csv$", p)) "," else "\\t"
+  read.delim(p, sep = sep, row.names = 1, check.names = FALSE)
+}
+rna <- readTable(rnaPath); rpf <- readTable(rpfPath)
+sheet <- read.delim(sheetPath, sep = "\\t", check.names = FALSE)
+if (!all(c("sample", "condition") %in% colnames(sheet)))
+  stop("The sample sheet needs the columns sample and condition.")
+conds <- unique(as.character(sheet$condition))
+if (length(conds) != 2) stop("Riborex compares two conditions, and the sheet holds ")
+samples <- as.character(sheet$sample)
+for (nm in c("RNA table", "ribosome table")) {
+  tab <- if (nm == "RNA table") rna else rpf
+  missing <- setdiff(samples, colnames(tab))
+  if (length(missing)) stop(paste("Samples missing from the", nm, ":", paste(missing, collapse = ", ")))
+}
+ordered <- unlist(lapply(conds, function(c) samples[sheet$condition == c]))
+rna <- rna[, ordered]; rpf <- rpf[, ordered]
+common <- intersect(rownames(rna), rownames(rpf))
+if (length(common) < 10) stop("The two tables share fewer than ten genes.")
+rna <- round(rna[common, ]); rpf <- round(rpf[common, ])
+cond <- factor(as.character(sheet$condition[match(ordered, samples)]), levels = conds)
+res <- riborex(rna, rpf, cond, cond, engine = engine)
+out <- data.frame(gene = rownames(res),
+                  log2TranslationChange = res$log2FoldChange,
+                  pvalue = res$pvalue, padj = res$padj)
+out <- out[order(out$pvalue), ]
+write.table(out, outPath, sep = "\\t", quote = FALSE, row.names = FALSE)
+cat("genes:", nrow(out), " padj<0.05:", sum(out$padj < 0.05, na.rm = TRUE), "\\n")
+` },
+    license: "GPL-3",
+    language: "R",
+    homepage: "https://github.com/smithlabcode/riborex",
+    citation: "Li W. et al. (2017) Riborex: fast and flexible identification of differential translation from Ribo-seq data. Bioinformatics 33(11):1735-1737.",
+    popularity: 63,
+  },
+  {
+    id: "pypints",
+    name: "PINTS",
+    dataTypes: ["RNA"],
+    category: "Peak calling",
+    summary: "Finds where transcription starts, from reads that caught it in the act.",
+    description:
+      "Assays such as PRO-cap or GRO-cap sequence the RNA a polymerase is still making, so the reads pile up where transcription starts. PINTS looks for those piles with a model of the local background, pairs the ones that face each other on the two strands, and writes three files: the pairs that look like a promoter, the pairs that look like an enhancer, and the peaks it could not pair. It needs the right assay to be named, because each protocol marks a different end of the read. The step writes the paired peaks; the other two files stay beside them in the folder of the run.",
+    inputs: ["bam"],
+    outputs: ["bed"],
+    install: {
+      conda: "conda install -c conda-forge -c bioconda pypints",
+      docker: "docker pull quay.io/biocontainers/pypints:<tag>",
+      source: "https://github.com/hyulab/PINTS",
+    },
+    settings: [{ setting: NASCENT_ASSAY, text: "{value}" }],
+    command:
+      "rm -rf pints_out && mkdir -p pints_out && pints_caller --bam-file {in} --exp-type {set.nascentAssay} --save-to pints_out --file-prefix sample --thread {threads} && cp pints_out/sample_1_bidirectional_peaks.bed {out}",
+    license: "GPL-3.0-only",
+    language: "Python",
+    homepage: "https://github.com/hyulab/PINTS",
+    citation: "Yao L. et al. (2022) A comparison of experimental assays and analytical methods for genome-wide identification of active enhancers. Nature Biotechnology 40(7):1056-1065.",
+    popularity: 24,
+  },
+  {
+    id: "ipyrad",
+    name: "ipyrad",
+    dataTypes: ["DNA"],
+    category: "Variant calling",
+    summary: "Builds the loci shared by RAD-seq samples and calls their variants.",
+    description:
+      "Restriction-site associated sequencing reads the same short pieces of the genome in every sample, without needing a reference. ipyrad goes the whole way: it trims the reads, groups them into loci inside each sample, calls the consensus of each locus with its heterozygous positions, groups the loci across samples, then writes the alignment and the variants. It is the usual first step of a study of populations or of close species. Give a sample sheet with one line per sample and its read files. The step reads paired reads of a double-digest protocol with the usual overhang TGCAG. Only the loci seen in enough samples are kept, so a sample with too few reads thins out the whole matrix.",
+    inputs: ["fastq"],
+    outputs: ["vcf"],
+    comparesSamples: true,
+    ungrouped: true,
+    install: {
+      conda: "conda install -c conda-forge -c bioconda ipyrad \"python=3.11\" cutadapt vsearch \"muscle=3\" bedtools",
+      docker: "docker pull quay.io/biocontainers/ipyrad:<tag>",
+      source: "https://github.com/dereneaton/ipyrad",
+    },
+    settings: [{ setting: CLUSTER_IDENTITY, text: "{value}" }],
+    command:
+      "python3 ipyrad_run.py {in} pairddrad {set.clusterIdentity} {threads} {out}",
+    script: { name: "ipyrad_run.py", code: `
+# Assembles RAD-seq samples with ipyrad, from a sample sheet, and writes the variants.
+# Usage: ipyrad_run.py sheet datatype identity threads out.vcf
+import csv
+import os
+import shutil
+import subprocess
+import sys
+
+sheet_path, datatype, identity, threads, out_path = sys.argv[1:6]
+pairs = {}
+with open(sheet_path) as handle:
+    reader = csv.reader(handle, delimiter="\\t")
+    header = next(reader)
+    first = header.index("file") if "file" in header else len(header) - 1
+    for fields in reader:
+        if not fields or not fields[0]:
+            continue
+        files = [f for f in fields[first:] if f]
+        if files:
+            pairs[fields[0]] = files
+if len(pairs) < 3:
+    sys.exit("ipyrad builds the loci shared by the samples, so it needs at least three of them.")
+paired = all(len(f) > 1 for f in pairs.values())
+work = os.path.abspath("ipyrad_work")
+reads = os.path.join(work, "reads")
+shutil.rmtree(work, ignore_errors=True)
+os.makedirs(reads)
+for name, files in pairs.items():
+    safe = "".join(c if c.isalnum() or c in "-_" else "_" for c in name)
+    for number, path in enumerate(files[:2], 1):
+        link = os.path.join(reads, "%s_R%d_.fastq%s" % (safe, number, ".gz" if path.endswith(".gz") else ""))
+        os.symlink(os.path.abspath(path), link)
+subprocess.run(["ipyrad", "-n", "run"], cwd=work, check=True, capture_output=True)
+params = os.path.join(work, "params-run.txt")
+lines = open(params).read().split("\\n")
+
+
+def put(number, value):
+    for i, line in enumerate(lines):
+        if ("## [%d] " % number) in line:
+            pad = line.index("##")
+            lines[i] = value.ljust(pad) + line[pad:]
+            return
+    sys.exit("ipyrad did not write the parameter %d" % number)
+
+
+put(1, work)
+put(4, os.path.join(reads, "*_R*_.fastq*"))
+put(7, datatype if paired else datatype.replace("pair", ""))
+put(14, identity)
+put(27, "p, s, l, v")
+open(params, "w").write("\\n".join(lines))
+run = subprocess.run(["ipyrad", "-p", params, "-s", "1234567", "-c", threads, "-f"],
+                     cwd=work, capture_output=True, text=True)
+print(run.stdout[-3000:])
+if run.returncode or "Encountered an Error" in run.stdout:
+    sys.exit(run.stdout[-2000:] + run.stderr[-2000:])
+vcf = os.path.join(work, "run_outfiles", "run.vcf")
+if not os.path.exists(vcf):
+    sys.exit("ipyrad wrote no VCF in " + os.path.dirname(vcf))
+shutil.copy(vcf, out_path)
+stats = os.path.join(work, "run_outfiles", "run_stats.txt")
+if os.path.exists(stats):
+    print(open(stats).read()[:1500])
+` },
+    license: "GPL-3.0-only",
+    language: "Python",
+    homepage: "https://github.com/dereneaton/ipyrad/",
+    citation: "Eaton D.A.R. and Overcast I. (2020) ipyrad: Interactive assembly and analysis of RADseq datasets. Bioinformatics 36(8):2592-2594.",
+    popularity: 72,
+  },
+  {
+    id: "finestructure",
+    name: "fineSTRUCTURE",
+    dataTypes: ["DNA"],
+    category: "Population genetics",
+    summary: "Groups people by who shares long stretches of chromosome with whom.",
+    description:
+      "Two people of the same population share longer stretches of chromosome than two people from far apart. ChromoPainter paints each person's chromosomes with the pieces of the others, and fineSTRUCTURE then groups the people from that painting with a Markov chain, finding structure far finer than a principal component analysis. The step runs both, estimates the parameters of the painting on the data, and writes the group of each person. The genotypes must be phased, in the ChromoPainter phase format, with a recombination file giving the distance between neighbouring positions. The painting is the long part: it grows with the square of the number of people.",
+    inputs: ["haplotype-phase"],
+    outputs: ["tsv"],
+    extraInputs: [{ label: "Recombination distances between the positions", formats: ["tsv"] }],
+    install: {
+      conda: "conda install -c conda-forge -c bioconda finestructure",
+      docker: "docker pull quay.io/biocontainers/finestructure:<tag>",
+      source: "https://people.maths.bris.ac.uk/~madjl/finestructure/",
+    },
+    settings: [{ setting: MCMC_GENERATIONS, text: "{value}" }],
+    command:
+      "fs chromopainter -g {in} -r {ref} -o painting -a 0 0 -in -iM -i 5 && fs finestructure -x {set.mcmcGenerations} -y {set.mcmcGenerations} -z 200 painting.chunkcounts.out mcmc.xml && python3 finestructure_groups.py mcmc.xml {out}",
+    script: { name: "finestructure_groups.py", code: `
+# Reads the last state of the fineSTRUCTURE chain and writes the group of each individual.
+# Usage: finestructure_groups.py mcmc.xml out.tsv
+import re
+import sys
+
+text = open(sys.argv[1]).read()
+states = re.findall(r"<Pop>(.*?)</Pop>", text, re.S)
+if not states:
+    sys.exit("No population found in " + sys.argv[1] + ": the chain wrote nothing.")
+last = states[-1].strip()
+groups = re.findall(r"\\(([^)]*)\\)", last)
+if not groups:
+    sys.exit("The last state of the chain could not be read.")
+with open(sys.argv[2], "w") as handle:
+    handle.write("individual\\tgroup\\tgroup_size\\n")
+    for number, group in enumerate(groups, 1):
+        members = [m.strip() for m in group.split(",") if m.strip()]
+        for member in members:
+            handle.write("%s\\tgroup%d\\t%d\\n" % (member, number, len(members)))
+print("groups: %d, individuals: %d" % (len(groups), sum(len(g.split(",")) for g in groups)))
+` },
+    license: "Free for non-commercial use only",
+    language: "C++",
+    homepage: "http://paintmychromosomes.com/",
+    citation: "Lawson D.J. et al. (2012) Inference of Population Structure using Dense Haplotype Data. PLoS Genetics 8(1):e1002453.",
+    popularity: 758,
+  },
+  {
+    id: "plotsr",
+    name: "plotsr",
+    dataTypes: ["DNA"],
+    category: "Comparative genomics",
+    summary: "Draws the rearrangements between two assembled genomes.",
+    description:
+      "Two assemblies of the same species differ by more than substitutions: pieces are inverted, moved, duplicated or missing. plotsr draws those differences along the chromosomes, each kind in its own colour, which is the picture a comparison of genomes usually ends with. It draws what SyRI found, so the step aligns the two genomes with minimap2, runs SyRI, then draws. Both genomes must be assembled to whole chromosomes and their chromosomes must bear the same names, otherwise SyRI refuses to compare them.",
+    inputs: ["fasta"],
+    outputs: ["png"],
+    extraInputs: [{ label: "Reference genome to compare with", formats: ["fasta"] }],
+    install: {
+      conda: "conda install -c conda-forge -c bioconda plotsr syri minimap2 samtools",
+      docker: "docker pull quay.io/biocontainers/plotsr:<tag>",
+      source: "https://github.com/schneebergerlab/plotsr",
+    },
+    command:
+      "minimap2 -ax asm5 --eqx -t {threads} {ref} {in} | samtools sort -O BAM -o genomes.bam - && samtools index genomes.bam && syri -c genomes.bam -r {ref} -q {in} -F B --prefix pair_ && printf '%s\\tReference\\tlw:1.5\\n%s\\tQuery\\tlw:1.5\\n' {ref} {in} > genomes.txt && plotsr --sr pair_syri.out --genomes genomes.txt -o {out} -W 9 -H 4",
+    license: "MIT",
+    language: "Python",
+    homepage: "https://github.com/schneebergerlab/plotsr",
+    citation: "Goel M. and Schneeberger K. (2022) plotsr: visualizing structural similarities and rearrangements between multiple genomes. Bioinformatics 38(10):2922-2926.",
+    popularity: 83,
+  },
+  {
+    id: "jass",
+    name: "JASS",
+    dataTypes: ["DNA"],
+    category: "Population genetics",
+    summary: "Tests several traits at once, to find what one trait alone misses.",
+    description:
+      "A variant with a small effect on three traits can stay below the threshold in each study and still be real. JASS combines the scores of several genome-wide association studies into one joint test, region by region, and gives the joint p-value next to the best single-trait p-value, so what the joint test adds is plain to see. Give a sample sheet with one line per study and its summary statistics, which must carry a chromosome, a position, an identifier and a Z score. The step treats the studies as independent, which is right for studies on different people and too optimistic for studies that share them. Its filter drops a lone extreme score with no neighbour to support it, so a simulation without linkage comes back empty.",
+    inputs: ["tsv", "csv"],
+    outputs: ["csv"],
+    comparesSamples: true,
+    ungrouped: true,
+    install: {
+      conda: "conda install -c conda-forge -c bioconda jass \"pandas<2\" \"numpy=1.23\"",
+      docker: "docker pull quay.io/biocontainers/jass:<tag>",
+      source: "https://gitlab.pasteur.fr/statistical-genetics/jass",
+    },
+    command:
+      "python3 jass_run.py {in} {out}",
+    script: { name: "jass_run.py", code: `
+# Combines several GWAS into one joint test with JASS, from a sample sheet.
+# Each line of the sheet is one study, with its summary statistics file.
+# Usage: jass_run.py sheet out.csv
+import csv
+import os
+import shutil
+import subprocess
+import sys
+
+sheet_path, out_path = sys.argv[1], sys.argv[2]
+WINDOW = 2_000_000
+studies = {}
+with open(sheet_path) as handle:
+    reader = csv.reader(handle, delimiter="\\t")
+    header = next(reader)
+    first = header.index("file") if "file" in header else len(header) - 1
+    for fields in reader:
+        if fields and fields[0] and len(fields) > first and fields[first]:
+            studies[fields[0]] = fields[first]
+if len(studies) < 2:
+    sys.exit("JASS combines several studies: the sheet names %d." % len(studies))
+
+work = os.path.abspath("jass_work")
+shutil.rmtree(work, ignore_errors=True)
+os.makedirs(work)
+names, ends = [], {}
+for study, path in studies.items():
+    safe = "".join(c if c.isalnum() else "" for c in study).upper() or "STUDY"
+    name = "z_SIM_" + safe
+    while name in names:
+        name += "X"
+    names.append(name)
+    rows_by_chrom = {}
+    with open(path) as handle:
+        reader = csv.reader(handle, delimiter="\\t")
+        header = next(reader)
+        lower = [h.lower() for h in header]
+        need = {"chr": None, "pos": None, "snp": None, "a1": None, "a2": None, "z": None}
+        for key, words in (("chr", ("chr", "chrom", "chromosome")), ("pos", ("pos", "position", "bp")),
+                           ("snp", ("snp", "rsid", "snp_ids", "id", "variant")),
+                           ("a1", ("a1", "ref", "a0", "allele1", "ref_allele")),
+                           ("a2", ("a2", "alt", "allele2", "alt_allele")), ("z", ("z", "zscore", "z_score"))):
+            for word in words:
+                if word in lower:
+                    need[key] = lower.index(word)
+                    break
+        missing = [k for k, v in need.items() if v is None and k not in ("a1", "a2")]
+        if missing:
+            sys.exit("The file of %s needs the columns %s. It has: %s" %
+                     (study, ", ".join(missing), ", ".join(header)))
+        for fields in reader:
+            if not fields:
+                continue
+            chrom = fields[need["chr"]].replace("chr", "")
+            pos = int(float(fields[need["pos"]]))
+            line = "%s\\t%d\\t%s\\t%s\\t%s\\n" % (
+                fields[need["snp"]], pos,
+                fields[need["a1"]] if need["a1"] is not None else "A",
+                fields[need["a2"]] if need["a2"] is not None else "G",
+                fields[need["z"]])
+            rows_by_chrom.setdefault(chrom, []).append(line)
+            ends[chrom] = max(ends.get(chrom, 0), pos)
+    for chrom, lines in rows_by_chrom.items():
+        with open(os.path.join(work, "%s_chr%s.txt" % (name, chrom)), "w") as handle:
+            handle.write("rsID\\tpos\\tA0\\tA1\\tZ\\n")
+            handle.writelines(lines)
+
+with open(os.path.join(work, "regions.txt"), "w") as handle:
+    handle.write("chr\\tstart\\tstop\\n")
+    for chrom in sorted(ends, key=lambda c: (len(c), c)):
+        start = 0
+        while start < ends[chrom]:
+            handle.write("chr%s\\t%d\\t%d\\n" % (chrom, start + 1, min(start + WINDOW, ends[chrom] + 1)))
+            start += WINDOW
+columns = ["Consortium", "Outcome", "FullName", "Type", "Reference", "ReferenceLink",
+           "dataLink", "internalDataLink", "Nsample", "Ncase", "Ncontrol"]
+with open(os.path.join(work, "summary.csv"), "w") as handle:
+    handle.write("\\t".join(columns) + "\\n")
+    for name, study in zip(names, studies):
+        handle.write("\\t".join(["SIM", name.split("_", 2)[2], study, "quantitative",
+                                "given by the user", "NA", "NA", "NA", "10000", "", ""]) + "\\n")
+for which in ("cov.txt", "gencov.txt"):
+    with open(os.path.join(work, which), "w") as handle:
+        handle.write("\\t" + "\\t".join(names) + "\\n")
+        for i, name in enumerate(names):
+            handle.write(name + "\\t" + "\\t".join("1.0" if i == j else "0.0" for j in range(len(names))) + "\\n")
+
+init = os.path.join(work, "init.hdf5")
+run = subprocess.run(["jass", "create-inittable",
+                      "--input-data-path", os.path.join(work, "z_SIM_*_chr*.txt"),
+                      "--regions-map-path", os.path.join(work, "regions.txt"),
+                      "--description-file-path", os.path.join(work, "summary.csv"),
+                      "--init-covariance-path", os.path.join(work, "cov.txt"),
+                      "--init-genetic-covariance-path", os.path.join(work, "gencov.txt"),
+                      "--init-table-path", init], capture_output=True, text=True)
+if run.returncode:
+    sys.exit(run.stdout[-2000:] + run.stderr[-2000:])
+run = subprocess.run(["jass", "create-worktable", "--init-table-path", init,
+                      "--phenotypes"] + names +
+                     ["--worktable-path", os.path.join(work, "work.hdf5"),
+                      "--csv-file-path", out_path, "--omnibus"], capture_output=True, text=True)
+if run.returncode:
+    sys.exit(run.stdout[-2000:] + run.stderr[-2000:])
+print("studies:", ", ".join(studies))
+print(run.stdout[-500:])
+` },
+    license: "MIT",
+    language: "Python",
+    homepage: "http://statistical-genetics.pages.pasteur.fr/jass/",
+    citation: "Julienne H. et al. (2020) JASS: command line and web interface for the joint analysis of GWAS results. NAR Genomics and Bioinformatics 2(1):lqaa003.",
+    popularity: 10,
+  },
+  {
+    id: "meneco",
+    name: "Meneco",
+    dataTypes: ["DNA"],
+    category: "Metabolic modelling",
+    summary: "Says which reactions are missing from a metabolic network.",
+    description:
+      "A metabolic network drawn from a genome always has holes, and a hole shows as a compound the model cannot make. Meneco asks the question as a topological one: which smallest set of reactions, taken from a reference network, makes the targets producible from the seeds. It answers with the reactions that are in every solution, those of one smallest solution, and the ones that could replace them, which is more honest than a single filled network. It does not balance any flux, so a completion still has to be checked with a model that does. Name the seeds and the targets with the identifiers of your own network.",
+    inputs: ["sbml"],
+    outputs: ["tsv"],
+    extraInputs: [{ label: "Reactions that may be added, as a reference network", formats: ["sbml"] }],
+    install: {
+      conda: "conda install -c conda-forge -c bioconda meneco",
+      docker: "docker pull quay.io/biocontainers/meneco:<tag>",
+      source: "https://github.com/bioasp/meneco",
+    },
+    settings: [{ setting: SEED_COMPOUNDS, text: "{value}" }, { setting: TARGET_COMPOUNDS, text: "{value}" }],
+    command:
+      "python3 meneco_run.py {in} {ref} \"{set.seedCompounds}\" \"{set.targetCompounds}\" {out}",
+    script: { name: "meneco_run.py", code: `
+# Completes a metabolic network with Meneco: writes the seeds and the targets as SBML,
+# asks for the smallest set of reactions that makes the targets producible, and writes it.
+# Usage: meneco_run.py draft.sbml repair.sbml "seeds" "targets" out.tsv
+import re
+import subprocess
+import sys
+
+draft, repair, seed_text, target_text, out_path = sys.argv[1:6]
+
+
+def names(text):
+    return [n.strip() for n in re.split(r"[,;\\s]+", text) if n.strip()]
+
+
+def sbml(path, species):
+    lines = ['<?xml version="1.0" encoding="UTF-8"?>',
+             '<sbml xmlns="http://www.sbml.org/sbml/level2/version1" level="2" version="1">',
+             '<model id="set" name="set">',
+             '<listOfCompartments><compartment id="c" name="cell"/></listOfCompartments>',
+             '<listOfSpecies>']
+    for name in species:
+        lines.append('<species id="%s" name="%s" compartment="c"/>' % (name, name))
+    lines += ['</listOfSpecies>', '</model>', '</sbml>']
+    open(path, "w").write("\\n".join(lines) + "\\n")
+
+
+seeds, targets = names(seed_text), names(target_text)
+if not seeds or not targets:
+    sys.exit("Meneco needs at least one seed and one target metabolite, written as in the network.")
+known = set(re.findall(r'<species[^>]*\\bid="([^"]+)"', open(draft).read()))
+unknown = [n for n in seeds + targets if known and n not in known]
+if unknown:
+    print("These metabolites are not in the draft network, which is allowed but often a mistake: "
+          + ", ".join(unknown))
+sbml("meneco_seeds.sbml", seeds)
+sbml("meneco_targets.sbml", targets)
+run = subprocess.run(["meneco.py", "-d", draft, "-s", "meneco_seeds.sbml",
+                      "-t", "meneco_targets.sbml", "-r", repair, "--enumerate"],
+                     stdout=subprocess.PIPE, stderr=subprocess.PIPE, universal_newlines=True)
+print(run.stdout[-4000:])
+if run.returncode:
+    sys.exit(run.stderr[-2000:])
+text = run.stdout
+blocks = {}
+for title in ("unproducible targets", "essential reactions", "Computing one minimal completion",
+              "union of reactions", "common reactions"):
+    index = text.find(title)
+    if index >= 0:
+        chunk = text[index:].split("\\n\\n")[0]
+        blocks[title] = re.findall(r'"([^"]+)"', chunk)
+with open(out_path, "w") as handle:
+    handle.write("reaction\\trole\\n")
+    for reaction in blocks.get("Computing one minimal completion", []):
+        role = "essential" if reaction in blocks.get("essential reactions", []) else "one minimal completion"
+        handle.write("%s\\t%s\\n" % (reaction, role))
+    for reaction in blocks.get("union of reactions", []):
+        if reaction not in blocks.get("Computing one minimal completion", []):
+            handle.write("%s\\tin another completion\\n" % reaction)
+missing = blocks.get("unproducible targets", [])
+print("unproducible targets in the draft: %d" % len(missing))
+` },
+    license: "GPLv3+",
+    language: "Python",
+    homepage: "https://bioasp.github.io/meneco/",
+    citation: "Prigent S. et al. (2017) Meneco, a Topology-Based Gap-Filling Tool Applicable to Degraded Genome-Wide Metabolic Networks. PLoS Computational Biology 13(1):e1005276.",
+    popularity: 30,
+  },
+  {
+    id: "bakta",
+    name: "Bakta",
+    dataTypes: ["DNA"],
+    category: "Genome annotation",
+    summary: "Annotates a bacterial genome against a database of known proteins.",
+    description:
+      "Bakta annotates a bacterial genome, a plasmid or a metagenome-assembled genome, and it does it without aligning: every predicted protein is hashed and looked up in a database of proteins whose name has already been settled, so two laboratories annotating the same genome get the same names. What the hash does not find goes to the usual searches. It also finds the RNA genes, the CRISPR arrays, the small open reading frames and the origins of replication, and writes GFF3, GenBank, EMBL and a table. The step uses the light database, which is smaller and finds fewer products than the full one.",
+    inputs: ["fasta"],
+    outputs: ["gff3", "tsv", "genbank", "embl-flat"],
+    install: {
+      conda: "conda install -c conda-forge -c bioconda \"bakta=1.11.0\" \"ncbi-amrfinderplus=4.0.3\"",
+      docker: "docker pull quay.io/biocontainers/bakta=1.11.0:<tag>",
+      source: "https://github.com/oschwengers/bakta",
+    },
+    prepare: "get_database bakta bakta_db download https://zenodo.org/record/14916843/files/db-light.tar.xz",
+    command:
+      "rm -rf bakta_out && bakta --db {shared}bakta_db/db-light --output bakta_out --prefix sample --threads {threads} --skip-plot --force {in}",
+    outputFiles: { gff3: "bakta_out/sample.gff3", tsv: "bakta_out/sample.tsv", genbank: "bakta_out/sample.gbff", "embl-flat": "bakta_out/sample.embl" },
+    license: "GPL-3.0-or-later",
+    language: "Python",
+    homepage: "https://github.com/oschwengers/bakta",
+    citation: "Schwengers O. et al. (2021) Bakta: rapid and standardized annotation of bacterial genomes via alignment-free sequence identification. Microbial Genomics 7(11):000685.",
     popularity: 0,
   },
 ];

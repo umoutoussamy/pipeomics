@@ -889,3 +889,104 @@ export const NUMBERING_SCHEME: Setting = {
   ],
   default: "imgt",
 };
+
+export const NASCENT_ASSAY: Setting = {
+  id: "nascentAssay",
+  kind: "choice",
+  label: "Assay the reads come from",
+  help: "PINTS reads the end of the read that marks the start of the transcript, and that end depends on the protocol.",
+  options: [
+    { value: "PROcap", label: "PRO-cap" },
+    { value: "GROcap", label: "GRO-cap" },
+    { value: "CoPRO", label: "CoPRO" },
+    { value: "PROseq", label: "PRO-seq" },
+    { value: "GROseq", label: "GRO-seq" },
+    { value: "CAGE", label: "CAGE" },
+    { value: "NETCAGE", label: "NET-CAGE" },
+    { value: "RAMPAGE", label: "RAMPAGE" },
+    { value: "csRNAseq", label: "csRNA-seq" },
+    { value: "STRIPEseq", label: "STRIPE-seq" },
+  ],
+  default: "PROcap",
+};
+
+export const MAX_CLUSTERS: Setting = {
+  id: "maxClusters",
+  kind: "number",
+  label: "Largest number of groups to try",
+  help: "The program tries every number up to this one and keeps the one that fits best. A large value only costs time.",
+  min: 3,
+  max: 25,
+  default: "10",
+};
+
+export const NORMALISATION: Setting = {
+  id: "normalisation",
+  kind: "choice",
+  label: "Normalisation before the test",
+  help: "Use none when the quantities were already normalised upstream, which is the usual case in a pipeline.",
+  options: [
+    { value: "none", label: "None" },
+    { value: "median", label: "Median" },
+    { value: "mean", label: "Mean" },
+    { value: "quantile", label: "Quantile" },
+    { value: "cyclicloess", label: "Cyclic loess" },
+  ],
+  default: "none",
+};
+
+export const TRAINING_ROUNDS: Setting = {
+  id: "trainingRounds",
+  kind: "number",
+  label: "Rounds of learning",
+  help: "How many times the model reads the reference spectra. More rounds give sharper scores and take longer.",
+  min: 10,
+  max: 500,
+  default: "150",
+};
+
+export const SEED_COMPOUNDS: Setting = {
+  id: "seedCompounds",
+  kind: "text",
+  label: "Metabolites available at the start",
+  help: "The compounds the organism takes from its medium, written exactly as in the network, separated by commas.",
+  pattern: "[A-Za-z0-9_][A-Za-z0-9_,;\\s.()\\[\\]-]{0,400}",
+  format: "identifiers of the network, such as M_glc__D_e, M_o2_e",
+  required: true,
+  default: "",
+};
+
+export const TARGET_COMPOUNDS: Setting = {
+  id: "targetCompounds",
+  kind: "text",
+  label: "Metabolites the organism must be able to make",
+  help: "The compounds that should become producible, written exactly as in the network, separated by commas.",
+  pattern: "[A-Za-z0-9_][A-Za-z0-9_,;\\s.()\\[\\]-]{0,400}",
+  format: "identifiers of the network, such as M_biomass_c",
+  required: true,
+  default: "",
+};
+
+export const CLUSTER_IDENTITY: Setting = {
+  id: "clusterIdentity",
+  kind: "number",
+  label: "Identity to group reads into a locus",
+  help: "Between 0 and 1. Lower it for a species with much variation, raise it when paralogues are being merged.",
+  min: 0.7,
+  max: 0.99,
+  decimals: true,
+  default: "0.85",
+};
+
+export const COUNT_TEST_ENGINE: Setting = {
+  id: "countTestEngine",
+  kind: "choice",
+  label: "Engine of the test",
+  help: "The three engines fit the counts differently. DESeq2 is the usual choice; edgeR is faster on many samples.",
+  options: [
+    { value: "DESeq2", label: "DESeq2" },
+    { value: "edgeR", label: "edgeR" },
+    { value: "edgeRD", label: "edgeR, dispersion estimated per gene" },
+  ],
+  default: "DESeq2",
+};

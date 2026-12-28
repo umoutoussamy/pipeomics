@@ -510,6 +510,19 @@ export const PIPELINE_READY: Record<string, { testedOn: string; version: string 
   nexcision: { testedOn: "2026-12-28", version: "0.3.0" },
   emblmygff3: { testedOn: "2026-12-28", version: "2.4" },
   gracer: { testedOn: "2026-12-28", version: "1.5.0" },
+  // Lot 14 of the complete records: 2026-12-28
+  deeplc: { testedOn: "2026-12-28", version: "3.1.13" },
+  polystest: { testedOn: "2026-12-28", version: "1.3.4" },
+  vsclust: { testedOn: "2026-12-28", version: "1.12.0" },
+  spec2vec: { testedOn: "2026-12-28", version: "0.10.0" },
+  riborex: { testedOn: "2026-12-28", version: "2.4.0" },
+  pypints: { testedOn: "2026-12-28", version: "1.3.0" },
+  ipyrad: { testedOn: "2026-12-28", version: "0.9.108" },
+  finestructure: { testedOn: "2026-12-28", version: "4.1.1" },
+  plotsr: { testedOn: "2026-12-28", version: "1.2.0" },
+  jass: { testedOn: "2026-12-28", version: "2.2" },
+  meneco: { testedOn: "2026-12-28", version: "1.5.2" },
+  bakta: { testedOn: "2026-12-28", version: "1.11.0" },
 };
 
 export function isPipelineReady(id: string): boolean {
