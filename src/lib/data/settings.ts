@@ -1161,3 +1161,40 @@ export const TRAIT_TEST: Setting = {
   ],
   default: "binomial",
 };
+
+export const MCMC_ITERATIONS: Setting = {
+  id: "mcmcIterations",
+  kind: "size",
+  label: "Length of the chain",
+  help: "The model is fitted by sampling, so a longer chain gives a steadier answer. Four thousand steps are enough to see which genes stand out; a published study runs twenty thousand or more.",
+  required: true,
+  default: "4k",
+};
+
+export const BIN_RESOLUTION: Setting = {
+  id: "binResolution",
+  kind: "size",
+  label: "Width of the bins of the map",
+  help: "The width each bin of the contact map covers. It has to be the width the map was built with, not a value chosen here.",
+  required: true,
+  default: "40k",
+};
+
+export const CONTACT_DISTANCE: Setting = {
+  id: "contactDistance",
+  kind: "size",
+  label: "Largest distance compared",
+  help: "Contacts further apart than this are left out. Most of the signal of a Hi-C map sits under a few megabases, and the far pairs are mostly noise.",
+  required: true,
+  default: "2m",
+};
+
+export const SOM_GRID: Setting = {
+  id: "somGrid",
+  kind: "number",
+  label: "Side of the map",
+  help: "The genes are placed on a square grid of this many cells a side. Twenty is a good start; a larger grid separates finer programmes but needs more samples to be steady.",
+  min: 5,
+  max: 60,
+  default: "20",
+};
