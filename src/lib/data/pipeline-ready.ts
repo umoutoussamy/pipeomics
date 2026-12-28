@@ -573,6 +573,19 @@ export const PIPELINE_READY: Record<string, { testedOn: string; version: string 
   saigegds: { testedOn: "2026-12-28", version: "2.10.1" },
   "r-qtl": { testedOn: "2026-12-28", version: "1.74" },
   bitseq: { testedOn: "2026-12-28", version: "1.38.0" },
+  // Lot 19 of the trials of the complete records, 2026-12-28
+  sleuth: { testedOn: "2026-12-28", version: "0.30.2" },
+  "harmony-r": { testedOn: "2026-12-28", version: "2.0.5" },
+  stdeconvolve: { testedOn: "2026-12-28", version: "1.2.0" },
+  cohcap: { testedOn: "2026-12-28", version: "1.44.0" },
+  arrmnormalization: { testedOn: "2026-12-28", version: "1.50.0" },
+  clipper: { testedOn: "2026-12-28", version: "1.50.0" },
+  htsanalyzer: { testedOn: "2026-12-28", version: "2.38.0" },
+  rjmcmcnucleosomes: { testedOn: "2026-12-28", version: "1.10.0" },
+  metagene: { testedOn: "2026-12-28", version: "2.31.0" },
+  chipcomp: { testedOn: "2026-12-28", version: "1.30.0" },
+  alpine: { testedOn: "2026-12-28", version: "1.26.0" },
+  msmstests: { testedOn: "2026-12-28", version: "1.38.0" },
 };
 
 export function isPipelineReady(id: string): boolean {

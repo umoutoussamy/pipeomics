@@ -1287,3 +1287,88 @@ export const CROSS_TYPE: Setting = {
   ],
   default: "f2",
 };
+
+export const BOOTSTRAPS: Setting = {
+  id: "bootstraps",
+  kind: "number",
+  label: "Bootstrap samples",
+  help: "How many times the sharing of the reads between transcripts is drawn again, to measure how uncertain it is. Thirty is enough for a handful of samples; more costs time and disk and steadies the uncertainty of the transcripts that share their reads.",
+  min: 10,
+  max: 200,
+  default: "30",
+};
+
+export const EMBEDDING_DIMENSIONS: Setting = {
+  id: "embeddingDimensions",
+  kind: "number",
+  label: "Dimensions used",
+  help: "How many of the first columns of the embedding are corrected. Twenty is the usual choice for a single-cell experiment; using more than the data holds only adds noise.",
+  min: 2,
+  max: 200,
+  default: "20",
+};
+
+export const CELL_TYPE_COUNT: Setting = {
+  id: "cellTypeCount",
+  kind: "number",
+  label: "Number of cell types",
+  help: "How many types the spots are shared between. The tool needs the number in advance, so give what the tissue is expected to hold; too many types split one type in several, too few mix them.",
+  min: 2,
+  max: 30,
+  default: "8",
+};
+
+export const DELTA_BETA: Setting = {
+  id: "deltaBeta",
+  kind: "number",
+  decimals: true,
+  label: "Smallest change in methylation",
+  help: "How far the methylation of a site has to move between the groups to count, on the beta scale from 0 to 1. The tool also asks the site to be clearly unmethylated in one group and clearly methylated in the other, so a small value here does not loosen that.",
+  min: 0.01,
+  max: 1,
+  default: "0.2",
+};
+
+export const PATHWAY_TEST: Setting = {
+  id: "pathwayTest",
+  kind: "choice",
+  label: "What is compared along the pathway",
+  help: "The mean looks for genes whose level moves between the two groups. The variance looks for genes that become more or less variable, which catches a pathway that loses its control without changing its average.",
+  options: [
+    { value: "mean", label: "The mean of each gene" },
+    { value: "variance", label: "The variance of each gene" },
+  ],
+  default: "mean",
+};
+
+export const SPECTRAL_TEST: Setting = {
+  id: "spectralTest",
+  kind: "choice",
+  label: "Test on the counts",
+  help: "The negative binomial of edgeR is the safest on spectral counts, because it allows a protein to vary more than a Poisson would. The Poisson test is stricter and finds more, including more false ones; the quasi-likelihood test sits between the two.",
+  options: [
+    { value: "edger", label: "Negative binomial, edgeR" },
+    { value: "poisson", label: "Poisson" },
+    { value: "quasi", label: "Quasi-likelihood" },
+  ],
+  default: "edger",
+};
+
+export const NUCLEOSOME_ITERATIONS: Setting = {
+  id: "nucleosomeIterations",
+  kind: "size",
+  label: "Length of the chain",
+  help: "How many steps the sampler takes on each stretch of reads. Our own trial on a simulated chromosome found 82 of 180 nucleosomes with 4,000 steps and 145 with 50,000, for a run of about a minute and a half, so a long chain is worth its time here.",
+  required: true,
+  default: "50k",
+};
+
+export const PROFILE_BINS: Setting = {
+  id: "profileBins",
+  kind: "number",
+  label: "Bins across a region",
+  help: "Every region is cut in this many bins of its own width, so that regions of different lengths can be averaged. A hundred bins draw a smooth profile; fewer are steadier when the regions are short or the coverage thin.",
+  min: 10,
+  max: 500,
+  default: "100",
+};
