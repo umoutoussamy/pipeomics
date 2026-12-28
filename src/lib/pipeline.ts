@@ -673,6 +673,7 @@ function mergeBins(files: { method: string; file: string }[], contigs: string, t
   const methods = files.map((f) => ({ ...f, id: f.method.replace(/[^A-Za-z0-9]/g, "") }));
   return [
     `${title} of ${files.map((f) => f.method).join(", ")}, with DAS Tool`,
+    "# Install DAS Tool in the same conda environment as the tools above: in separate ones, their versions of Perl and R get in each other's way.",
     ...methods.map(({ id, file }) => `awk -F'\\t' -v OFS='\\t' 'NR > 1 { print $1, "${id}_" $2 }' ${file} > ${id}.tsv`),
     "rm -rf merged_*",
     `DAS_Tool -i ${methods.map((m) => `${m.id}.tsv`).join(",")} -l ${methods.map((m) => m.id).join(",")} -c ${contigs} -o merged -t "$THREADS" --write_bins --write_bin_evals || true`,
