@@ -457,6 +457,17 @@ export const PIPELINE_READY: Record<string, { testedOn: string; version: string 
   scoary: { testedOn: "2026-12-28", version: "1.6.16" },
   blockbuster: { testedOn: "2026-12-28", version: "0.0.1.1" },
   indexcov: { testedOn: "2026-12-28", version: "0.2.6" },
+  // Lot 10 of the complete records, tried on 2026-12-28.
+  expansionhunter: { testedOn: "2026-12-28", version: "5.0.0" },
+  glimpse2: { testedOn: "2026-12-28", version: "2.1.0" },
+  smcpp: { testedOn: "2026-12-28", version: "1.15.4" },
+  links: { testedOn: "2026-12-28", version: "2.0.1" },
+  arcs: { testedOn: "2026-12-28", version: "1.2.6" },
+  binsanity: { testedOn: "2026-12-28", version: "0.5.4" },
+  lrgapcloser: { testedOn: "2026-12-28", version: "1.0" },
+  tassel: { testedOn: "2026-12-28", version: "5.2.89" },
+  mmvec: { testedOn: "2026-12-28", version: "1.0.3" },
+  platon: { testedOn: "2026-12-28", version: "1.7" },
 };
 
 export function isPipelineReady(id: string): boolean {

@@ -687,3 +687,58 @@ export const MAX_INDEX_MISMATCH: Setting = {
   max: 3,
   default: "2",
 };
+
+export const SAMPLE_SEX: Setting = {
+  id: "sampleSex",
+  kind: "choice",
+  label: "Sex of the sample",
+  help: "Only changes how the sex chromosomes are read: one copy or two.",
+  options: [
+    { value: "female", label: "Female" },
+    { value: "male", label: "Male" },
+  ],
+  default: "female",
+};
+
+export const MUTATION_RATE: Setting = {
+  id: "mutationRate",
+  kind: "number",
+  label: "Mutations per billion bases per generation",
+  help: "12.5 is the usual figure for humans. It sets the scale of the whole curve, so a wrong value shifts every date.",
+  min: 0.1,
+  max: 100,
+  decimals: true,
+  default: "12.5",
+};
+
+export const BIN_PREFERENCE: Setting = {
+  id: "binPreference",
+  kind: "number",
+  label: "Lumping",
+  help: "How strongly contigs are grouped. Raise it when one genome comes out in several bins, lower it when two organisms end up in one. BinSanity itself starts at 3.",
+  min: 1,
+  max: 100000,
+  default: "1000",
+};
+
+export const LONG_READ_PLATFORM: Setting = {
+  id: "longReadPlatform",
+  kind: "choice",
+  label: "Long reads come from",
+  help: "The two platforms make different errors, so they are read differently.",
+  options: [
+    { value: "p", label: "PacBio" },
+    { value: "n", label: "Nanopore" },
+  ],
+  default: "n",
+};
+
+export const MMVEC_EPOCHS: Setting = {
+  id: "mmvecEpochs",
+  kind: "number",
+  label: "Rounds of training",
+  help: "More rounds fit the samples more closely, and take longer. Raise it until the ranking stops changing.",
+  min: 10,
+  max: 5000,
+  default: "200",
+};

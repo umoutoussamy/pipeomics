@@ -5,6 +5,7 @@ import {
   ASSEMBLY_KMER,
   AUGUSTUS_SPECIES,
   BIN,
+  BIN_PREFERENCE,
   CELL_CHEMISTRY,
   CONTROL,
   COVERAGE,
@@ -21,6 +22,7 @@ import {
   KINASE_ORGANISM,
   KMER,
   LONG_READ_MODEL,
+  LONG_READ_PLATFORM,
   LONG_READS,
   MASS_SPECTROMETER,
   MAX_INDEX_MISMATCH,
@@ -38,8 +40,10 @@ import {
   MISSED_CLEAVAGES,
   MISSED_CLEAVAGES_PREDICTED,
   MITO_CODE,
+  MMVEC_EPOCHS,
   MOTIF_P_VALUE,
   MOTIF_WIDTH,
+  MUTATION_RATE,
   ORGANISM,
   OUTGROUP,
   PATTERN,
@@ -54,6 +58,7 @@ import {
   REGION,
   REQUIRED_GENOME_SIZE,
   RESOLUTION,
+  SAMPLE_SEX,
   SEURAT_RESOLUTION,
   STRAND,
   TMT_KIT,
@@ -8848,5 +8853,352 @@ print("traits:", len(names), "strains:", len(strains), file=sys.stderr)
     homepage: "https://github.com/brentp/goleft/tree/master/indexcov#indexcov",
     citation: "Pedersen B.S. et al. (2017) Indexcov: fast coverage quality control for whole-genome sequencing. GigaScience 6(11):gix090.",
     popularity: 55,
+  },
+  {
+    id: "expansionhunter",
+    name: "ExpansionHunter",
+    dataTypes: ["DNA"],
+    category: "Genotyping",
+    summary: "Counts how many times a short motif repeats at a named locus.",
+    description:
+      "Many diseases come from a short motif repeated too many times, and an ordinary variant caller cannot count those repeats: the repeat is longer than a read. ExpansionHunter builds a small graph of the locus, places every read on it, including reads that lie entirely inside the repeat, and reports the number of units on each copy of the chromosome with the interval it is confident in. It only looks at the loci listed in the catalogue you give it as the second extra input.",
+    inputs: ["bam"],
+    outputs: ["tsv"],
+    reportOnly: true,
+    extraInputs: [{ label: "Reference genome the reads were aligned to", formats: ["fasta"] }, { label: "Catalogue of the repeat loci", formats: ["repeat-catalog"] }],
+    install: {
+      conda: "conda install -c conda-forge -c bioconda \"expansionhunter<=5.0.0\" samtools",
+      docker: "docker pull quay.io/biocontainers/expansionhunter:<tag>",
+      source: "https://github.com/Illumina/ExpansionHunter",
+    },
+    settings: [{ setting: SAMPLE_SEX, text: "{value}" }],
+    command:
+      "cp {in} eh_input.bam && samtools index -@ {threads} eh_input.bam && ExpansionHunter --reads eh_input.bam --reference {ref} --variant-catalog {annot} --output-prefix expansionhunter --sex {set.sampleSex} && python3 read_expansionhunter.py expansionhunter.json > {out} && rm -f eh_input.bam eh_input.bam.bai",
+    script: { name: "read_expansionhunter.py", code: `
+# Turns the JSON ExpansionHunter writes into one line per locus.
+# The genotype is the number of repeat units on each of the two copies, with the
+# interval the tool is confident in, and the counts of the reads behind it.
+import json
+import sys
+
+with open(sys.argv[1]) as handle:
+    report = json.load(handle)
+print("\\t".join(["locus", "reference_region", "unit", "genotype", "confidence_interval",
+                 "spanning_reads", "flanking_reads", "in_repeat_reads"]))
+for locus_id, locus in sorted(report.get("LocusResults", {}).items()):
+    for variant in locus.get("Variants", {}).values():
+        print("\\t".join([
+            locus_id,
+            variant.get("ReferenceRegion", ""),
+            variant.get("RepeatUnit", ""),
+            str(variant.get("Genotype", "")),
+            str(variant.get("GenotypeConfidenceInterval", "")),
+            str(variant.get("CountsOfSpanningReads", "")),
+            str(variant.get("CountsOfFlankingReads", "")),
+            str(variant.get("CountsOfInrepeatReads", "")),
+        ]))
+` },
+    license: "Apache-2.0 up to version 5.0.0; current code: PolyForm Strict 1.0.0 (non-commercial use only)",
+    language: "C++",
+    homepage: "https://github.com/Illumina/ExpansionHunter/",
+    citation: "Dolzhenko E. et al. (2019) ExpansionHunter: a sequence-graph-based tool to analyze variation in short tandem repeat regions. Bioinformatics 35(22):4754-4756.",
+    popularity: 73,
+  },
+  {
+    id: "glimpse2",
+    name: "GLIMPSE2",
+    dataTypes: ["DNA"],
+    category: "Genotyping",
+    summary: "Fills in the genotypes of a genome read at very low depth.",
+    description:
+      "Sequencing a genome at half a fold costs little but leaves most positions unseen. GLIMPSE2 takes the genotype likelihoods such a run gives and a panel of already known haplotypes, and works out which stretches of which panel haplotypes the sample most likely carries. From those it writes a genotype at every site of the panel, each with a dosage saying how sure it is. Give the panel as the extra input; the result is only as good as the panel's fit to the sample's ancestry.",
+    inputs: ["vcf"],
+    outputs: ["vcf"],
+    extraInputs: [{ label: "Panel of known haplotypes", formats: ["vcf"] }],
+    install: {
+      conda: "conda install -c conda-forge -c bioconda glimpse-bio bcftools",
+      docker: "docker pull quay.io/biocontainers/glimpse-bio:<tag>",
+      source: "https://github.com/odelaneau/GLIMPSE",
+    },
+    command:
+      "bcftools view -Oz -o glimpse_target.vcf.gz {in} && bcftools index -f glimpse_target.vcf.gz && bcftools +fill-tags {ref} -Oz -o glimpse_panel.vcf.gz -- -t AN,AC && bcftools index -f glimpse_panel.vcf.gz && rm -f glimpse_chromosomes.txt && for CHROM in $(bcftools index -s glimpse_panel.vcf.gz | cut -f1); do GLIMPSE2_chunk --input glimpse_panel.vcf.gz --region \"$CHROM\" --output glimpse_chunks.txt --sequential && rm -f glimpse_pieces.txt && while IFS=$'\\t' read -r id chrom input_region output_region rest; do GLIMPSE2_phase --input-gl glimpse_target.vcf.gz --reference glimpse_panel.vcf.gz --input-region \"$input_region\" --output-region \"$output_region\" --output \"glimpse_${CHROM}_$id.bcf\" --threads {threads} && bcftools index -f \"glimpse_${CHROM}_$id.bcf\" && echo \"glimpse_${CHROM}_$id.bcf\" >> glimpse_pieces.txt; done < glimpse_chunks.txt && GLIMPSE2_ligate --input glimpse_pieces.txt --output \"glimpse_$CHROM.bcf\" && echo \"glimpse_$CHROM.bcf\" >> glimpse_chromosomes.txt; done && bcftools concat -f glimpse_chromosomes.txt -Ov -o {out}",
+    license: "MIT",
+    language: "C++",
+    homepage: "https://odelaneau.github.io/GLIMPSE/",
+    citation: "Rubinacci S. et al. (2023) Imputation of low-coverage sequencing data from 150,119 UK Biobank genomes. Nature Genetics 55(7):1088-1090.",
+    popularity: 70,
+  },
+  {
+    id: "smcpp",
+    name: "SMC++",
+    dataTypes: ["DNA"],
+    category: "Population genetics",
+    summary: "Reads the size history of a population from a handful of genomes.",
+    description:
+      "SMC++ looks at how far apart the differences lie along a chromosome and works backwards to the number of ancestors the population had at each time in its past. Unlike the older methods it uses tens of unphased genomes rather than one phased genome, which brings in more recent history. The last few hundred generations stay uncertain all the same. Give it one file holding the variants of several genomes of the same population. Every position absent from the file is taken as identical to the reference, so regions that could not be read should be masked for a real study. The curve it returns is in generations, so multiply by the generation time to read it in years.",
+    inputs: ["vcf"],
+    outputs: ["tsv"],
+    reportOnly: true,
+    install: {
+      conda: "conda install -c conda-forge -c bioconda smcpp bcftools \"setuptools<81\"",
+      docker: "docker pull quay.io/biocontainers/smcpp:<tag>",
+      source: "https://github.com/popgenmethods/smcpp",
+    },
+    settings: [{ setting: MUTATION_RATE, text: "{value}" }],
+    command:
+      "bcftools view -Oz -o smc_input.vcf.gz {in} && bcftools index -t -f smc_input.vcf.gz && GENOMES=$(bcftools query -l smc_input.vcf.gz | paste -sd, -) && rm -rf smc_data && mkdir smc_data && for CHROM in $(bcftools index -s smc_input.vcf.gz | cut -f1); do smc++ vcf2smc smc_input.vcf.gz \"smc_data/$CHROM.smc.gz\" \"$CHROM\" \"pop:$GENOMES\"; done && smc++ estimate -o smc_out --cores {threads} {set.mutationRate}e-9 smc_data/*.smc.gz && smc++ plot smc_curve.pdf smc_out/model.final.json -c && awk -F, 'BEGIN { OFS = \"\\t\"; print \"generations_ago\", \"effective_population_size\" } NR > 1 { printf \"%.0f\\t%.0f\\n\", $2, $3 }' smc_curve.csv > {out}",
+    license: "GPL-3.0-or-later",
+    language: "Python",
+    homepage: "https://github.com/popgenmethods/smcpp",
+    citation: "Terhorst J. et al. (2017) Robust and scalable inference of population history from hundreds of unphased whole genomes. Nature Genetics 49(2):303-309.",
+    popularity: 71,
+  },
+  {
+    id: "links",
+    name: "LINKS",
+    dataTypes: ["DNA"],
+    category: "Genome assembly",
+    summary: "Joins contigs into scaffolds using long reads, without aligning them.",
+    description:
+      "LINKS takes pairs of short words a fixed distance apart out of each long read and looks for them at the ends of the contigs. When enough pairs tie two contig ends together it joins them, in the orientation the reads support. Nothing is aligned, so it runs in minutes on a bacterial genome. Give the contigs as the sample and the long reads as the extra input; it looks at four distances at once, from 2 to 12 kb, so a gap much longer than that stays open. Repeated regions can cause a wrong join, so check the scaffolds against the reads or a close relative.",
+    inputs: ["fasta"],
+    outputs: ["fasta"],
+    extraInputs: [{ label: "Long reads", formats: ["fasta"] }],
+    install: {
+      conda: "conda install -c conda-forge -c bioconda links",
+      docker: "docker pull quay.io/biocontainers/links:<tag>",
+      source: "https://github.com/bcgsc/LINKS",
+    },
+    command:
+      "cp {in} links_contigs.fa && cp {ref} links_reads.fa && echo \"$PWD/links_reads.fa\" > links_reads.fof && LINKS -f links_contigs.fa -s links_reads.fof -d 2000,4000,8000,12000 -k 20 -t 10,5 -j {threads} -l 5 -a 0.3 -b links_out && cp links_out.scaffolds.fa {out}",
+    license: "GPL-3.0",
+    language: "Perl",
+    homepage: "https://github.com/bcgsc/LINKS",
+    citation: "Warren R.L. et al. (2015) LINKS: scalable, alignment-free scaffolding of draft genomes with long reads. GigaScience 4:35.",
+    popularity: 67,
+  },
+  {
+    id: "arcs",
+    name: "ARCS",
+    dataTypes: ["DNA"],
+    category: "Genome assembly",
+    summary: "Joins contigs into scaffolds using the barcodes of linked reads.",
+    description:
+      "Linked reads carry the barcode of the long molecule they came from, so two contigs whose ends share many barcodes probably sat on the same molecule and belong next to each other. ARCS counts those shared barcodes and builds a graph of the contigs from them, then hands the graph to LINKS to lay out the scaffolds. The step uses the k-mer mode, which reads the barcoded reads directly and needs no alignment. Give the contigs as the sample and the linked reads as the extra input.",
+    inputs: ["fasta"],
+    outputs: ["fasta"],
+    extraInputs: [{ label: "Linked reads with their barcodes", formats: ["linked-reads", "fastq"] }],
+    install: {
+      conda: "conda install -c conda-forge -c bioconda arcs links make",
+      docker: "docker pull quay.io/biocontainers/arcs:<tag>",
+      source: "https://github.com/bcgsc/arcs",
+    },
+    command:
+      "cp {in} arcs_draft.fasta && zcat -f {ref} | gzip -c > arcs_reads.fq.gz && rm -f arcs_draft_*.scaffolds.fa && arcs-make arks draft=arcs_draft reads=arcs_reads t={threads} j=0.55 k_arks=30 c=3 l=3 && cp arcs_draft_*.scaffolds.fa {out}",
+    license: "GPL-3.0",
+    language: "C++",
+    homepage: "https://github.com/bcgsc/ARCS/",
+    citation: "Yeo S. et al. (2018) ARCS: scaffolding genome drafts with linked reads. Bioinformatics 34(5):725-731.",
+    popularity: 66,
+  },
+  {
+    id: "binsanity",
+    name: "BinSanity",
+    dataTypes: ["Metagenomics"],
+    category: "Clustering",
+    summary: "Groups the contigs of a metagenome into genomes using their coverage.",
+    description:
+      "Contigs that belong to the same organism rise and fall together from sample to sample, because they are present in the same number of copies. BinSanity clusters contigs on that coverage alone, with a method that does not need to be told how many genomes to expect. Give the contigs as the sample and a table of their coverage as the extra input, one column per sample. How strongly it lumps is a setting: raise it when one genome comes out in several bins, lower it when two organisms end up together.",
+    inputs: ["fasta"],
+    outputs: ["tsv"],
+    extraInputs: [{ label: "Coverage of each contig, one column per sample", formats: ["tsv"] }],
+    install: {
+      conda: "conda install -c conda-forge -c bioconda binsanity",
+      docker: "docker pull quay.io/biocontainers/binsanity:<tag>",
+      source: "https://github.com/edgraham/BinSanity",
+    },
+    settings: [{ setting: BIN_PREFERENCE, text: "{value}" }],
+    command:
+      "rm -rf binsanity_in binsanity_out && mkdir binsanity_in && cp {in} binsanity_in/contigs.fa && tail -n +2 {ref} > binsanity_coverage.txt && Binsanity -f binsanity_in -l contigs.fa -c binsanity_coverage.txt -p -{set.binPreference} -o binsanity_out && awk 'BEGIN { OFS = \"\\t\"; print \"contig\", \"bin\" } FNR == 1 { name = FILENAME; sub(/.*\\//, \"\", name); sub(/\\.fna$/, \"\", name) } /^>/ { print substr($1, 2), name }' binsanity_out/*.fna > {out}",
+    license: "GPL-3.0",
+    language: "Python",
+    homepage: "https://github.com/edgraham/BinSanity",
+    citation: "Graham E.D. et al. (2017) BinSanity: unsupervised clustering of environmental microbial assemblies using coverage and affinity propagation. PeerJ 5:e3035.",
+    popularity: 64,
+  },
+  {
+    id: "lrgapcloser",
+    name: "LR_Gapcloser",
+    dataTypes: ["DNA"],
+    category: "Genome assembly",
+    summary: "Fills the gaps of a scaffold with the long reads that cross them.",
+    description:
+      "A scaffold holds stretches of N where the assembler knew two contigs were linked but not what lay between. LR_Gapcloser aligns long reads across each gap, picks the reads whose ends sit cleanly on both sides, and writes the piece they carry into the gap. The filled sequence comes from the reads themselves, so it inherits their errors, and it may also rewrite a few hundred bases beside the gap: polish the assembly afterwards with short reads if you need per-base accuracy. Give the scaffold as the sample and the long reads as the extra input.",
+    inputs: ["fasta"],
+    outputs: ["fasta"],
+    extraInputs: [{ label: "Long reads", formats: ["fasta"] }],
+    install: {
+      conda: "conda install -c conda-forge -c bioconda lr_gapcloser",
+      docker: "docker pull quay.io/biocontainers/lr_gapcloser:<tag>",
+      source: "https://github.com/CAFS-bioinformatics/LR_Gapcloser",
+    },
+    settings: [{ setting: LONG_READ_PLATFORM, text: "{value}" }],
+    command:
+      "cp {in} lrgapcloser_scaffold.fa && cp {ref} lrgapcloser_reads.fa && rm -rf lrgapcloser_out && bash \"$(command -v LR_Gapcloser.sh)\" -i lrgapcloser_scaffold.fa -l lrgapcloser_reads.fa -s {set.longReadPlatform} -t {threads} -r 2 -o lrgapcloser_out && cp \"$(ls -d lrgapcloser_out/iteration-*/gapclosed.fasta | tail -1)\" {out}",
+    license: "GPL-3.0-or-later",
+    language: "Perl",
+    homepage: "https://github.com/CAFS-bioinformatics/LR_Gapcloser",
+    citation: "Xu G.C. et al. (2019) LR_Gapcloser: a tiling path-based gap closer that uses long reads to complete genome assembly. GigaScience 8(1):giy157.",
+    popularity: 62,
+  },
+  {
+    id: "tassel",
+    name: "TASSEL",
+    dataTypes: ["DNA"],
+    category: "Genetic mapping",
+    summary: "Tests every marker of a population against a measured trait.",
+    description:
+      "TASSEL runs an association study: for each marker it fits a model of the trait against the genotypes and reports how unlikely the fit would be by chance and how much of the trait's variation the marker explains. The step uses the general linear model, which suits a population with little structure; with structure, add the principal components or a kinship matrix as covariates before trusting the ranking. Give the variants as the sample and a table of the traits as the extra input, its first column naming the samples. Thousands of markers are tested at once, so judge a marker against a corrected threshold, not against 0.05.",
+    inputs: ["vcf"],
+    outputs: ["tsv"],
+    reportOnly: true,
+    extraInputs: [{ label: "Table of the traits of each sample", formats: ["tsv", "csv"] }],
+    install: {
+      conda: "conda install -c conda-forge -c bioconda tassel",
+      docker: "docker pull quay.io/biocontainers/tassel:<tag>",
+      source: "https://www.maizegenetics.net/tassel",
+    },
+    command:
+      "python3 write_tassel_phenotype.py {ref} tassel_phenotype.txt && run_pipeline.pl -Xmx6g -fork1 -vcf {in} -fork2 -importGuess tassel_phenotype.txt -combine3 -input1 -input2 -intersect -glm -export tassel_glm -runfork1 -runfork2 && cp tassel_glm1.txt {out}",
+    script: { name: "write_tassel_phenotype.py", code: `
+# TASSEL reads a phenotype file with two header lines of its own; the builder passes a plain
+# table whose first column names the samples and whose other columns hold one trait each.
+import csv
+import sys
+
+source, output = sys.argv[1:3]
+with open(source, newline="") as handle:
+    sniff = handle.read(4096)
+    handle.seek(0)
+    delimiter = "\\t" if sniff.count("\\t") >= sniff.count(",") else ","
+    rows = list(csv.reader(handle, delimiter=delimiter))
+header, body = rows[0], [r for r in rows[1:] if r and r[0].strip()]
+traits = header[1:]
+with open(output, "w") as handle:
+    handle.write("<Phenotype>\\n")
+    handle.write("taxa\\t" + "\\t".join("data" for _ in traits) + "\\n")
+    handle.write("Taxa\\t" + "\\t".join(traits) + "\\n")
+    for row in body:
+        handle.write("\\t".join([row[0]] + [c if c.strip() else "NaN" for c in row[1:]]) + "\\n")
+print("samples:", len(body), "traits:", len(traits), file=sys.stderr)
+` },
+    license: "LGPL V2.1",
+    language: "Java",
+    homepage: "http://www.maizegenetics.net/tassel",
+    citation: "Bradbury P.J. et al. (2007) TASSEL: software for association mapping of complex traits in diverse samples. Bioinformatics 23(19):2633-2635.",
+    popularity: 78,
+  },
+  {
+    id: "mmvec",
+    name: "mmvec",
+    dataTypes: ["Metagenomics"],
+    category: "Functional analysis",
+    summary: "Finds which microbes go with which metabolites across many samples.",
+    description:
+      "Microbes and metabolites measured on the same samples are both compositional, so a plain correlation between them invents relationships that are not there. mmvec instead learns, from the samples, how much each microbe raises the chance of seeing each metabolite, and ranks every pair by that. Give the microbe table as the sample and the metabolite table as the extra input, one line per feature and one column per sample, with the same sample names in both. It needs tens of samples at the very least, and the ranking is a lead to test, not a proof that one makes the other.",
+    inputs: ["tsv"],
+    outputs: ["tsv"],
+    reportOnly: true,
+    extraInputs: [{ label: "Metabolite table, one column per sample", formats: ["tsv", "expression-matrix"] }],
+    install: {
+      conda: "conda install -c conda-forge -c bioconda mmvec",
+      docker: "docker pull quay.io/biocontainers/mmvec:<tag>",
+      source: "https://github.com/biocore/mmvec",
+    },
+    settings: [{ setting: MMVEC_EPOCHS, text: "{value}" }],
+    command:
+      "python3 run_mmvec.py {in} {ref} {out} {set.mmvecEpochs}",
+    script: { name: "run_mmvec.py", code: `
+# mmvec reads two BIOM tables; the builder passes two plain tables, one line per feature and
+# one column per sample. This writes the BIOM files, trains the model, and returns the
+# strength of every microbe-metabolite pair, strongest first.
+import subprocess
+import sys
+
+import biom
+import h5py
+import numpy as np
+import pandas as pd
+
+microbes, metabolites, output, epochs = sys.argv[1:5]
+
+
+def read_table(path):
+    frame = pd.read_csv(path, sep="\\t", index_col=0)
+    return frame.loc[:, ~frame.columns.str.startswith("#")]
+
+
+microbe_frame = read_table(microbes)
+metabolite_frame = read_table(metabolites)
+shared = [s for s in microbe_frame.columns if s in metabolite_frame.columns]
+if len(shared) < 10:
+    sys.exit("The two tables share only %d samples; mmvec needs tens of them." % len(shared))
+microbe_frame = microbe_frame[shared]
+metabolite_frame = metabolite_frame[shared]
+for frame, name in ((microbe_frame, "mmvec_microbes.biom"), (metabolite_frame, "mmvec_metabolites.biom")):
+    table = biom.Table(frame.values, list(frame.index), list(frame.columns))
+    with h5py.File(name, "w") as handle:
+        table.to_hdf5(handle, "pipeomics")
+held = max(10, len(shared) // 10)
+pd.DataFrame({"#SampleID": shared,
+              "set": ["Train"] * (len(shared) - held) + ["Test"] * held}
+             ).set_index("#SampleID").to_csv("mmvec_metadata.tsv", sep="\\t")
+subprocess.run(["mmvec", "paired-omics",
+                "--microbe-file", "mmvec_microbes.biom",
+                "--metabolite-file", "mmvec_metabolites.biom",
+                "--metadata-file", "mmvec_metadata.tsv",
+                "--training-column", "set",
+                "--epochs", str(int(epochs)),
+                "--latent-dim", "3",
+                "--learning-rate", "1e-3",
+                "--summary-dir", "mmvec_summary",
+                "--ranks-file", "mmvec_ranks.tsv"], check=True)
+ranks = pd.read_csv("mmvec_ranks.tsv", sep="\\t", index_col=0)
+pairs = ranks.stack().reset_index()
+pairs.columns = ["metabolite", "microbe", "score"]
+pairs = pairs[["microbe", "metabolite", "score"]].sort_values("score", ascending=False)
+pairs.to_csv(output, sep="\\t", index=False, float_format="%.4f")
+print("pairs:", len(pairs), "samples:", len(shared), file=sys.stderr)
+` },
+    license: "BSD-3-Clause",
+    language: "Python",
+    homepage: "https://github.com/biocore/mmvec",
+    citation: "Morton J.T. et al. (2019) Learning representations of microbe-metabolite interactions. Nature Methods 16(12):1306-1314.",
+    popularity: 65,
+  },
+  {
+    id: "platon",
+    name: "Platon",
+    dataTypes: ["DNA"],
+    category: "Annotation",
+    summary: "Tells the plasmid contigs of a draft assembly from the chromosomal ones.",
+    description:
+      "A short-read assembly of a bacterium mixes the chromosome and its plasmids in one pile of contigs, and plasmids are where resistance and virulence genes usually travel. Platon scores each contig by how often its proteins are found on plasmids rather than on chromosomes, then checks the contigs it is unsure about for the marks of a plasmid: a replication or mobilisation gene, an origin of transfer, a circular shape. It writes the plasmid contigs on their own and a table describing every contig. Its database is downloaded once, and takes about three gigabytes.",
+    inputs: ["fasta"],
+    outputs: ["fasta", "tsv"],
+    install: {
+      conda: "conda install -c conda-forge -c bioconda platon",
+      docker: "docker pull quay.io/biocontainers/platon:<tag>",
+      source: "https://github.com/oschwengers/platon",
+    },
+    prepare: "get_database platon platon_db download https://zenodo.org/records/4066768/files/db.tar.gz",
+    command:
+      "rm -rf platon_out && platon --db {shared}platon_db/db --threads {threads} --prefix platon --output platon_out {in} && cp platon_out/platon.plasmid.fasta plasmid_contigs.fasta && cp platon_out/platon.tsv platon_table.tsv",
+    outputFiles: { fasta: "plasmid_contigs.fasta", tsv: "platon_table.tsv" },
+    license: "GPL-3.0",
+    language: "Python",
+    homepage: "https://github.com/oschwengers/platon",
+    citation: "Schwengers O. et al. (2020) Platon: identification and characterization of bacterial plasmid contigs in short-read draft assemblies exploiting protein sequence-based replicon distribution scores. Microbial Genomics 6(10):mgen000398.",
+    popularity: 63,
   },
 ];
