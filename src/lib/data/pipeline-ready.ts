@@ -536,6 +536,18 @@ export const PIPELINE_READY: Record<string, { testedOn: string; version: string 
   rgreat: { testedOn: "2026-12-28", version: "2.12.2" },
   immunedeconv: { testedOn: "2026-12-28", version: "2.1.0" },
   pwmenrich: { testedOn: "2026-12-28", version: "4.46.0" },
+  // Lot 16 of the complete records (2026-12-28)
+  podkat: { testedOn: "2026-12-28", version: "1.40.0" },
+  pics: { testedOn: "2026-12-28", version: "2.52.0" },
+  diffhic: { testedOn: "2026-12-28", version: "1.40.0" },
+  traser: { testedOn: "2026-12-28", version: "1.38.0" },
+  motifstack: { testedOn: "2026-12-28", version: "1.52.0" },
+  destiny: { testedOn: "2026-12-28", version: "3.22.0" },
+  baynorm: { testedOn: "2026-12-28", version: "1.26.0" },
+  switchbox: { testedOn: "2026-12-28", version: "1.24.0" },
+  bbcanalyzer: { testedOn: "2026-12-28", version: "1.38.0" },
+  genomicinteractions: { testedOn: "2026-12-28", version: "1.42.0" },
+  metacoder: { testedOn: "2026-12-28", version: "0.3.9" },
 };
 
 export function isPipelineReady(id: string): boolean {

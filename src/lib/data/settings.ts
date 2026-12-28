@@ -1116,3 +1116,48 @@ export const DECONV_METHOD: Setting = {
   ],
   default: "quantiseq",
 };
+
+export const RARE_WINDOW: Setting = {
+  id: "rareWindow",
+  kind: "size",
+  label: "Width of the windows tested",
+  help: "The rare variants are gathered in windows of this width and each window is tested as a whole. Take 10k to scan a genome and 5k when the regions of interest are short.",
+  required: true,
+  default: "10k",
+};
+
+export const CAPTURE_EFFICIENCY: Setting = {
+  id: "captureEfficiency",
+  kind: "choice",
+  label: "Mean capture efficiency of the cells",
+  help: "The share of the molecules of a cell that ended up in the library. Full-length protocols reach about 0.2, droplet protocols about 0.05. The value only sets the average: the efficiency of each cell is read from its own total.",
+  options: [
+    { value: "0.05", label: "0.05 (droplets)" },
+    { value: "0.1", label: "0.1" },
+    { value: "0.2", label: "0.2 (full length)" },
+  ],
+  default: "0.1",
+};
+
+export const GENE_PAIRS: Setting = {
+  id: "genePairs",
+  kind: "number",
+  label: "Number of gene pairs in the classifier",
+  help: "The classifier votes with this many pairs of genes, each pair saying which of its two genes is the higher. Few pairs keep it readable and hard to overfit.",
+  min: 1,
+  max: 25,
+  default: "5",
+};
+
+export const TRAIT_TEST: Setting = {
+  id: "traitTest",
+  kind: "choice",
+  label: "Test used on each trait",
+  help: "Each trait is tested for being over-represented in the regions given. The binomial test is the default; Fisher is safer when a trait has very few variants in the catalogue.",
+  options: [
+    { value: "binomial", label: "Binomial" },
+    { value: "fisher", label: "Fisher" },
+    { value: "chisq", label: "Chi squared" },
+  ],
+  default: "binomial",
+};

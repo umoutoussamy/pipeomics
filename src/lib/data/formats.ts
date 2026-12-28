@@ -753,4 +753,16 @@ export const formats: Format[] = [
     example:
       "chr1\t1034\t+\t12\t3\tCG\tCGA\nchr1\t1035\t-\t10\t5\tCG\tCGT\nchr1\t1192\t+\t1\t19\tCHH\tCAA",
   },
+  {
+    id: "bedpe",
+    name: "BEDPE",
+    fullName: "Paired intervals, two regions per line",
+    extensions: [".bedpe", ".bedpe.gz"],
+    binary: false,
+    summary: "Two regions on one line, which is how a contact or a rearrangement is written.",
+    description:
+      "A plain table where each line holds two intervals instead of one: chromosome, start and end of the first end, then the same three columns for the second end, then an optional name, score and the two strands. It is what tools write when the thing to record joins two places of the genome, such as a chromatin contact, a read pair, or the two ends of a rearrangement. Positions are counted from zero and the end is left out, like BED.",
+    example:
+      "chr1\t10000\t12000\tchr1\t240000\t242000\tpair1\t34\t+\t-\nchr1\t50000\t52000\tchr2\t770000\t772000\tpair2\t12\t+\t+",
+  },
 ];
