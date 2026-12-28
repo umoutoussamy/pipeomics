@@ -154,4 +154,8 @@ export interface PipelineTemplate extends TemplateLine {
   dataType: DataType;
   summary: string;
   input: string;
+  /** What came out when the whole script was run on data with a known answer. */
+  tested?: string;
+  /** The publications that describe this kind of analysis. */
+  basedOn?: { title: string; doi: string }[];
 }

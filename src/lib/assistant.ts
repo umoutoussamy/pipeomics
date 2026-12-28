@@ -71,16 +71,20 @@ interface Rule {
   then: { if?: RegExp; id: string | Record<Reads, string> }[];
 }
 
+/** Several questions at once: a pipeline in branches answers them. */
+const COMPLETE = /\bcomplete\b|\bfull\b|everything|all in one|at once|tout en un|\bcomplet\b|d.un coup|\bbranch/;
+
 /** From the most precise question to the widest. */
 const RULES: Rule[] = [
   { when: /splic|epissage|\bexons?\b|isoform/, then: [{ id: "rnaseq-splicing" }] },
   {
     when: /single.?cell|scrna|\b10x\b|cellules? uniques?|(types?|groups?|clusters?|kinds?) of (\w+ )?cells|cell types?|types? (de )?cellul/,
-    then: [{ if: /seurat/, id: "single-cell-seurat" }, { if: /\btypes?\b|\bkinds?\b|\bname\b|annotat/, id: "single-cell-types" }, { id: "single-cell-groups" }],
+    then: [{ if: COMPLETE, id: "single-cell-complete" }, { if: /seurat/, id: "single-cell-seurat" }, { if: /\btypes?\b|\bkinds?\b|\bname\b|annotat/, id: "single-cell-types" }, { id: "single-cell-groups" }],
   },
   {
     when: /chip.?seq|atac|\bbinds?\b|\bbinding\b|\bbound\b|transcription factor|histone|\bpeaks?\b|facteurs? de transcription|se fixe|fixation/,
     then: [
+      { if: COMPLETE, id: "chipseq-complete" },
       { if: /heat.?map/, id: "chipseq-heatmap" },
       { if: /profile|average|around (the )?(genes|start)/, id: "chipseq-profile" },
       { if: /track|coverage|browser|bigwig|couverture/, id: "chip-coverage" },
@@ -119,7 +123,7 @@ const RULES: Rule[] = [
   },
   {
     when: /mutation|mutat|mutes?\b|variants?\b|\bsnps?\b|\bindels?\b|polymorph|differs? from (a |the |my )?reference/,
-    then: [{ if: /virus|viral|quasispecies/, id: "viral-quasispecies" }, { id: { short: "germline-variants", long: "long-read-snps" } }],
+    then: [{ if: /(virus|viral).*host|host.*(virus|viral)/, id: "viral-diversity" }, { if: /virus|viral|quasispecies/, id: "viral-quasispecies" }, { if: COMPLETE, id: { short: "germline-all-variants", long: "long-read-all-variants" } }, { id: { short: "germline-variants", long: "long-read-snps" } }],
   },
   {
     when: /assembl|de novo|rebuild|reconstru|reconstitu/,
@@ -127,11 +131,12 @@ const RULES: Rule[] = [
   },
   {
     when: /metagenom|microb|\b(bacteria|species|organisms?|fungi)\b.*\b(in|of|from|between)\b|\bin (my |the )?(soil|gut|water|stool)|bacteries|quelles especes|\b16s\b/,
-    then: [{ if: CHANGE, id: "metagenome-differential" }, { id: "metagenome-profile" }],
+    then: [{ if: COMPLETE, id: "metagenome-complete" }, { if: CHANGE, id: "metagenome-differential" }, { id: "metagenome-profile" }],
   },
   {
     when: /\brna\b|rna.?seq|\barn\b|express|transcript|\bgenes?\b.*(chang|differ|condition|treat|trait|volcano|heat.?map|pathway)|(chang|differ).*\bgenes?\b/,
     then: [
+      { if: COMPLETE, id: "rnaseq-complete" },
       { if: /over.?represent|enrich|surrepresent/, id: "rnaseq-enrichment" },
       { if: /pathways?|voies?\b/, id: "rnaseq-pathways" },
       { if: /ontology|\bgo terms?\b|functions?\b|fonctions?\b/, id: "rnaseq-functions" },
