@@ -49,6 +49,7 @@ import {
   MOTIF_P_VALUE,
   MOTIF_WIDTH,
   MUTATION_RATE,
+  NUMBERING_SCHEME,
   ORGANISM,
   OUTGROUP,
   PATTERN,
@@ -64,9 +65,14 @@ import {
   REQUIRED_GENOME_SIZE,
   RESOLUTION,
   SAMPLE_SEX,
+  SAMPLING_PROBABILITY,
   SEURAT_RESOLUTION,
   STRAIN_COUNT,
   STRAND,
+  SUBMISSION_PROJECT,
+  SUBMITTED_SPECIES,
+  SUBMITTED_STRAIN,
+  TAXONOMIC_DIVISION,
   TMT_KIT,
   TRNA_ORGANISM,
   VARIANT_FREQUENCY,
@@ -9976,6 +9982,499 @@ result.astype(int).to_csv(sys.argv[3], sep="\\t")
     language: "Python",
     homepage: "https://github.com/MargoSolo/gene-tidy",
     citation: "No article: cite the archived software, Zenodo, doi:10.5281/zenodo.22285392.",
+    popularity: 0,
+  },
+  {
+    id: "ldsc",
+    name: "LDSC",
+    dataTypes: ["DNA"],
+    category: "Population genetics",
+    summary: "Measures the share of a trait explained by all the common variants.",
+    description:
+      "A genome-wide association study gives one score per variant. LDSC compares those scores with the number of neighbours each variant carries along: real heritability makes the scores grow with that number, while a bias of the study raises every score at once. The step reads the genotypes you give, counts the neighbours in windows of 1,000 kb, then estimates the heritability on the scale the trait was measured on. The summary statistics need the columns SNP, A1, A2, N and Z. The reference genotypes must come from the same population as the study, and a thousand people are a minimum.",
+    inputs: ["tsv"],
+    outputs: ["tsv"],
+    extraInputs: [{ label: "Reference genotypes of the same population", formats: ["vcf"] }],
+    install: {
+      conda: "conda install -c conda-forge -c bioconda ldsc plink",
+      docker: "docker pull quay.io/biocontainers/ldsc:<tag>",
+      source: "https://github.com/bulik/ldsc",
+    },
+    command:
+      "plink --vcf {ref} --make-bed --double-id --allow-extra-chr --out ldsc_ref > plink.log && ldsc.py --bfile ldsc_ref --l2 --ld-wind-kb 1000 --out ldsc_ref --yes-really > ldsc_l2.log 2>&1 && ldsc.py --h2 {in} --ref-ld ldsc_ref --w-ld ldsc_ref --out ldsc_h2 > /dev/null 2>&1 && awk -F\": \" 'BEGIN { OFS = \"\\t\"; print \"measure\", \"value\", \"standard_error\" } $1 ~ /^(Total Observed scale h2|Lambda GC|Mean Chi\\^2|Intercept|Ratio)$/ { value = $2; error = \"\"; if (match(value, / \\(/)) { error = substr(value, RSTART + 2); sub(/\\)$/, \"\", error); value = substr(value, 1, RSTART - 1) } print $1, value, error }' ldsc_h2.log > {out}",
+    license: "GPL-3.0",
+    language: "Python",
+    homepage: "https://github.com/bulik/ldsc",
+    citation: "Bulik-Sullivan B.K. et al. (2015) LD Score regression distinguishes confounding from polygenicity in genome-wide association studies. Nature Genetics 47(3):291-295.",
+    popularity: 2932,
+  },
+  {
+    id: "rappas",
+    name: "RAPPAS",
+    dataTypes: ["DNA", "Metagenomics"],
+    category: "Phylogenetics",
+    summary: "Hangs new sequences on a reference tree without aligning them.",
+    description:
+      "RAPPAS first turns the reference alignment and its tree into a collection of k-mers, each one with the branches it suits. Placing a sequence then only means reading its k-mers, so the queries are never aligned and millions of reads can be placed. The step builds the collection with PhyML, places the queries, and writes a jplace file: for each query the branches it could hang from, each with a weight. Building the collection is the long part, and the tree must be the one the alignment was built from.",
+    inputs: ["fasta"],
+    outputs: ["jplace"],
+    extraInputs: [{ label: "Reference alignment", formats: ["msa", "fasta"] }, { label: "Reference tree", formats: ["newick"] }],
+    install: {
+      conda: "conda install -c conda-forge -c bioconda rappas phyml \"openjdk<22\"",
+      docker: "docker pull quay.io/biocontainers/rappas:<tag>",
+      source: "https://github.com/phylo42/RAPPAS",
+    },
+    command:
+      "rm -rf rappas_db rappas_out && mkdir -p rappas_db rappas_out && rappas -p b -s nucl -b \"$(command -v phyml)\" -w rappas_db -r {ref} -t {annot} --use_unrooted && rappas -p p -d rappas_db/DB*.union -q {in} -w rappas_out && cp rappas_out/placements_*.jplace {out}",
+    license: "GPL3",
+    language: "Java",
+    homepage: "http://www.atgc-montpellier.fr/RAPPAS/",
+    citation: "Linard B. et al. (2019) Rapid alignment-free phylogenetic identification of metagenomic sequences. Bioinformatics 35(18):3303-3312.",
+    popularity: 29,
+  },
+  {
+    id: "ngsep",
+    name: "NGSEP",
+    dataTypes: ["DNA"],
+    category: "Variant calling",
+    summary: "Calls the variants of one sample, from reads of any kind.",
+    description:
+      "NGSEP gathers in one program what a variant study needs: it calls substitutions and short insertions and deletions from an alignment, and also looks for repeats and copy number changes. It was written for crops and reads whatever protocol gave the reads, whole genomes as well as the reduced representations used in plant breeding. The step calls the variants of a single sample. Give the same reference the reads were aligned to.",
+    inputs: ["bam"],
+    outputs: ["vcf"],
+    extraInputs: [{ label: "Reference genome", formats: ["fasta"] }],
+    install: {
+      conda: "conda install -c conda-forge -c bioconda ngsep \"openjdk=17\" samtools",
+      docker: "docker pull quay.io/biocontainers/ngsep:<tag>",
+      source: "https://github.com/NGSEP/NGSEPcore",
+    },
+    command:
+      "samtools index -@ {threads} {in} && samtools faidx {ref} && ngsep SingleSampleVariantsDetector -r {ref} -i {in} -sampleId {sample} -o ngsep_out && cp ngsep_out.vcf {out}",
+    license: "GPL-3",
+    language: "Java",
+    homepage: "http://ngsep.sf.net",
+    citation: "Tello D. et al. (2019) NGSEP3: accurate variant calling across species and sequencing protocols. Bioinformatics 35(22):4716-4723.",
+    popularity: 48,
+  },
+  {
+    id: "sccaller",
+    name: "SCcaller",
+    dataTypes: ["DNA"],
+    category: "Variant calling",
+    summary: "Calls the variants of a single cell, despite the uneven amplification.",
+    description:
+      "The DNA of one cell has to be copied before sequencing, and the two copies of a chromosome are never copied equally well, so a real heterozygous position can look homozygous and an error can look like a variant. SCcaller learns that imbalance along the genome from positions already known to be heterozygous, then judges every other position against it. Give those known positions as a VCF, from the bulk sample of the same person. The result holds every variant of the cell, judged against that imbalance. Saying which ones are somatic, that is present in this cell alone, asks for the alignment of the bulk sample as well, which this step does not pass, so the column SO is not written.",
+    inputs: ["bam"],
+    outputs: ["vcf"],
+    extraInputs: [{ label: "Reference genome", formats: ["fasta"] }, { label: "Heterozygous positions of the bulk sample", formats: ["vcf"] }],
+    install: {
+      conda: "conda install -c conda-forge -c bioconda sccaller samtools",
+      docker: "docker pull quay.io/biocontainers/sccaller:<tag>",
+      source: "https://github.com/biosinodx/SCcaller/",
+    },
+    command:
+      "samtools index -@ {threads} {in} && samtools faidx {ref} && sccaller -b {in} -f {ref} -s {annot} -t hsnp -n {threads} -o {out}",
+    license: "GPL-3",
+    language: "Python",
+    homepage: "https://github.com/biosinodx/SCcaller/",
+    citation: "Dong X. et al. (2017) Accurate identification of single-nucleotide variants in whole-genome-amplified single cells. Nature Methods 14(5):491-493.",
+    popularity: 153,
+  },
+  {
+    id: "vadr",
+    name: "VADR",
+    dataTypes: ["DNA", "RNA"],
+    category: "Genome annotation",
+    summary: "Annotates viral genomes and checks them as GenBank would.",
+    description:
+      "VADR aligns each sequence to the reference model of its virus, carries the annotation of the reference over to it, then raises an alert for everything that looks wrong: a coding sequence whose length is not a multiple of three, a stop codon in the middle of a gene, a region too different from the model. GenBank uses it to accept or refuse a submission, so running it first shows what would be refused. The package ships the SARS-CoV-2 model only; the models of the other viruses are built with v-build.pl or downloaded from the NCBI.",
+    inputs: ["fasta"],
+    outputs: ["tsv"],
+    install: {
+      conda: "conda install -c conda-forge -c bioconda vadr",
+      docker: "docker pull quay.io/biocontainers/vadr:<tag>",
+      source: "https://github.com/ncbi/vadr",
+    },
+    command:
+      "for FILE in \"$CONDA_PREFIX\"/etc/conda/activate.d/perl-bio-easel.sh \"$CONDA_PREFIX\"/etc/conda/activate.d/sequip-perl5lib.sh \"$CONDA_PREFIX\"/etc/conda/activate.d/vadr.sh; do . \"$FILE\"; done && rm -rf vadr_out && cp {in} vadr_in.fa && v-annotate.pl -f --split --cpu {threads} --glsearch -s -r --mkey sarscov2 vadr_in.fa vadr_out && python3 vadr_table.py vadr_out {out}",
+    script: { name: "vadr_table.py", code: `
+# Gathers the per-sequence summary and the alerts of VADR into one table.
+import csv
+import glob
+import os
+import sys
+
+folder = sys.argv[1]
+
+
+def rows(path):
+    for line in open(path):
+        if not line.startswith("#"):
+            fields = line.split()
+            if fields:
+                yield fields
+
+
+summary = glob.glob(os.path.join(folder, "*.vadr.sqa"))
+if not summary:
+    sys.exit("VADR wrote no summary file in " + folder)
+alerts = {}
+for fields in rows(summary[0].replace(".sqa", ".alt")):
+    # index, sequence, model, feature type, feature name, feature index, code, fail, description...
+    alerts.setdefault(fields[1], []).append(fields[6] + ("" if fields[7] == "yes" else " (not fatal)"))
+with open(sys.argv[2], "w", newline="") as handle:
+    writer = csv.writer(handle, delimiter="\\t", lineterminator="\\n")
+    writer.writerow(["sequence", "length", "verdict", "model", "group", "subgroup", "features", "alerts"])
+    for fields in rows(summary[0]):
+        name = fields[1]
+        marks = alerts.get(name, [])
+        if fields[-1] != "-":
+            marks = marks + [fields[-1].split("(")[0]]
+        writer.writerow([name, fields[2], fields[3].lower(), fields[5], fields[6], fields[7],
+                         fields[8] if fields[8] != "-" else "0", ", ".join(sorted(set(marks)))])
+` },
+    license: "Public domain",
+    language: "Perl",
+    homepage: "https://github.com/nawrockie/vadr",
+    citation: "Schäffer A.A. et al. (2020) VADR: validation and annotation of virus sequence submissions to GenBank. BMC Bioinformatics 21(1):211.",
+    popularity: 51,
+  },
+  {
+    id: "rnasamba",
+    name: "RNAsamba",
+    dataTypes: ["RNA"],
+    category: "Gene finding",
+    summary: "Says whether an RNA codes for a protein.",
+    description:
+      "RNAsamba reads a transcript twice, as letters and as the protein its longest open reading frame would give, and a neural network trained on known transcripts turns the two readings into one score between 0 and 1. It was made to sort the transcripts of an assembly into coding and long non-coding. The step uses the model trained on full-length human and mouse transcripts, so a fragment, or a species far from a vertebrate, is less well judged.",
+    inputs: ["fasta"],
+    outputs: ["tsv"],
+    install: {
+      conda: "conda install -c conda-forge -c bioconda rnasamba \"h5py<3\"",
+      docker: "docker pull quay.io/biocontainers/rnasamba:<tag>",
+      source: "https://rnasamba.lge.ibi.unicamp.br/",
+    },
+    prepare: "get_database rnasamba rnasamba_model download https://raw.githubusercontent.com/apcamargo/RNAsamba/master/data/full_length_weights.hdf5",
+    command:
+      "rnasamba classify {out} {in} {shared}rnasamba_model/full_length_weights.hdf5",
+    license: "GPL-3",
+    language: "Python",
+    homepage: "https://rnasamba.lge.ibi.unicamp.br/",
+    citation: "Camargo A.P. et al. (2020) RNAsamba: neural network-based assessment of the protein-coding potential of RNA sequences. NAR Genomics and Bioinformatics 2(1):lqz024.",
+    popularity: 64,
+  },
+  {
+    id: "pybdei",
+    name: "PyBDEI",
+    dataTypes: ["DNA", "RNA"],
+    category: "Phylogenetics",
+    summary: "Estimates how fast an epidemic spread, from a tree of its cases.",
+    description:
+      "A tree built from the sequences of an epidemic keeps the trace of its spread. PyBDEI fits to that tree a birth-death model with an exposed state, where someone infected is not infectious at once: it gives the time to become infectious, the time one stays infectious, the reproduction number, and a confidence interval for each. The tree must be rooted and dated, in time units. One of the parameters has to be fixed: the step fixes the share of the cases that were sequenced.",
+    inputs: ["newick"],
+    outputs: ["tsv"],
+    install: {
+      conda: "conda install -c conda-forge -c bioconda pybdei",
+      docker: "docker pull quay.io/biocontainers/pybdei:<tag>",
+      source: "https://github.com/evolbioinfo/BDEI",
+    },
+    settings: [{ setting: SAMPLING_PROBABILITY, text: "{value}" }],
+    command:
+      "bdei_infer --nwk {in} --p {set.samplingProbability} -c 100 -t {threads} --log {out}",
+    license: "LGPL-2.1-or-later",
+    language: "Python, C++",
+    homepage: "https://github.com/evolbioinfo/BDEI",
+    citation: "Zhukova A. et al. (2023) Fast and Accurate Maximum-Likelihood Estimation of Multi-Type Birth-Death Epidemiological Models from Phylogenetic Trees. Systematic Biology 72(6):1387-1402.",
+    popularity: 0,
+  },
+  {
+    id: "mapdia",
+    name: "mapDIA",
+    dataTypes: ["Proteins"],
+    category: "Differential expression",
+    summary: "Finds the proteins that change, from the fragments measured in DIA.",
+    description:
+      "In data-independent acquisition every peptide is measured through several of its fragments, and the fragments of one peptide should move together. mapDIA uses that: it drops the fragments that disagree with the others, normalises the samples, then tests each protein with a model that works with few replicates. The result gives a fold change, a score and an estimated share of errors for each protein. Give a table with the columns Protein, Peptide and Fragment and then one column per sample, and a sample sheet that tells the conditions apart. Each condition is compared with the first one of the sheet.",
+    inputs: ["tsv"],
+    outputs: ["tsv"],
+    extraInputs: [{ label: "Sample sheet with the condition of each sample", formats: ["tsv"] }],
+    install: {
+      conda: "conda install -c conda-forge -c bioconda mapdia",
+      docker: "docker pull quay.io/biocontainers/mapdia:<tag>",
+      source: "http://sourceforge.net/projects/mapdia/",
+    },
+    command:
+      "python3 mapdia_input.py {in} {ref} mapdia_in.txt mapdia_data.tsv && mapDIA mapdia_in.txt && cp analysis_output.txt {out}",
+    script: { name: "mapdia_input.py", code: `
+# Writes the table and the parameter file that mapDIA reads, from a table of fragment
+# intensities and a sample sheet. Usage: mapdia_input.py table sheet parameters data
+import csv
+import sys
+
+KEYS = ("Protein", "Peptide", "Fragment")
+table = list(csv.reader(open(sys.argv[1]), delimiter="\\t"))
+header = table[0]
+if header[:3] != list(KEYS):
+    sys.exit("The first three columns must be " + ", ".join(KEYS) + ", then one column per sample.")
+sheet = list(csv.DictReader(open(sys.argv[2]), delimiter="\\t"))
+if not sheet or "sample" not in sheet[0] or "condition" not in sheet[0]:
+    sys.exit("The sample sheet needs the columns sample and condition.")
+missing = [row["sample"] for row in sheet if row["sample"] not in header]
+if missing:
+    sys.exit("These samples are not among the columns of the table: " + ", ".join(missing))
+conditions = list(dict.fromkeys(row["condition"] for row in sheet))
+if len(conditions) < 2:
+    sys.exit("mapDIA compares conditions: the sheet holds only " + conditions[0] + ".")
+order, sizes = [], []
+for condition in conditions:
+    names = [row["sample"] for row in sheet if row["condition"] == condition]
+    order += names
+    sizes.append(len(names))
+if min(sizes) < 2:
+    sys.exit("Every condition needs at least two samples: " + str(dict(zip(conditions, sizes))))
+columns = [header.index(name) for name in order]
+with open(sys.argv[4], "w", newline="") as handle:
+    writer = csv.writer(handle, delimiter="\\t", lineterminator="\\n")
+    writer.writerow(list(KEYS) + order)
+    for row in table[1:]:
+        if row:
+            writer.writerow(row[:3] + [row[index] for index in columns])
+# Each condition is compared with the first one, which mapDIA writes as the denominator.
+contrast = ["-" if column == row else ("0" if row == 0 and column > 0 else ("1" if column == 0 and row > 0 else "0"))
+            for row in range(len(conditions)) for column in range(len(conditions))]
+lines = ["FILE=" + sys.argv[4], "LEVEL=3", "EXPERIMENTAL_DESIGN=IndependentDesign",
+         "LABELS=" + " ".join(conditions), "SIZE=" + " ".join(str(size) for size in sizes),
+         "NORMALIZATION=tis", "MIN_CORREL=0.2", "MIN_OBS=" + " ".join("2" for _ in sizes),
+         "MIN_FRAG_PER_PEP=3", "MAX_FRAG_PER_PEP=5", "MIN_PEP_PER_PROT=1", "SDF=2",
+         "MIN_DE=0.01", "MAX_DE=0.99", "CONTRAST="]
+for row in range(len(conditions)):
+    lines.append(" ".join(contrast[row * len(conditions):(row + 1) * len(conditions)]))
+open(sys.argv[3], "w").write("\\n".join(lines) + "\\n")
+` },
+    license: "GPL-3.0",
+    language: "C++",
+    homepage: "http://sourceforge.net/projects/mapdia/.",
+    citation: "Teo G. et al. (2015) mapDIA: Preprocessing and statistical analysis of quantitative proteomics data from data independent acquisition mass spectrometry. Journal of Proteomics 129:108-120.",
+    popularity: 115,
+  },
+  {
+    id: "moff",
+    name: "moFF",
+    dataTypes: ["Proteins"],
+    category: "Quantification",
+    summary: "Measures how much of each identified peptide was there, from the MS1 signal.",
+    description:
+      "A search engine says which peptide a spectrum holds, not how much of it there was. moFF goes back to the MS1 scans, draws the signal of the peptide around the time it was identified, and measures the area of its peak. It also writes the noise and the signal-to-noise ratio of each peak, which is what tells a real measurement from a guess. The step measures the peptides of one run, without matching them between runs. Keep the mzML file, because the intensities are read from it and not from the table.",
+    inputs: ["mzml"],
+    outputs: ["tsv"],
+    extraInputs: [{ label: "Identified spectra of this run", formats: ["identified-spectra", "tsv"] }],
+    install: {
+      conda: "conda install -c conda-forge -c bioconda moff",
+      docker: "docker pull quay.io/biocontainers/moff:<tag>",
+      source: "https://github.com/compomics/moFF",
+    },
+    settings: [{ setting: QUANT_TOLERANCE, text: "{value}" }],
+    command:
+      "python3 moff_prepare.py {ref} moff_list.txt && rm -rf moff_out && moff_all.py --tsv_list moff_list.txt --raw_list {in} --mbr off --tol {set.quantTolerance} --loc_out moff_out --peptide_summary > moff.log 2>&1 && cp moff_out/moff_list_moff_result.txt {out}",
+    script: { name: "moff_prepare.py", code: `
+# Turns a table of identified spectra into the peptide list moFF asks for.
+import csv
+import sys
+
+PROTON = 1.00727646
+rows = list(csv.DictReader(open(sys.argv[1]), delimiter="\\t"))
+if not rows or "peptide" not in rows[0]:
+    sys.exit("The table of identified spectra is empty or has no peptide column.")
+with open(sys.argv[2], "w", newline="") as handle:
+    writer = csv.writer(handle, delimiter="\\t", lineterminator="\\n")
+    writer.writerow(["prot", "peptide", "mod_peptide", "rt", "mz", "mass", "charge"])
+    kept = 0
+    for row in rows:
+        if row.get("decoy") in ("1", "true", "TRUE"):
+            continue
+        charge = int(float(row["charge"]))
+        mass = float(row["mass"])
+        bare = "".join(letter for letter in row["peptide"] if letter.isalpha())
+        writer.writerow([row.get("protein") or "NA", bare, "NH2-" + bare + "-COOH",
+                         "%.2f" % float(row["retention_time"]), "%.5f" % ((mass + charge * PROTON) / charge),
+                         "%.5f" % (mass + PROTON), charge])
+        kept += 1
+if not kept:
+    sys.exit("Every line of the table is a decoy.")
+` },
+    license: "Apache 2.0",
+    language: "Python",
+    homepage: "https://github.com/compomics/moFF",
+    citation: "Argentini A. et al. (2016) moFF: a robust and automated approach to extract peptide ion intensities. Nature Methods 13(12):964-966.",
+    popularity: 36,
+  },
+  {
+    id: "comparems2",
+    name: "compareMS2",
+    dataTypes: ["Proteins"],
+    category: "Comparative genomics",
+    summary: "Measures how close two samples are, from their spectra alone.",
+    description:
+      "compareMS2 compares the MS/MS spectra of two samples directly, without identifying any peptide: two spectra of the same mass are compared peak by peak, and the share of the spectra of one sample that find a near twin in the other becomes a distance. It serves to tell species apart, to check that a sample is what it should be, or to build a tree of samples. The step compares every two samples of the run and writes a square table of distances. Compare samples measured with the same method, since the method changes the spectra.",
+    inputs: ["mzml"],
+    outputs: ["distance-matrix"],
+    comparesSamples: true,
+    ungrouped: true,
+    install: {
+      conda: "conda install -c conda-forge -c bioconda comparems2 python",
+      docker: "docker pull quay.io/biocontainers/comparems2:<tag>",
+      source: "https://github.com/524D/compareMS2",
+    },
+    command:
+      "python3 compare_samples.py {in} {out}",
+    script: { name: "compare_samples.py", code: `
+# Compares every two samples with compareMS2 and writes the distances as a square table.
+# A distance of 0 means that the samples share all their spectra, 1 that they share none.
+import base64
+import csv
+import re
+import struct
+import subprocess
+import sys
+
+sheet = list(csv.DictReader(open(sys.argv[1]), delimiter="\\t"))
+files = {}
+for row in sheet:
+    paths = [row[column] for column in row if column.startswith("file") and row[column]]
+    if paths:
+        files[row["sample"]] = paths[0]
+if len(files) < 2:
+    sys.exit("The sample sheet must name at least two samples with their mzML files.")
+
+
+def to_mgf(path, name):
+    """compareMS2 reads MGF. It splits the TITLE line on blanks, so the title needs one."""
+    text = open(path).read()
+    written = 0
+    with open(name + ".mgf", "w") as handle:
+        for number, block in enumerate(re.findall(r"<spectrum [\\s\\S]*?</spectrum>", text)):
+            if 'name="ms level" value="2"' not in block:
+                continue
+            mass = re.search(r'name="selected ion m/z" value="([^"]+)"', block)
+            charge = re.search(r'name="charge state" value="([^"]+)"', block)
+            if not mass:
+                continue
+            arrays = []
+            for chunk in re.findall(r"<binaryDataArray[\\s\\S]*?</binaryDataArray>", block):
+                raw = base64.b64decode(re.search(r"<binary>([\\s\\S]*?)</binary>", chunk).group(1) or "")
+                if "zlib compression" in chunk:
+                    import zlib
+                    raw = zlib.decompress(raw)
+                width = 4 if "32-bit float" in chunk else 8
+                arrays.append(struct.unpack("<%d%s" % (len(raw) // width, "f" if width == 4 else "d"), raw))
+            if len(arrays) < 2 or not arrays[0]:
+                continue
+            handle.write("BEGIN IONS\\nTITLE= %s.%d\\nPEPMASS=%s\\nCHARGE=%s+\\n" %
+                         (name, number + 1, mass.group(1), charge.group(1) if charge else "2"))
+            for one, two in zip(arrays[0], arrays[1]):
+                handle.write("%.4f %.1f\\n" % (one, two))
+            handle.write("END IONS\\n")
+            written += 1
+    if not written:
+        sys.exit("No MS2 spectrum was read from " + path + ": are the spectra centroided?")
+    return written
+
+
+names = sorted(files)
+for name in names:
+    print(name, to_mgf(files[name], name), "MS2 spectra", flush=True)
+shared = {}
+for first in names:
+    for second in names:
+        if first < second:
+            out = "comparems2_%s_%s.txt" % (first, second)
+            subprocess.run(["compareMS2", "-1", first + ".mgf", "-2", second + ".mgf", "-o", out], check=True)
+            values = dict(line.split("\\t")[:2] for line in open(out) if line.count("\\t") == 1)
+            shared[(first, second)] = shared[(second, first)] = float(values["fraction_gt80"])
+with open(sys.argv[2], "w") as handle:
+    handle.write(";" + ";".join(names) + "\\n")
+    for first in names:
+        cells = ["0.000000" if first == second else "%.6f" % (1 - shared[(first, second)]) for second in names]
+        handle.write(first + ";" + ";".join(cells) + "\\n")
+` },
+    license: "GPL3",
+    language: "C",
+    homepage: "https://github.com/524D/compareMS2",
+    citation: "Marissen R. et al. (2023) compareMS2 2.0: An Improved Software for Comparing Tandem Mass Spectrometry Datasets. Journal of Proteome Research 22(2):514-519.",
+    popularity: 0,
+  },
+  {
+    id: "nexcision",
+    name: "NEXCISION",
+    dataTypes: ["DNA"],
+    category: "Sequence processing",
+    summary: "Removes the positions of chosen regions from a NEXUS alignment.",
+    description:
+      "A tree built from the variants of a bacterium is misled by the regions that came from another strain, by phages and by repeats. NEXCISION takes the NEXUS matrix written by a variant caller, where every column carries its position, and removes the columns that fall in the regions you give. It writes how many positions each region took away and a report with the checksums of the files, so that the same run can be shown to give the same result. The positions of the matrix must be the coordinates of the reference the regions are given on.",
+    inputs: ["nexus"],
+    outputs: ["nexus"],
+    extraInputs: [{ label: "Regions to remove", formats: ["bed"] }],
+    install: {
+      conda: "conda install -c conda-forge -c bioconda nexcision",
+      docker: "docker pull quay.io/biocontainers/nexcision:<tag>",
+      source: "https://github.com/RhysWhite/nexcision",
+    },
+    command:
+      "awk 'BEGIN { OFS = \"\\t\" } !/^(#|track|browser)/ && NF >= 3 { print $2 + 1, $3 }' {ref} > nexcise_regions.txt && nexcise {in} nexcise_regions.txt -o {out} --counts nexcise_counts.tsv --report nexcise_report.json --force",
+    license: "MIT",
+    language: "Python",
+    homepage: "https://github.com/RhysWhite/nexcision",
+    citation: "White R.T. (2026) NEXCISION: exact, validated, and scalable excision of genomic regions from phylogenomic alignments. Microbial Genomics 12(12):001926.",
+    popularity: 0,
+  },
+  {
+    id: "emblmygff3",
+    name: "EMBLmyGFF3",
+    dataTypes: ["DNA"],
+    category: "Format conversion",
+    summary: "Turns an annotated genome into the file the ENA asks for.",
+    description:
+      "A genome is annotated as GFF3 and a FASTA, but the European Nucleotide Archive takes neither: it wants an EMBL flat file, with its own feature names and the qualifiers it requires. EMBLmyGFF3 does that conversion, keeping the parent and child links of the genes, and refuses a file whose required information is missing instead of writing something the archive would reject. Fill in the species, the strain and the genetic code of the organism. The accession and the description stay as XXX: the archive fills them in when the project is registered.",
+    inputs: ["gff3"],
+    outputs: ["embl-flat"],
+    extraInputs: [{ label: "Genome sequence", formats: ["fasta"] }],
+    install: {
+      conda: "conda install -c conda-forge -c bioconda emblmygff3 \"python=3.10\"",
+      docker: "docker pull quay.io/biocontainers/emblmygff3:<tag>",
+      source: "https://github.com/NBISweden/EMBLmyGFF3",
+    },
+    settings: [{ setting: SUBMISSION_PROJECT, text: " --project_id {value}" }, { setting: SUBMITTED_SPECIES, text: " --species \"{value}\"" }, { setting: SUBMITTED_STRAIN, text: " --strain \"{value}\"" }, { setting: TAXONOMIC_DIVISION, text: " --taxonomy {value}" }, { setting: GENETIC_CODE, text: { "0": " --transl_table 1", "11": " --transl_table 11", "2": " --transl_table 2", "5": " --transl_table 5", "4": " --transl_table 4" } }],
+    command:
+      "EMBLmyGFF3 {in} {ref} --topology linear --molecule_type \"genomic DNA\" --data_class STD --locus_tag PIPEOMICS --rg \"Unknown\" --no_progress -o {out}{set.submissionProject}{set.submittedSpecies}{set.submittedStrain}{set.taxonomicDivision}{set.geneticCode}",
+    license: "GPL-3.0-or-later",
+    language: "Python",
+    homepage: "https://github.com/NBISweden/EMBLmyGFF3",
+    citation: "Norling M. et al. (2018) EMBLmyGFF3: a converter facilitating genome annotation submission to European Nucleotide Archive. BMC Research Notes 11(1):584.",
+    popularity: 8,
+  },
+  {
+    id: "gracer",
+    name: "GRACER",
+    dataTypes: ["Proteins"],
+    category: "Sequence processing",
+    summary: "Numbers antibody and T-cell receptor sequences, and cuts out their loops.",
+    description:
+      "Two antibodies are compared position by position only once their positions have been named the same way, which is what a numbering scheme does. GRACER aligns each sequence to profiles of the IG, TCR, VHH and VNAR genes, numbers it under the scheme you choose, names its closest germline genes, and writes the framework regions and the three loops in their own columns, in the AIRR table format. The germline database is downloaded from IMGT the first time the pipeline runs. Give protein sequences, one per chain.",
+    inputs: ["fasta"],
+    outputs: ["tsv"],
+    install: {
+      conda: "conda install -c conda-forge -c bioconda gracer",
+      docker: "docker pull quay.io/biocontainers/gracer:<tag>",
+      source: "https://github.com/alchemab/gracer",
+    },
+    prepare: "gracer db build --preset antibody --preset tcr --force > gracer_db.log 2>&1",
+    settings: [{ setting: NUMBERING_SCHEME, text: "{value}" }],
+    command:
+      "gracer annotate {in} -o {out} -r -a -s {set.numberingScheme}",
+    license: "MIT",
+    language: "Python",
+    homepage: "https://github.com/alchemab/gracer",
+    citation: "Gaspariūnas A. et al. (2026) GRACER: fast, reproducible HMM-based numbering of antibody and T-cell receptor sequences. bioRxiv, doi:10.64898/2026.11.30.770188.",
     popularity: 0,
   },
 ];

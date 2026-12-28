@@ -690,4 +690,30 @@ export const formats: Format[] = [
     example:
       "@read1 BX:Z:ACGTACGTACGTACGT\nGCTGGTTATTGAAGTGATGTGGATT\n+\nIIIIIIIIIIIIIIIIIIIIIIIII",
   },
+  {
+    id: "nexus",
+    name: "NEXUS",
+    fullName: "NEXUS matrix of sequences or characters",
+    extensions: [".nex", ".nexus"],
+    binary: false,
+    summary: "An alignment, or a table of characters, with the blocks that phylogenetic programs read.",
+    description:
+      "NEXUS is the file that MrBayes, PAUP* and SplitsTree read. It is made of blocks: DATA holds the number of taxa and characters, the way they are written, then the matrix itself, one line per taxon. Other blocks can carry a tree, sets of characters, or the commands to run. In the matrix of a variant caller each column is one position of the genome, and the TRANSPOSE form puts one line per position instead.",
+    example:
+      "#NEXUS\nBEGIN DATA;\nDIMENSIONS NTAX=3 NCHAR=4;\nFORMAT DATATYPE=DNA MISSING=N GAP=-;\nMATRIX\nisolate_1 ACGT\nisolate_2 ACAT\nisolate_3 ACGN\n;\nEND;",
+    specUrl: "https://doi.org/10.1093/sysbio/46.4.590",
+  },
+  {
+    id: "embl-flat",
+    name: "EMBL flat file",
+    fullName: "EMBL flat file for a submission to the ENA",
+    extensions: [".embl", ".dat"],
+    binary: false,
+    summary: "A genome and its annotation, in the layout the European Nucleotide Archive asks for.",
+    description:
+      "The flat file of the EMBL database, and the format the European Nucleotide Archive expects for an annotated assembly. Each line starts with a two-letter code: ID for the sequence and its length, AC for the accession, DE for the description, FT for every annotated feature with its qualifiers, and SQ before the sequence itself. It carries the same information as GenBank, written differently, and the ENA refuses a file whose required qualifiers are missing.",
+    example:
+      "ID   XXX; XXX; linear; genomic DNA; STD; PRO; 4641646 BP.\nFT   CDS             190..255\nFT                   /codon_start=1\nFT                   /locus_tag=\"TEST_LOCUS1\"\nSQ   Sequence 4641646 BP;\n     agcttttcat tctgactgca",
+    specUrl: "https://ena-docs.readthedocs.io/en/latest/submit/fileprep/flat-file-example.html",
+  },
 ];

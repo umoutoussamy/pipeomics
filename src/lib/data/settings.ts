@@ -809,3 +809,83 @@ export const BASE_MODIFICATION: Setting = {
   ],
   default: "m",
 };
+
+export const SAMPLING_PROBABILITY: Setting = {
+  id: "samplingProbability",
+  kind: "number",
+  label: "Share of the cases that were sequenced",
+  help: "Between 0 and 1. One of the parameters has to be fixed, and this one is the easiest to know.",
+  min: 0.01,
+  max: 1,
+  decimals: true,
+  default: "0.5",
+};
+
+export const SUBMITTED_SPECIES: Setting = {
+  id: "submittedSpecies",
+  kind: "text",
+  label: "Species",
+  help: "The scientific name of the organism, as the taxonomy of the ENA writes it.",
+  pattern: "[A-Za-z][A-Za-z0-9 .'()/-]{2,80}",
+  format: "a species name, such as Escherichia coli",
+  required: true,
+  default: "",
+};
+
+export const SUBMITTED_STRAIN: Setting = {
+  id: "submittedStrain",
+  kind: "text",
+  label: "Strain or isolate",
+  help: "The ENA asks for it for every bacterium. Write the name used in the publication.",
+  pattern: "[A-Za-z0-9][A-Za-z0-9 ._:'()/-]{0,60}",
+  format: "a strain, such as K-12",
+  required: true,
+  default: "",
+};
+
+export const TAXONOMIC_DIVISION: Setting = {
+  id: "taxonomicDivision",
+  kind: "choice",
+  label: "Division of the database",
+  help: "The group the organism belongs to, which the ENA uses to file the entry.",
+  options: [
+    { value: "PRO", label: "Prokaryotes" },
+    { value: "FUN", label: "Fungi" },
+    { value: "PLN", label: "Plants" },
+    { value: "INV", label: "Invertebrates" },
+    { value: "VRT", label: "Other vertebrates" },
+    { value: "MAM", label: "Other mammals" },
+    { value: "HUM", label: "Human" },
+    { value: "ROD", label: "Rodents" },
+    { value: "VRL", label: "Viruses" },
+    { value: "PHG", label: "Phages" },
+    { value: "ENV", label: "Environmental samples" },
+  ],
+  default: "PRO",
+};
+
+export const SUBMISSION_PROJECT: Setting = {
+  id: "submissionProject",
+  kind: "text",
+  label: "Project of the submission",
+  help: "The number the ENA gives a study when it is registered, before the data are sent.",
+  pattern: "PRJ[A-Z]{2}[0-9]{4,10}",
+  format: "a project, such as PRJEB12345",
+  required: true,
+  default: "",
+};
+
+export const NUMBERING_SCHEME: Setting = {
+  id: "numberingScheme",
+  kind: "choice",
+  label: "Numbering scheme",
+  help: "Each scheme numbers the positions of an antibody its own way. IMGT is the one the AIRR format expects.",
+  options: [
+    { value: "imgt", label: "IMGT" },
+    { value: "chothia", label: "Chothia" },
+    { value: "kabat", label: "Kabat" },
+    { value: "martin", label: "Martin (enhanced Chothia)" },
+    { value: "aho", label: "Aho" },
+  ],
+  default: "imgt",
+};

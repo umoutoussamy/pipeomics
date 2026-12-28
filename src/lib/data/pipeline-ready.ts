@@ -496,6 +496,20 @@ export const PIPELINE_READY: Record<string, { testedOn: string; version: string 
   suchtree: { testedOn: "2026-12-28", version: "1.3" },
   inmoose: { testedOn: "2026-12-28", version: "0.9.1" },
   "gene-tidy": { testedOn: "2026-12-28", version: "0.2.0" },
+  // Lot 13 of the complete records: 2026-12-28
+  ldsc: { testedOn: "2026-12-28", version: "1.0.1" },
+  rappas: { testedOn: "2026-12-28", version: "1.22" },
+  ngsep: { testedOn: "2026-12-28", version: "4.0.1" },
+  sccaller: { testedOn: "2026-12-28", version: "2.0.0" },
+  vadr: { testedOn: "2026-12-28", version: "1.6.4" },
+  rnasamba: { testedOn: "2026-12-28", version: "0.2.0" },
+  pybdei: { testedOn: "2026-12-28", version: "0.13" },
+  mapdia: { testedOn: "2026-12-28", version: "3.1.0" },
+  moff: { testedOn: "2026-12-28", version: "2.0.3" },
+  comparems2: { testedOn: "2026-12-28", version: "1 (Bioconda package)" },
+  nexcision: { testedOn: "2026-12-28", version: "0.3.0" },
+  emblmygff3: { testedOn: "2026-12-28", version: "2.4" },
+  gracer: { testedOn: "2026-12-28", version: "1.5.0" },
 };
 
 export function isPipelineReady(id: string): boolean {
