@@ -1,4 +1,5 @@
 import {
+  ACTIVITY_METHOD,
   ADAPTER,
   AMPLICON,
   ANALYSED_REGION,
@@ -11,6 +12,7 @@ import {
   BIN_RESOLUTION,
   CAPTURE_EFFICIENCY,
   CELL_CHEMISTRY,
+  CELL_REFERENCE,
   CLUSTER_IDENTITY,
   CNV_BIN,
   COMPONENTS,
@@ -19,6 +21,8 @@ import {
   CORE_SHARE,
   COUNT_TEST_ENGINE,
   COVERAGE,
+  CROSS_TYPE,
+  DECONV_ALGORITHM,
   DECONV_METHOD,
   DISTANCE,
   ENZYME,
@@ -70,8 +74,10 @@ import {
   NASCENT_ASSAY,
   NORMALISATION,
   NUMBERING_SCHEME,
+  OFF_TARGET_BIN,
   ORGANISM,
   OUTGROUP,
+  PATHWAY_GENES,
   PATTERN,
   PERMUTATIONS,
   PHOSPHORYLATION,
@@ -83,6 +89,7 @@ import {
   QUANT_TOLERANCE,
   RARE_WINDOW,
   READ_LENGTH,
+  REFERENCE_BUILD,
   REGION,
   REQUIRED_GENOME_SIZE,
   RESOLUTION,
@@ -13477,5 +13484,751 @@ if (length(spots)) {
     homepage: "https://bioconductor.org/packages/oposSOM",
     citation: "Loffler-Wirth H. et al. (2015) oposSOM: R-package for high-dimensional portraying of genome-wide expression landscapes on Bioconductor. Bioinformatics 31(19):3225-3227.",
     popularity: 96,
+  },
+  {
+    id: "quasr",
+    name: "QuasR",
+    dataTypes: ["DNA", "RNA"],
+    category: "Read alignment",
+    summary: "Aligns the reads of every sample and counts them over the regions given.",
+    description:
+      "QuasR builds its own index of the genome, aligns the reads of each sample of the pipeline, and counts how many fall in each region of a BED file. Everything stays inside R, so the same run gives the alignment, the share of reads that aligned and the table of counts, without a separate aligner and counter. It is a comfortable way of answering a question of the kind 'how many reads fall on these places', for a handful of samples. Give the genome as FASTA and the regions as BED.",
+    inputs: ["fastq"],
+    outputs: ["tsv"],
+    comparesSamples: true,
+    ungrouped: true,
+    extraInputs: [{ label: "Genome", formats: ["fasta"] }, { label: "Regions to count", formats: ["bed"] }],
+    install: {
+      conda: "conda install -c conda-forge -c bioconda bioconductor-quasr",
+      docker: "docker pull quay.io/biocontainers/bioconductor-quasr:<tag>",
+      source: "https://bioconductor.org/packages/QuasR",
+    },
+    command:
+      "Rscript quasr_run.R {in} {ref} {annot} {out}",
+    script: { name: "quasr_run.R", code: `
+# Aligns the reads of every sample and counts them over the regions given.
+# Usage: quasr_run.R samples.txt genome.fasta regions.bed out
+suppressMessages({library(QuasR); library(GenomicRanges); library(BiocParallel)})
+a <- commandArgs(trailingOnly = TRUE)
+samplePath <- a[1]; genomePath <- a[2]; regionPath <- a[3]; outPath <- a[4]
+sheet <- read.delim(samplePath, sep = "\\t", check.names = FALSE)
+# the sheet of the pipeline names its columns sample, condition and file
+if (all(c("sample", "file") %in% colnames(sheet))) {
+  sheet <- data.frame(FileName = sheet$file, SampleName = sheet$sample)
+}
+if (!all(c("FileName", "SampleName") %in% colnames(sheet))) {
+  stop("The sample sheet needs a sample column and a file column.")
+}
+cat("Samples:", nrow(sheet), "\\n")
+# the aligner writes its index and its BAM files beside the genome, so it works on a copy
+work <- file.path(getwd(), "quasr_genome.fa")
+file.copy(genomePath, work, overwrite = TRUE)
+local <- data.frame(FileName = normalizePath(as.character(sheet$FileName)),
+                    SampleName = as.character(sheet$SampleName))
+write.table(local, "quasr_samples.txt", sep = "\\t", quote = FALSE, row.names = FALSE)
+proj <- qAlign("quasr_samples.txt", work, clObj = NULL)
+stats <- alignmentStats(proj)
+cat("Alignment rates:\\n")
+print(stats)
+d <- read.delim(regionPath, header = FALSE, comment.char = "#")
+regions <- GRanges(as.character(d[[1]]), IRanges(d[[2]] + 1, d[[3]]))
+names(regions) <- if (ncol(d) >= 4) as.character(d[[4]]) else paste0("region", seq_along(regions))
+cat("Regions counted:", length(regions), "\\n")
+counts <- qCount(proj, regions)
+res <- data.frame(region = rownames(counts), width = counts[, "width"])
+for (s in setdiff(colnames(counts), "width")) res[[s]] <- counts[, s]
+write.table(res, outPath, sep = "\\t", quote = FALSE, row.names = FALSE)
+mapped <- data.frame(sample = rownames(stats), mapped = stats[, "mapped"],
+                     unmapped = stats[, "unmapped"])
+write.table(mapped, sub("\\\\.(tsv|txt)$", "_alignment.tsv", outPath), sep = "\\t",
+            quote = FALSE, row.names = FALSE)
+print(res, row.names = FALSE)
+` },
+    license: "GPL-2",
+    language: "R",
+    homepage: "https://bioconductor.org/packages/Rbowtie",
+    citation: "Gaidatzis D. et al. (2015) QuasR: quantification and annotation of short reads in R. Bioinformatics 31(7):1130-1132.",
+    popularity: 339,
+  },
+  {
+    id: "bumphunter",
+    name: "bumphunter",
+    dataTypes: ["DNA"],
+    category: "Methylation",
+    summary: "Finds the stretches of a genome that differ between two groups.",
+    description:
+      "bumphunter works on a table of values measured at known positions, most often methylation levels, and looks for runs of neighbouring positions that all move the same way between two groups. A region found that way is judged against the regions found in permuted data, which is what makes a long quiet stretch of small differences count for more than a single noisy point. Give the table with the positions in its first columns, and a sheet with the group of each sample.",
+    inputs: ["tsv", "csv"],
+    outputs: ["tsv"],
+    extraInputs: [{ label: "Sample sheet with the group of each sample", formats: ["tsv", "csv"] }],
+    install: {
+      conda: "conda install -c conda-forge -c bioconda bioconductor-bumphunter",
+      docker: "docker pull quay.io/biocontainers/bioconductor-bumphunter:<tag>",
+      source: "https://bioconductor.org/packages/bumphunter",
+    },
+    settings: [{ setting: PERMUTATIONS, text: "{value}" }],
+    command:
+      "Rscript bumphunter_run.R {in} {ref} {set.permutations} {out}",
+    script: { name: "bumphunter_run.R", code: `
+# Finds the stretches of neighbouring positions that differ between two groups.
+# Usage: bumphunter_run.R values sheet.tsv permutations out
+suppressMessages(library(bumphunter))
+a <- commandArgs(trailingOnly = TRUE)
+valuePath <- a[1]; sheetPath <- a[2]; permutations <- a[3]; outPath <- a[4]
+nperm <- round(as.numeric(permutations))
+if (is.na(nperm)) stop("The number of permutations has to be a number.")
+sep <- if (grepl("\\\\.(tsv|txt)$", valuePath)) "\\t" else ","
+d <- read.delim(valuePath, sep = sep, check.names = FALSE)
+posCol <- colnames(d)[1]
+pos <- as.integer(d[[posCol]])
+chrom <- if ("chromosome" %in% colnames(d)) as.character(d$chromosome) else rep("chr1", nrow(d))
+m <- as.matrix(d[, setdiff(colnames(d), c(posCol, "chromosome")), drop = FALSE])
+mode(m) <- "numeric"
+sheet <- read.delim(sheetPath, sep = "\\t", check.names = FALSE)
+if (!"sample" %in% colnames(sheet)) stop("The sample sheet needs a sample column.")
+grpCol <- setdiff(colnames(sheet), c("sample", "file"))[1]
+if (is.na(grpCol)) stop("The sample sheet needs a column of groups beside sample.")
+sheet <- sheet[match(colnames(m), as.character(sheet$sample)), ]
+group <- factor(as.character(sheet[[grpCol]]))
+if (nlevels(group) != 2) stop("The sheet has to hold exactly two groups.")
+cat("Positions:", nrow(m), " samples:", ncol(m), " groups:",
+    paste(levels(group), collapse = " against "), "\\n")
+design <- model.matrix(~ group)
+# the permutations run on one core unless doParallel is installed beside the package
+if (requireNamespace("doParallel", quietly = TRUE)) {
+  doParallel::registerDoParallel(cores = max(1, as.integer(Sys.getenv("THREADS", "1"))))
+}
+res <- bumphunter(m, design = design, chr = chrom, pos = pos, cluster = NULL,
+                  cutoff = 0.1, nullMethod = "permutation", B = nperm,
+                  type = "Beta", verbose = FALSE)
+tb <- res$table
+if (is.null(tb) || !nrow(tb)) stop("No region passed the cut-off given.")
+out <- data.frame(chrom = tb$chr, start = tb$start, end = tb$end,
+                  positions = tb$L, meanDifference = round(tb$value, 4),
+                  area = round(tb$area, 4))
+if ("p.valueArea" %in% colnames(tb)) out$pValue <- signif(tb$p.valueArea, 4)
+if ("fwerArea" %in% colnames(tb)) out$familywise <- signif(tb$fwerArea, 4)
+out <- out[order(-abs(out$area)), ]
+write.table(out, outPath, sep = "\\t", quote = FALSE, row.names = FALSE)
+cat("Regions reported:", nrow(out), "\\n")
+print(utils::head(out, 6), row.names = FALSE)
+` },
+    license: "Artistic-2.0",
+    language: "R",
+    homepage: "https://bioconductor.org/packages/bumphunter",
+    citation: "Jaffe A.E. et al. (2012) Bump hunting to identify differentially methylated regions in epigenetic epidemiology studies. International Journal of Epidemiology 41(1):200-209.",
+    popularity: 712,
+  },
+  {
+    id: "epidish",
+    name: "EpiDISH",
+    dataTypes: ["DNA"],
+    category: "Methylation",
+    summary: "Reads the share of each cell type in a sample from its methylation.",
+    description:
+      "A blood or tissue sample is a mixture of cell types, and much of what looks like a difference in methylation between two samples is only a difference in that mixture. EpiDISH compares the methylation of the sample with a reference panel of probes whose level is known in each cell type, and reports the share of every type. Those shares can then be used to correct a later test, or read on their own as a measure of the composition. Give the beta values with the probe identifiers as row names.",
+    inputs: ["tsv", "csv"],
+    outputs: ["tsv"],
+    install: {
+      conda: "conda install -c conda-forge -c bioconda bioconductor-epidish",
+      docker: "docker pull quay.io/biocontainers/bioconductor-epidish:<tag>",
+      source: "https://bioconductor.org/packages/EpiDISH",
+    },
+    settings: [{ setting: CELL_REFERENCE, text: "{value}" }, { setting: DECONV_ALGORITHM, text: "{value}" }],
+    command:
+      "Rscript epidish_run.R {in} {set.cellReference} {set.deconvAlgorithm} {out}",
+    script: { name: "epidish_run.R", code: `
+# Works out how much of each cell type a methylation sample is made of.
+# Usage: epidish_run.R beta reference method out
+suppressMessages(library(EpiDISH))
+a <- commandArgs(trailingOnly = TRUE)
+betaPath <- a[1]; reference <- a[2]; method <- a[3]; outPath <- a[4]
+sep <- if (grepl("\\\\.(tsv|txt)$", betaPath)) "\\t" else ","
+d <- read.delim(betaPath, sep = sep, row.names = 1, check.names = FALSE)
+m <- as.matrix(d); mode(m) <- "numeric"
+cat("Probes:", nrow(m), " samples:", ncol(m), "\\n")
+known <- c("centDHSbloodDMC.m", "centBloodSub.m", "centEpiFibIC.m", "centEpiFibFatIC.m",
+           "cent12CT.m", "cent12CT450k.m", "centUniLIFE.m")
+ref <- NULL
+if (reference %in% known) {
+  data(list = reference, package = "EpiDISH", envir = environment())
+  ref <- get(reference, envir = environment())
+} else if (nzchar(reference) && file.exists(reference)) {
+  r <- read.delim(reference, sep = "\\t", row.names = 1, check.names = FALSE)
+  ref <- as.matrix(r); mode(ref) <- "numeric"
+} else {
+  stop(paste("The reference has to be a file or one of:", paste(known, collapse = ", ")))
+}
+cat("Reference:", reference, "with", ncol(ref), "cell types and", nrow(ref), "probes\\n")
+shared <- intersect(rownames(m), rownames(ref))
+cat("Probes shared with the reference:", length(shared), "\\n")
+if (length(shared) < 20) stop("Fewer than twenty probes are shared with the reference.")
+res <- epidish(beta.m = m, ref.m = ref, method = method)
+est <- res$estF
+out <- data.frame(sample = rownames(est))
+for (ct in colnames(est)) out[[ct]] <- round(est[, ct], 4)
+write.table(out, outPath, sep = "\\t", quote = FALSE, row.names = FALSE)
+cat("Samples estimated:", nrow(out), "\\n")
+print(utils::head(out, 4), row.names = FALSE)
+` },
+    license: "GPL-2.0",
+    language: "R",
+    homepage: "https://www.biosino.org/EpiDISH/",
+    citation: "Teschendorff A.E. et al. (2017) A comparison of reference-based algorithms for correcting cell-type heterogeneity in Epigenome-Wide Association Studies. BMC Bioinformatics 18:105.",
+    popularity: 535,
+  },
+  {
+    id: "aucell",
+    name: "AUCell",
+    dataTypes: ["RNA"],
+    category: "Single cell",
+    summary: "Says, cell by cell, whether a set of genes is switched on.",
+    description:
+      "AUCell ranks the genes of each cell by how much they are expressed and then measures how far up that ranking the genes of a set sit. The score is an area under the recovery curve, so it does not depend on the depth of the cell, and a threshold read from the shape of the scores splits the cells into those where the set is on and those where it is not. It is the step that turns a list of marker genes, or the targets of a regulator, into a label per cell. Give the counts and the sets in GMT.",
+    inputs: ["expression-matrix", "tsv", "csv"],
+    outputs: ["tsv"],
+    extraInputs: [{ label: "Gene sets", formats: ["gmt"] }],
+    install: {
+      conda: "conda install -c conda-forge -c bioconda bioconductor-aucell",
+      docker: "docker pull quay.io/biocontainers/bioconductor-aucell:<tag>",
+      source: "https://bioconductor.org/packages/AUCell",
+    },
+    command:
+      "Rscript aucell_run.R {in} {ref} {out}",
+    script: { name: "aucell_run.R", code: `
+# Says, cell by cell, which gene sets are switched on.
+# Usage: aucell_run.R counts sets.gmt out
+suppressMessages({library(AUCell); library(GSEABase)})
+a <- commandArgs(trailingOnly = TRUE)
+countPath <- a[1]; setPath <- a[2]; outPath <- a[3]
+sep <- if (grepl("\\\\.(tsv|txt)$", countPath)) "\\t" else ","
+d <- read.delim(countPath, sep = sep, row.names = 1, check.names = FALSE)
+m <- as.matrix(d); mode(m) <- "numeric"
+cat("Genes:", nrow(m), " cells:", ncol(m), "\\n")
+lines <- strsplit(readLines(setPath), "\\t")
+sets <- list()
+for (l in lines) {
+  if (length(l) < 3) next
+  genes <- intersect(l[-c(1, 2)], rownames(m))
+  if (length(genes) >= 2) sets[[l[1]]] <- genes
+}
+if (!length(sets)) stop("None of the gene sets holds two genes of the table.")
+cat("Gene sets:", length(sets), "\\n")
+collection <- GeneSetCollection(lapply(names(sets),
+                                       function(n) GeneSet(sets[[n]], setName = n)))
+# every cell is ranked on its own, so no normalisation between cells is needed
+rankings <- AUCell_buildRankings(m, plotStats = FALSE, verbose = FALSE)
+auc <- AUCell_calcAUC(collection, rankings, verbose = FALSE)
+scores <- getAUC(auc)
+res <- data.frame(cell = colnames(scores))
+for (n in rownames(scores)) res[[n]] <- round(scores[n, ], 4)
+assign <- AUCell_exploreThresholds(auc, plotHist = FALSE, assignCells = TRUE,
+                                   verbose = FALSE)
+res$assigned <- vapply(res$cell, function(c) {
+  on <- names(which(vapply(names(assign), function(n) c %in% assign[[n]]$assignment,
+                           logical(1))))
+  if (length(on)) paste(on, collapse = ",") else "none"
+}, character(1))
+write.table(res, outPath, sep = "\\t", quote = FALSE, row.names = FALSE)
+cat("Cells scored:", nrow(res), "\\n")
+print(table(res$assigned))
+` },
+    license: "GPL-3",
+    language: "R",
+    homepage: "https://bioconductor.org/packages/AUCell",
+    citation: "Aibar S. et al. (2017) SCENIC: single-cell regulatory network inference and clustering. Nature Methods 14(11):1083-1086.",
+    popularity: 6726,
+  },
+  {
+    id: "progeny",
+    name: "progeny",
+    dataTypes: ["RNA"],
+    category: "Pathway analysis",
+    summary: "Scores the activity of fourteen signalling pathways from the genes they switch on.",
+    description:
+      "The genes of a pathway are often not the ones that change when the pathway is active: what changes is the set of genes it switches on downstream. PROGENy was built by measuring, over hundreds of published perturbation experiments, which genes respond to each of fourteen pathways, and it scores a sample against those footprints. The scores are scaled across the samples given, so they compare samples with each other rather than pathways within one sample. Give a table of expression with gene symbols as row names.",
+    inputs: ["expression-matrix", "tsv", "csv"],
+    outputs: ["tsv"],
+    install: {
+      conda: "conda install -c conda-forge -c bioconda bioconductor-progeny",
+      docker: "docker pull quay.io/biocontainers/bioconductor-progeny:<tag>",
+      source: "https://bioconductor.org/packages/progeny",
+    },
+    settings: [{ setting: ORGANISM, text: "{value}" }, { setting: PATHWAY_GENES, text: "{value}" }],
+    command:
+      "Rscript progeny_run.R {in} {set.organism} {set.pathwayGenes} {out}",
+    script: { name: "progeny_run.R", code: `
+# Reads the activity of the signalling pathways from the genes they switch on.
+# Usage: progeny_run.R expression organism topGenes out
+suppressMessages(library(progeny))
+a <- commandArgs(trailingOnly = TRUE)
+exprPath <- a[1]; organism <- a[2]; topGenes <- a[3]; outPath <- a[4]
+# the model of the package exists for two species only
+species <- c(human = "Human", mouse = "Mouse", Human = "Human", Mouse = "Mouse")
+if (!organism %in% names(species)) {
+  stop("The model of this tool is built for human or mouse only.")
+}
+organism <- species[[organism]]
+top <- round(as.numeric(topGenes))
+if (is.na(top)) stop("The number of genes per pathway has to be a number.")
+sep <- if (grepl("\\\\.(tsv|txt)$", exprPath)) "\\t" else ","
+d <- read.delim(exprPath, sep = sep, row.names = 1, check.names = FALSE)
+m <- as.matrix(d); mode(m) <- "numeric"
+if (max(m, na.rm = TRUE) > 50) {
+  cat("The values look like counts, so each column is scaled to its total and logged.\\n")
+  tot <- colSums(m); tot[tot == 0] <- 1
+  m <- log2(t(t(m) / tot) * mean(tot) + 1)
+}
+cat("Genes:", nrow(m), " samples:", ncol(m), "\\n")
+# the model holds the genes a pathway changes, measured on real perturbations
+res <- progeny(m, scale = TRUE, organism = organism, top = top, perm = 1)
+out <- data.frame(sample = rownames(res))
+for (p in colnames(res)) out[[p]] <- round(res[, p], 4)
+write.table(out, outPath, sep = "\\t", quote = FALSE, row.names = FALSE)
+cat("Pathways scored:", ncol(res), "\\n")
+print(utils::head(out[, 1:min(6, ncol(out))], 4), row.names = FALSE)
+` },
+    license: "Apache-2.0",
+    language: "R",
+    homepage: "https://bioconductor.org/packages/progeny",
+    citation: "Schubert M. et al. (2018) Perturbation-response genes reveal signaling footprints in cancer gene expression. Nature Communications 9:20.",
+    popularity: 1249,
+  },
+  {
+    id: "decoupler",
+    name: "decoupleR",
+    dataTypes: ["RNA"],
+    category: "Pathway analysis",
+    summary: "Scores the activity of the regulators of a network from the expression of their targets.",
+    description:
+      "decoupleR takes a network of sources and targets, which can be transcription factors and their genes, pathways and their footprints, or any other list, and scores every source in every sample from the behaviour of its targets. Several ways of scoring are offered: the linear model fits all the sources at once, which separates sources that share targets, while the simpler methods fit them one by one. Give a table of expression and a network with a source column, a target column and, if there is one, a weight column.",
+    inputs: ["expression-matrix", "tsv", "csv"],
+    outputs: ["tsv"],
+    extraInputs: [{ label: "Network of sources and targets", formats: ["tsv", "csv"] }],
+    install: {
+      conda: "conda install -c conda-forge -c bioconda bioconductor-decoupler",
+      docker: "docker pull quay.io/biocontainers/bioconductor-decoupler:<tag>",
+      source: "https://bioconductor.org/packages/decoupleR",
+    },
+    settings: [{ setting: ACTIVITY_METHOD, text: "{value}" }],
+    command:
+      "Rscript decoupler_run.R {in} {ref} {set.activityMethod} {out}",
+    script: { name: "decoupler_run.R", code: `
+# Reads the activity of each regulator or pathway of a network from the expression.
+# Usage: decoupler_run.R expression network.tsv method out
+suppressMessages({library(decoupleR); library(tibble)})
+a <- commandArgs(trailingOnly = TRUE)
+exprPath <- a[1]; netPath <- a[2]; method <- tolower(a[3]); outPath <- a[4]
+sep <- if (grepl("\\\\.(tsv|txt)$", exprPath)) "\\t" else ","
+d <- read.delim(exprPath, sep = sep, row.names = 1, check.names = FALSE)
+m <- as.matrix(d); mode(m) <- "numeric"
+if (max(m, na.rm = TRUE) > 50) {
+  cat("The values look like counts, so each column is scaled to its total and logged.\\n")
+  tot <- colSums(m); tot[tot == 0] <- 1
+  m <- log2(t(t(m) / tot) * mean(tot) + 1)
+}
+net <- read.delim(netPath, sep = "\\t", check.names = FALSE)
+if (ncol(net) < 2) stop("The network needs a source column and a target column.")
+names(net)[1:2] <- c("source", "target")
+if (ncol(net) >= 3) names(net)[3] <- "mor" else net$mor <- 1
+net <- net[net$target %in% rownames(m), ]
+if (!nrow(net)) stop("None of the targets of the network is a row of the table.")
+cat("Genes:", nrow(m), " samples:", ncol(m), " sources:", length(unique(net$source)),
+    " edges kept:", nrow(net), "\\n")
+res <- switch(method,
+  "mlm" = run_mlm(m, net, .source = "source", .target = "target", .mor = "mor", minsize = 5),
+  "ulm" = run_ulm(m, net, .source = "source", .target = "target", .mor = "mor", minsize = 5),
+  "wsum" = run_wsum(m, net, .source = "source", .target = "target", .mor = "mor", minsize = 5),
+  "viper" = run_viper(m, net, .source = "source", .target = "target", .mor = "mor", minsize = 5),
+  "ora" = run_ora(m, net, .source = "source", .target = "target", minsize = 5),
+  stop("The method has to be one of mlm, ulm, wsum, viper or ora."))
+res <- as.data.frame(res)
+keep <- if ("statistic" %in% colnames(res)) unique(res$statistic) else NA
+if (length(keep) > 1) res <- res[res$statistic == tail(keep, 1), ]
+out <- data.frame(source = res$source, sample = res$condition,
+                  score = round(res$score, 4))
+if ("p_value" %in% colnames(res)) out$pValue <- signif(res$p_value, 4)
+out <- out[order(out$sample, -abs(out$score)), ]
+write.table(out, outPath, sep = "\\t", quote = FALSE, row.names = FALSE)
+cat("Rows written:", nrow(out), "\\n")
+print(utils::head(out, 5), row.names = FALSE)
+` },
+    license: "GPL-3",
+    language: "R",
+    homepage: "https://bioconductor.org/packages/decoupleR",
+    citation: "Badia-i-Mompel P. et al. (2022) decoupleR: ensemble of computational methods to infer biological activities from omics data. Bioinformatics Advances 2(1):vbac016.",
+    popularity: 1488,
+  },
+  {
+    id: "spp",
+    name: "SPP",
+    dataTypes: ["DNA"],
+    category: "Peak calling",
+    summary: "Finds the binding sites of a ChIP experiment from the shift between the two strands.",
+    description:
+      "Reads from a ChIP experiment pile up on both sides of a binding site, those of one strand to its left and those of the other to its right. SPP measures that shift to learn the fragment length of the library, then scores each position with it and keeps the positions that stand out from the control. The same measurement is what the quality figures of ENCODE are built on. Give the aligned reads and, if you have one, the input control.",
+    inputs: ["bam"],
+    outputs: ["tsv"],
+    install: {
+      conda: "conda install -c conda-forge -c bioconda r-spp",
+      docker: "docker pull quay.io/biocontainers/r-spp:<tag>",
+      source: "https://github.com/kundajelab/phantompeakqualtools",
+    },
+    settings: [{ setting: CONTROL, text: " {control}" }, { setting: MAX_P, text: "{value}" }],
+    command:
+      "Rscript spp_run.R {in} {set.maxP} {out}{set.control}",
+    script: { name: "spp_run.R", code: `
+# Finds the binding sites of a ChIP experiment from the shift between the two strands.
+# Usage: spp_run.R chip.bam fdr out [control.bam]
+suppressMessages(library(spp))
+a <- commandArgs(trailingOnly = TRUE)
+chipPath <- a[1]; fdrWanted <- a[2]; outPath <- a[3]
+controlPath <- if (length(a) >= 4) a[4] else ""
+fdr <- as.numeric(fdrWanted)
+if (is.na(fdr) || fdr <= 0 || fdr >= 1) stop("The false discovery rate has to sit between 0 and 1.")
+chip <- read.bam.tags(chipPath)
+control <- if (nzchar(controlPath) && file.exists(controlPath)) read.bam.tags(controlPath) else NULL
+cat("Reads of the experiment:", sum(vapply(chip$tags, length, 1L)), "\\n")
+if (!is.null(control)) cat("Reads of the control:", sum(vapply(control$tags, length, 1L)), "\\n")
+# the width of the fragments is read from the shift between the two strands
+binding <- get.binding.characteristics(chip, srange = c(50, 500), bin = 5)
+cat("Fragment size read from the data:", binding$peak$x, "\\n")
+chipTags <- select.informative.tags(chip, binding)
+controlTags <- if (is.null(control)) NULL else select.informative.tags(control, binding)
+detection <- find.binding.positions(signal.data = chipTags, control.data = controlTags,
+                                    fdr = fdr, whs = binding$whs)
+cat("Positions found:", sum(vapply(detection$npl, function(x) nrow(x), 1L)), "\\n")
+rows <- NULL
+for (chrom in names(detection$npl)) {
+  tb <- detection$npl[[chrom]]
+  if (!nrow(tb)) next
+  rows <- rbind(rows, data.frame(chrom = chrom, position = tb$x,
+                                 enrichment = round(tb$enr, 4),
+                                 score = round(tb$y, 4), fdr = signif(tb$fdr, 4)))
+}
+if (is.null(rows)) stop("No position passed the false discovery rate given.")
+rows <- rows[order(-rows$score), ]
+write.table(rows, outPath, sep = "\\t", quote = FALSE, row.names = FALSE)
+print(utils::head(rows, 5), row.names = FALSE)
+` },
+    license: "GPL-2",
+    language: "R",
+    homepage: "https://sites.google.com/a/brown.edu/bioinformatics-in-biomed/spp-r-from-chip-seq",
+    citation: "Kharchenko P.V. et al. (2008) Design and analysis of ChIP-seq experiments for DNA-binding proteins. Nature Biotechnology 26(12):1351-1359.",
+    popularity: 1005,
+  },
+  {
+    id: "exomepeak",
+    name: "exomePeak",
+    dataTypes: ["RNA"],
+    category: "Peak calling",
+    summary: "Finds the methylated sites of an RNA from a MeRIP experiment.",
+    description:
+      "In a MeRIP experiment an antibody pulls down the pieces of RNA that carry a methylated base, and the sites show up as places where those reads pile up above the untreated sample. exomePeak walks along the transcripts of an annotation, which keeps the windows inside the exons rather than across introns, and tests every window of the pulled-down sample against the untreated one. Give the aligned reads of the pull-down, the annotation as GTF and the untreated sample as the control.",
+    inputs: ["bam"],
+    outputs: ["tsv"],
+    extraInputs: [{ label: "Annotation of the genes", formats: ["gtf"] }],
+    install: {
+      conda: "conda install -c conda-forge -c bioconda bioconductor-exomepeak",
+      docker: "docker pull quay.io/biocontainers/bioconductor-exomepeak:<tag>",
+      source: "https://bioconductor.org/packages/3.11/bioc/html/exomePeak.html",
+    },
+    settings: [{ setting: CONTROL, text: " {control}" }, { setting: FRAGMENT_LENGTH, text: "{value}" }],
+    command:
+      "Rscript exomepeak_run.R {in} {ref} {set.fragment} {out}{set.control}",
+    script: { name: "exomepeak_run.R", code: `
+# Finds the methylated sites of an RNA from a MeRIP experiment.
+# Usage: exomepeak_run.R ip.bam annotation.gtf fragment out [input.bam]
+suppressMessages(library(exomePeak))
+a <- commandArgs(trailingOnly = TRUE)
+ipPath <- a[1]; gtfPath <- a[2]; fragmentWanted <- a[3]; outPath <- a[4]
+inputPath <- if (length(a) >= 5) a[5] else ""
+fragment <- round(as.numeric(fragmentWanted))
+if (is.na(fragment) || fragment < 20) stop("The fragment length has to be a number of 20 or more.")
+if (!file.exists(gtfPath)) stop("An annotation in GTF is needed to read the transcripts.")
+hasInput <- nzchar(inputPath) && file.exists(inputPath)
+cat("Experiment:", basename(ipPath), " control:", if (hasInput) basename(inputPath) else "none",
+    "\\n")
+dir <- file.path(dirname(outPath), "exomepeak_work")
+unlink(dir, recursive = TRUE)
+res <- exomepeak(GENE_ANNO_GTF = gtfPath, IP_BAM = ipPath,
+                 INPUT_BAM = if (hasInput) inputPath else character(0),
+                 OUTPUT_DIR = dirname(outPath), EXPERIMENT_NAME = "exomepeak_work",
+                 FRAGMENT_LENGTH = fragment)
+peakFile <- file.path(dir, "peak.xls")
+if (!file.exists(peakFile)) stop("The tool wrote no peak table.")
+tb <- read.delim(peakFile, sep = "\\t", check.names = FALSE)
+cat("Sites found:", nrow(tb), "\\n")
+keep <- c("chr", "chromStart", "chromEnd", "name", "strand", "lg.p", "lg.fdr", "fold_enrchment")
+keep <- keep[keep %in% colnames(tb)]
+out <- tb[, keep]
+names(out)[names(out) == "chromStart"] <- "start"
+names(out)[names(out) == "chromEnd"] <- "end"
+names(out)[names(out) == "name"] <- "gene"
+names(out)[names(out) == "lg.p"] <- "logPValue"
+names(out)[names(out) == "lg.fdr"] <- "logFdr"
+names(out)[names(out) == "fold_enrchment"] <- "enrichment"
+if ("logFdr" %in% colnames(out)) out <- out[order(out$logFdr), ]
+write.table(out, outPath, sep = "\\t", quote = FALSE, row.names = FALSE)
+print(utils::head(out, 5), row.names = FALSE)
+` },
+    license: "GPL-2",
+    language: "R",
+    homepage: "http://bioconductor.org/packages/release/bioc/html/exomePeak.html",
+    citation: "Meng J. et al. (2014) A protocol for RNA methylation differential analysis with MeRIP-Seq data and exomePeak R/Bioconductor package. Methods 69(3):274-281.",
+    popularity: 380,
+  },
+  {
+    id: "copywriter",
+    name: "CopywriteR",
+    dataTypes: ["DNA"],
+    category: "Structural variants",
+    summary: "Reads the copy number of a genome from the reads that fall outside the capture.",
+    description:
+      "A targeted or exome library also carries reads that landed nowhere near the capture, spread thinly over the whole genome. CopywriteR counts those reads in wide bins, corrects them for GC content and mappability, compares the sample with a control and cuts the result into segments of equal copy number. It gives a copy number profile of the whole genome out of a targeted experiment, without any extra sequencing. Give the aligned reads, the build they were aligned to and a matched normal as the control.",
+    inputs: ["bam"],
+    outputs: ["tsv"],
+    install: {
+      conda: "conda install -c conda-forge -c bioconda bioconductor-copywriter libgfortran4",
+      docker: "docker pull quay.io/biocontainers/bioconductor-copywriter:<tag>",
+      source: "https://bioconductor.org/packages/3.11/bioc/html/CopywriteR.html",
+    },
+    settings: [{ setting: CONTROL, text: " {control}" }, { setting: REFERENCE_BUILD, text: "{value}" }, { setting: OFF_TARGET_BIN, text: "{value}" }],
+    command:
+      "Rscript copywriter_run.R {in} {set.referenceBuild} {set.offTargetBin} {out}{set.control}",
+    script: { name: "copywriter_run.R", code: `
+# Reads the copy number of a genome from the reads that fall outside the capture.
+# Usage: copywriter_run.R sample.bam referenceGenome binSize out [control.bam]
+suppressMessages({library(CopywriteR); library(BiocParallel)})
+a <- commandArgs(trailingOnly = TRUE)
+samplePath <- normalizePath(a[1]); refGenome <- a[2]; binWanted <- a[3]; outPath <- a[4]
+controlPath <- if (length(a) >= 5) a[5] else ""
+readSize <- function(x) {
+  x <- trimws(tolower(x))
+  mult <- c(k = 1e3, m = 1e6, g = 1e9)
+  unit <- substr(x, nchar(x), nchar(x))
+  if (unit %in% names(mult)) round(as.numeric(substr(x, 1, nchar(x) - 1)) * mult[[unit]])
+  else round(as.numeric(x))
+}
+binSize <- readSize(binWanted)
+if (is.na(binSize) || binSize < 1e4) stop("The bin size has to be 10k or more.")
+hasControl <- nzchar(controlPath) && file.exists(controlPath)
+work <- file.path(dirname(outPath), "copywriter_work")
+unlink(work, recursive = TRUE)
+dir.create(work, showWarnings = FALSE)
+ref <- file.path(work, "reference")
+dir.create(ref, recursive = TRUE, showWarnings = FALSE)
+# the helper files hold the GC content and the mappability of each bin
+preCopywriteR(output.folder = ref, bin.size = binSize, ref.genome = refGenome)
+refFolder <- list.files(ref, pattern = paste0("^", refGenome), full.names = TRUE)[1]
+if (is.na(refFolder)) stop("No helper file was built for this reference genome.")
+control <- if (hasControl) normalizePath(controlPath) else normalizePath(samplePath)
+if (!hasControl) cat("No control was given, so the sample is compared with itself.\\n")
+# the control has to be analysed as well, otherwise the plotting step refuses it
+pairs <- data.frame(samples = samplePath, controls = control, stringsAsFactors = FALSE)
+if (hasControl) {
+  pairs <- data.frame(samples = c(samplePath, control), controls = c(control, control),
+                      stringsAsFactors = FALSE)
+}
+dest <- file.path(work, "out")
+dir.create(dest, recursive = TRUE, showWarnings = FALSE)
+CopywriteR(sample.control = pairs, destination.folder = dest,
+           reference.folder = refFolder, bp.param = SerialParam())
+# the segments themselves are written by the plotting step of the tool
+plotCNA(destination.folder = dest)
+segFile <- file.path(dest, "CNAprofiles", "segment.Rdata")
+if (!file.exists(segFile)) stop("The tool wrote no segment file.")
+load(segFile)
+seg <- segment.CNA.object$output
+names(seg)[names(seg) == "ID"] <- "comparison"
+names(seg)[names(seg) == "chrom"] <- "chromosome"
+names(seg)[names(seg) == "loc.start"] <- "start"
+names(seg)[names(seg) == "loc.end"] <- "end"
+names(seg)[names(seg) == "num.mark"] <- "bins"
+names(seg)[names(seg) == "seg.mean"] <- "log2Ratio"
+seg$log2Ratio <- round(seg$log2Ratio, 4)
+write.table(seg, outPath, sep = "\\t", quote = FALSE, row.names = FALSE)
+cat("Segments written:", nrow(seg), "\\n")
+print(utils::head(seg, 6), row.names = FALSE)
+` },
+    license: "GPL-2",
+    language: "R",
+    homepage: "http://bioconductor.org/packages/release/bioc/html/CopywriteR.html",
+    citation: "Kuilman T. et al. (2015) CopywriteR: DNA copy number detection from off-target sequence data. Genome Biology 16:49.",
+    popularity: 222,
+  },
+  {
+    id: "saigegds",
+    name: "SAIGEgds",
+    dataTypes: ["DNA"],
+    category: "Population genetics",
+    summary: "Tests every variant against a trait, with the relatedness of the samples taken out.",
+    description:
+      "In a sample where some people are related, or where cases are far rarer than controls, an ordinary test gives too many false hits. SAIGEgds fits a mixed model once on the whole genotype, which absorbs that structure, and then tests each variant against the trait with a saddlepoint approximation that keeps the p values honest even for a rare variant. Give the genotypes as VCF and a table with the trait, plus at least one covariate such as age, sex or a principal component.",
+    inputs: ["vcf"],
+    outputs: ["tsv"],
+    extraInputs: [{ label: "Trait and covariates of each sample", formats: ["tsv", "csv"] }],
+    install: {
+      conda: "conda install -c conda-forge -c bioconda bioconductor-saigegds",
+      docker: "docker pull quay.io/biocontainers/bioconductor-saigegds:<tag>",
+      source: "https://bioconductor.org/packages/SAIGEgds",
+    },
+    command:
+      "Rscript saigegds_run.R {in} {ref} {out}",
+    script: { name: "saigegds_run.R", code: `
+# Tests every variant against a trait while holding the relatedness of the samples.
+# Usage: saigegds_run.R variants.vcf phenotype.tsv out
+suppressMessages({library(SAIGEgds); library(SeqArray)})
+a <- commandArgs(trailingOnly = TRUE)
+vcfPath <- a[1]; phenoPath <- a[2]; outPath <- a[3]
+gds <- file.path(getwd(), "saige_genotypes.gds")
+seqVCF2GDS(vcfPath, gds, storage.option = "LZMA_RA", verbose = FALSE)
+f <- seqOpen(gds)
+samples <- seqGetData(f, "sample.id")
+cat("Samples:", length(samples), " variants:", length(seqGetData(f, "variant.id")), "\\n")
+pheno <- read.delim(phenoPath, sep = "\\t", check.names = FALSE)
+if (ncol(pheno) < 3) {
+  stop("The phenotype file needs a sample column, a trait column and at least one covariate: the model cannot be fitted on the intercept alone.")
+}
+names(pheno)[1:2] <- c("sample", "trait")
+covariates <- colnames(pheno)[-(1:2)]
+pheno <- pheno[match(samples, as.character(pheno$sample)), ]
+if (any(is.na(pheno$trait))) stop("Every sample of the genotypes needs a trait.")
+pheno$sample <- as.character(pheno$sample)
+binary <- all(pheno$trait %in% c(0, 1))
+cat("Trait read as", if (binary) "cases and controls" else "a number", "\\n")
+cat("Covariates:", paste(covariates, collapse = ", "), "\\n")
+# the kinship matrix comes from the genotypes themselves
+set.seed(1)
+form <- as.formula(paste("trait ~", paste(covariates, collapse = " + ")))
+fit <- seqFitNullGLMM_SPA(form, data = pheno, gdsfile = f,
+                          trait.type = if (binary) "binary" else "quantitative",
+                          sample.col = "sample", verbose = FALSE)
+res <- seqAssocGLMM_SPA(f, fit, maf = 0.01, verbose = FALSE)
+seqClose(f)
+# the result names its columns rs.id, AF.alt and pval
+out <- data.frame(variant = as.character(res$rs.id), chrom = res$chr, position = res$pos,
+                  frequency = round(res$AF.alt, 4), beta = round(res$beta, 4),
+                  pValue = signif(res$pval, 4))
+out$fdr <- signif(p.adjust(out$pValue, method = "BH"), 4)
+out <- out[order(out$pValue), ]
+write.table(out, outPath, sep = "\\t", quote = FALSE, row.names = FALSE)
+cat("Variants tested:", nrow(out), " under an FDR of 0.05:", sum(out$fdr < 0.05), "\\n")
+print(utils::head(out, 6), row.names = FALSE)
+` },
+    license: "GPL-3",
+    language: "R",
+    homepage: "https://bioconductor.org/packages/SeqArray",
+    citation: "Zheng X. and Davis J.W. (2021) SAIGEgds - an efficient statistical tool for large-scale PheWAS with mixed models. Bioinformatics 37(5):728-730.",
+    popularity: 36,
+  },
+  {
+    id: "r-qtl",
+    name: "R/qtl",
+    dataTypes: ["DNA"],
+    category: "Genetic mapping",
+    summary: "Finds the places on a genome that carry a trait, in an experimental cross.",
+    description:
+      "R/qtl scans the markers of a cross for the places where the genotype goes with the trait, and reports a LOD score along each chromosome. The threshold that a peak has to clear is read from the data itself by shuffling the trait between the individuals, which is what keeps a whole-genome scan from finding peaks everywhere. Give the cross as a CSV in the format of the package, with the markers in columns and one line per individual.",
+    inputs: ["csv"],
+    outputs: ["tsv"],
+    install: {
+      conda: "conda install -c conda-forge -c bioconda r-qtl",
+      source: "https://rqtl.org/",
+    },
+    settings: [{ setting: CROSS_TYPE, text: "{value}" }, { setting: PERMUTATIONS, text: "{value}" }],
+    command:
+      "Rscript rqtl_run.R {in} {set.crossType} {set.permutations} {out}",
+    script: { name: "rqtl_run.R", code: `
+# Scans the genome for the places where a marker goes with the trait.
+# Usage: rqtl_run.R cross.csv crossType permutations out
+suppressMessages(library(qtl))
+a <- commandArgs(trailingOnly = TRUE)
+crossPath <- a[1]; crossType <- a[2]; permutations <- a[3]; outPath <- a[4]
+nperm <- round(as.numeric(permutations))
+if (is.na(nperm)) stop("The number of permutations has to be a number.")
+cross <- read.cross("csv", file = crossPath, genotypes = c("A", "H", "B"),
+                    crosstype = crossType, estimate.map = FALSE)
+cross <- jittermap(cross)
+cat("Individuals:", nind(cross), " markers:", totmar(cross),
+    " chromosomes:", nchr(cross), "\\n")
+cross <- calc.genoprob(cross, step = 1, error.prob = 0.01)
+scan <- scanone(cross, pheno.col = 1, method = "hk")
+set.seed(1)
+perm <- scanone(cross, pheno.col = 1, method = "hk", n.perm = nperm, verbose = FALSE)
+cutoff <- summary(perm, alpha = 0.05)[1]
+cat("Threshold at 5 % from", nperm, "permutations:", round(cutoff, 3), "\\n")
+peaks <- summary(scan, threshold = cutoff)
+out <- data.frame(marker = rownames(scan), chromosome = scan$chr,
+                  position_cM = round(scan$pos, 2), lod = round(scan$lod, 4))
+out$overThreshold <- out$lod >= cutoff
+write.table(out, outPath, sep = "\\t", quote = FALSE, row.names = FALSE)
+if (nrow(peaks)) {
+  top <- data.frame(marker = rownames(peaks), chromosome = peaks$chr,
+                    position_cM = round(peaks$pos, 2), lod = round(peaks$lod, 4),
+                    threshold = round(cutoff, 3))
+  write.table(top, sub("\\\\.(tsv|txt)$", "_peaks.tsv", outPath), sep = "\\t",
+              quote = FALSE, row.names = FALSE)
+  cat("Peaks over the threshold:", nrow(top), "\\n")
+  print(top, row.names = FALSE)
+} else {
+  cat("No position passed the threshold.\\n")
+}
+` },
+    license: "GPL-3",
+    language: "R",
+    homepage: "http://www.rqtl.org/",
+    citation: "Broman K.W. et al. (2003) R/qtl: QTL mapping in experimental crosses. Bioinformatics 19(7):889-890.",
+    popularity: 3754,
+  },
+  {
+    id: "bitseq",
+    name: "BitSeq",
+    dataTypes: ["RNA"],
+    category: "Transcript quantification",
+    summary: "Shares the reads out between the transcripts of a gene, and says how sure it is.",
+    description:
+      "When two transcripts of a gene differ by one exon, many reads fit both, and any count given to one of them is a guess. BitSeq samples from the whole range of splits that agree with the reads, so each transcript comes with a spread as well as a level. The alignments have to be made against the transcript sequences, not the genome, and they have to keep the secondary hits: a read that fits three transcripts has to be aligned to all three.",
+    inputs: ["sam", "bam"],
+    outputs: ["tsv"],
+    extraInputs: [{ label: "Transcript sequences", formats: ["fasta"] }],
+    install: {
+      conda: "conda install -c conda-forge -c bioconda bioconductor-bitseq",
+      docker: "docker pull quay.io/biocontainers/bioconductor-bitseq:<tag>",
+      source: "https://bioconductor.org/packages/BitSeq",
+    },
+    command:
+      "Rscript bitseq_run.R {in} {ref} {out}",
+    script: { name: "bitseq_run.R", code: `
+# Shares the reads between the transcripts they could have come from.
+# Usage: bitseq_run.R alignments.sam transcripts.fasta out
+suppressMessages(library(BitSeq))
+a <- commandArgs(trailingOnly = TRUE)
+alignPath <- a[1]; txPath <- a[2]; outPath <- a[3]
+set.seed(1)
+# a read that fits several transcripts is not counted once each: the model shares it out
+res <- getExpression(alignPath, txPath, outPrefix = "bitseq", type = "RPKM",
+                     log = FALSE, seed = 1L)
+exp <- as.matrix(res$exp)
+names <- rownames(exp)
+if (is.null(names)) {
+  fa <- readLines(txPath)
+  names <- sub("^>", "", sub(" .*$", "", fa[grepl("^>", fa)]))
+}
+out <- data.frame(transcript = names, rpkm = round(exp[, 1], 4))
+if (!is.null(res$counts)) {
+  counts <- as.matrix(res$counts)
+  out$reads <- round(counts[, 1], 2)
+}
+out <- out[order(-out$rpkm), ]
+write.table(out, outPath, sep = "\\t", quote = FALSE, row.names = FALSE)
+cat("Transcripts quantified:", nrow(out), "\\n")
+print(utils::head(out, 6), row.names = FALSE)
+` },
+    license: "Artistic-2.0 + file LICENSE",
+    language: "R",
+    homepage: "http://bioconductor.org/packages/release/bioc/html/BitSeq.html",
+    citation: "Glaus P. et al. (2012) Identifying differentially expressed transcripts from RNA-seq data with biological variation. Bioinformatics 28(13):1721-1728.",
+    popularity: 241,
   },
 ];

@@ -1198,3 +1198,92 @@ export const SOM_GRID: Setting = {
   max: 60,
   default: "20",
 };
+
+export const CELL_REFERENCE: Setting = {
+  id: "cellReference",
+  kind: "choice",
+  label: "Reference of the cell types",
+  help: "The panel of probes that tells the cell types apart. The blood panel covers seven kinds of blood cell; the other two are for tissue, with epithelial cells, fibroblasts and immune cells.",
+  options: [
+    { value: "centDHSbloodDMC.m", label: "Blood, seven cell types" },
+    { value: "centEpiFibIC.m", label: "Tissue: epithelium, fibroblasts, immune cells" },
+    { value: "centEpiFibFatIC.m", label: "Tissue with fat, four cell types" },
+  ],
+  default: "centDHSbloodDMC.m",
+};
+
+export const DECONV_ALGORITHM: Setting = {
+  id: "deconvAlgorithm",
+  kind: "choice",
+  label: "Way of fitting the shares",
+  help: "Robust regression is the usual choice. Constrained projection forces the shares to add up to one, and quadratic programming is the oldest of the three.",
+  options: [
+    { value: "RPC", label: "Robust regression" },
+    { value: "CBS", label: "Quadratic programming" },
+    { value: "CP", label: "Constrained projection" },
+  ],
+  default: "RPC",
+};
+
+export const PATHWAY_GENES: Setting = {
+  id: "pathwayGenes",
+  kind: "number",
+  label: "Genes kept per pathway",
+  help: "How many of the genes that respond most to each pathway are used to score it. A hundred is what the authors measured on their own data; a smaller number is more specific and noisier.",
+  min: 10,
+  max: 1000,
+  default: "100",
+};
+
+export const ACTIVITY_METHOD: Setting = {
+  id: "activityMethod",
+  kind: "choice",
+  label: "Way of scoring a regulator",
+  help: "The linear model fits every regulator of the network at once, which separates regulators that share targets. The single model fits them one by one, and the weighted sum simply adds the targets up.",
+  options: [
+    { value: "mlm", label: "Linear model, all regulators at once" },
+    { value: "ulm", label: "Linear model, one regulator at a time" },
+    { value: "wsum", label: "Weighted sum of the targets" },
+    { value: "viper", label: "VIPER" },
+    { value: "ora", label: "Over-representation of the targets" },
+  ],
+  default: "mlm",
+};
+
+export const OFF_TARGET_BIN: Setting = {
+  id: "offTargetBin",
+  kind: "size",
+  label: "Width of the bins counted",
+  help: "The reads outside the capture are counted in bins of this width. Take 1M for an exome and 20k for a deeply sequenced panel; narrower bins hold too few reads to be read.",
+  required: true,
+  default: "1M",
+};
+
+export const REFERENCE_BUILD: Setting = {
+  id: "referenceBuild",
+  kind: "choice",
+  label: "Reference genome of the reads",
+  help: "The helper files that hold the GC content and the mappability of each bin exist for these builds only. It has to be the build the reads were aligned to.",
+  options: [
+    { value: "hg19", label: "Human hg19" },
+    { value: "hg38", label: "Human hg38" },
+    { value: "hg18", label: "Human hg18" },
+    { value: "mm10", label: "Mouse mm10" },
+    { value: "mm9", label: "Mouse mm9" },
+  ],
+  default: "hg19",
+};
+
+export const CROSS_TYPE: Setting = {
+  id: "crossType",
+  kind: "choice",
+  label: "Kind of cross",
+  help: "How the population was bred. It decides which genotypes are expected at each marker, so a wrong answer makes the whole map wrong.",
+  options: [
+    { value: "f2", label: "F2 intercross" },
+    { value: "bc", label: "Backcross" },
+    { value: "riself", label: "Recombinant inbred lines, by selfing" },
+    { value: "risib", label: "Recombinant inbred lines, by sib mating" },
+  ],
+  default: "f2",
+};

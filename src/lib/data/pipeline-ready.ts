@@ -560,6 +560,19 @@ export const PIPELINE_READY: Record<string, { testedOn: string; version: string 
   rtn: { testedOn: "2026-12-28", version: "2.34.1" },
   readqpcr: { testedOn: "2026-12-28", version: "1.56.0" },
   opossom: { testedOn: "2026-12-28", version: "2.6.0" },
+  // Lot 18 of the complete records: reads, methylation, pathways, peaks and mapping
+  quasr: { testedOn: "2026-12-28", version: "1.50.0" },
+  bumphunter: { testedOn: "2026-12-28", version: "1.52.0" },
+  epidish: { testedOn: "2026-12-28", version: "2.26.0" },
+  aucell: { testedOn: "2026-12-28", version: "1.32.0" },
+  progeny: { testedOn: "2026-12-28", version: "1.28.0" },
+  decoupler: { testedOn: "2026-12-28", version: "2.16.0" },
+  spp: { testedOn: "2026-12-28", version: "1.16.0" },
+  exomepeak: { testedOn: "2026-12-28", version: "2.17.0" },
+  copywriter: { testedOn: "2026-12-28", version: "2.16.0" },
+  saigegds: { testedOn: "2026-12-28", version: "2.10.1" },
+  "r-qtl": { testedOn: "2026-12-28", version: "1.74" },
+  bitseq: { testedOn: "2026-12-28", version: "1.38.0" },
 };
 
 export function isPipelineReady(id: string): boolean {
