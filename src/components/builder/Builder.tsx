@@ -24,7 +24,8 @@ import {
   type Pipeline,
   type Step,
 } from "@/lib/pipeline";
-import { addBranch, findLine, insertSteps, lineId, moveStep, pathTo, removeBranch, removeStep, renameBranch, splitLine, TRUNK, updateStep } from "@/lib/pipeline-edits";
+import { addBranch, findLine, insertSteps, joinBranches, lineId, moveStep, pathTo, removeBranch, removeStep, renameBranch, separateBranches, splitLine, TRUNK, updateJoin, updateStep } from "@/lib/pipeline-edits";
+import { JOIN_NAME } from "@/lib/joins";
 import { savePipelineAction } from "@/lib/actions";
 import { loadSaved, savePipeline, type SavedPipeline } from "@/lib/storage";
 import type { Converter, PipelineTemplate } from "@/lib/types";
@@ -113,6 +114,8 @@ function BuilderView({ query, accounts, saved }: BuilderProps & { query: string 
   const branched = !!pipeline.branches;
   const active = analysis.lines.has(chosen) ? chosen : TRUNK;
   const activeLine = analysis.lines.get(active)!;
+  const isJoin = (id: string) => pathTo(pipeline, id).some((l) => "from" in l);
+  const target = isJoin(active) ? "the compared lists" : activeLine.label ? `branch ${activeLine.label}, ${activeLine.name}` : "the shared steps";
 
   useEffect(() => {
     if (!notice) return;
@@ -161,7 +164,8 @@ function BuilderView({ query, accounts, saved }: BuilderProps & { query: string 
   /** Makes a line the one that receives the tools, and shows it. */
   function choose(id: string, p = pipeline) {
     setChosen(id);
-    const path = pathTo(p, id).map(lineId);
+    // The steps after a join are always in sight: they have no tab.
+    const path = pathTo(p, id).filter((l) => !("from" in l)).map(lineId);
     setTabs((t) => ({ ...t, ...Object.fromEntries(path.slice(1).map((uid, i) => [path[i], uid])) }));
   }
 
@@ -171,7 +175,7 @@ function BuilderView({ query, accounts, saved }: BuilderProps & { query: string 
     const place = analysis.lines.get(id)!;
     change(
       insertSteps(pipeline, id, index, added),
-      `${stepName(step)} added${place.label ? ` to branch ${place.label}` : ""}${converted.length ? `, with a converter: ${converted.join(", then ")}` : ""}.`,
+      `${stepName(step)} added${isJoin(id) ? " after the comparison" : place.label ? ` to branch ${place.label}` : ""}${converted.length ? `, with a converter: ${converted.join(", then ")}` : ""}.`,
     );
     choose(id);
     setPicking(null);
@@ -243,6 +247,19 @@ function BuilderView({ query, accounts, saved }: BuilderProps & { query: string 
       afterRender.current = { focus: `line-${parent}` };
     },
     rename: (uid, value) => change(renameBranch(pipeline, uid, value)),
+    join: (id, choice) => {
+      const { pipeline: next, added } = joinBranches(pipeline, id, choice);
+      change(next, `${choice.from.length} branches joined.`);
+      setChosen(added);
+      setPicking(null);
+      afterRender.current = { focus: `line-${added}`, show: added };
+    },
+    joinChoice: (uid, choice) => change(updateJoin(pipeline, uid, choice)),
+    separate: (id) => {
+      change(separateBranches(pipeline, id), "The branches are separate again.");
+      setChosen(id);
+      afterRender.current = { focus: `line-${id}` };
+    },
   };
 
   function goTo(id: string) {
@@ -311,14 +328,14 @@ function BuilderView({ query, accounts, saved }: BuilderProps & { query: string 
   }
 
   const issues = [...analysis.links.values()].filter((l) => l.status !== "ok").length;
-  const toFix = issues + analysis.emptyBranches;
+  const toFix = issues + analysis.emptyBranches + analysis.joinProblems.size;
 
   return (
     <>
       <div className="mx-auto max-w-[1400px] px-4 sm:px-8 pt-4 lg:py-6 grid gap-6 sm:grid-cols-[minmax(0,1fr)_260px] lg:grid-cols-[280px_minmax(0,1fr)_300px]">
         <Palette
           open={adding}
-          target={branched ? (activeLine.label ? `branch ${activeLine.label}, ${activeLine.name}` : "the shared steps") : null}
+          target={branched ? target : null}
           onClose={() => setAdding(false)}
           onAddTool={(id) => {
             addTool(id);
@@ -446,6 +463,9 @@ function BuilderView({ query, accounts, saved }: BuilderProps & { query: string 
                       : `${analysis.emptyBranches} branches are empty: add a tool to each, or remove them.`}
                   </p>
                 )}
+                {[...analysis.joinProblems].map(([uid, problem]) => (
+                  <p key={uid} className="m-0 text-sm text-rd"><span className="font-medium">{JOIN_NAME}:</span> {problem}</p>
+                ))}
                 {problems.map((x) => (
                   <p key={`${x.step} ${x.label}`} className="m-0 text-sm text-rd">
                     <span className="font-medium">{x.step}, {x.label.toLowerCase()}:</span> {x.problem}
@@ -473,7 +493,7 @@ function BuilderView({ query, accounts, saved }: BuilderProps & { query: string 
                     onClick={() => goTo(r.branch ?? TRUNK)}
                     className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-2 gap-y-1 text-left px-2 py-1.5 min-h-11 rounded-lg border border-bd cursor-pointer hover:border-ac"
                   >
-                    <span className="font-mono font-bold text-ac">{r.label || "–"}</span>
+                    <span className="font-mono font-bold text-ac">{r.branch && isJoin(r.branch) ? numbers.get(r.branch) : r.label || "–"}</span>
                     <span>{r.name}{r.onTheWay && r.label && ", before it splits"}</span>
                     <span className="col-start-2 flex flex-wrap gap-1">
                       {r.formats.map((f) => (
@@ -516,7 +536,7 @@ function BuilderView({ query, accounts, saved }: BuilderProps & { query: string 
             <button
               type="button"
               onClick={() => {
-                change({ ...pipeline, steps: [], branches: undefined }, "The pipeline is empty again.");
+                change({ ...pipeline, steps: [], branches: undefined, join: undefined }, "The pipeline is empty again.");
                 setSavedId(null);
                 setName("Untitled pipeline");
               }}

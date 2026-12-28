@@ -17,12 +17,18 @@ button.box:hover { border-color: var(--ac); }
 .lane .via { display: none; }
 .lane .lane .steps { flex-direction: column; align-items: flex-start; gap: 4px; }
 .lane .lane .steps > svg { transform: rotate(90deg); margin-left: 12px; }
+.join { flex: none; margin-left: 48px; }
+.joined { border-width: 2px; border-color: var(--ac); }
 .wires { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; fill: none; stroke: var(--ac); stroke-width: 2; stroke-linejoin: round; }
 
 .low, .low .lane { flex-direction: column; align-items: stretch; gap: 0; }
 .low { width: auto; }
 .low .lanes { margin-left: 46px; padding-top: 50px; gap: 16px; }
 .low .lane > .lanes { padding-top: 14px; }
+.low .lanes:has(+ .join) { padding-right: 30px; }
+.low .join { margin: 16px 44px 0 46px; }
+.low .join .steps { flex-direction: column; align-items: flex-start; gap: 3px; }
+.low .join .steps > svg { transform: rotate(90deg); margin-left: 12px; }
 .low .lane .steps { flex-direction: column; align-items: flex-start; gap: 3px; }
 .low .lane .steps > svg { transform: rotate(90deg); margin-left: 12px; }
 .low .box { white-space: normal; min-height: 44px; }

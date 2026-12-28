@@ -479,7 +479,7 @@ export const templates: PipelineTemplate[] = [
     id: "rnaseq-three-tests",
     name: "RNA-seq tested three ways",
     dataType: "RNA",
-    summary: "Tests the same counts with DESeq2, edgeR and limma, to see which genes do not depend on the method. The three tables are left side by side.",
+    summary: "Tests the same counts with DESeq2, edgeR and limma, to see which genes do not depend on the method. The three tables are left side by side: join the branches in the builder to compare them.",
     input: "fastq",
     steps: ["fastp", "star", "featurecounts"],
     branches: [
