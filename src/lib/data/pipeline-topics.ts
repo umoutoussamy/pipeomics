@@ -149,4 +149,8 @@ export const pipelineInfo: Record<string, PipelineInfo> = {
   "rna-family": { topic: "annotation", result: "table", youGet: "members of the family and conserved positions" },
   "protein-annotation-complete": { topic: "annotation", result: "table", youGet: "closest proteins, domains and coiled coils" },
   "structure-complete": { topic: "structure", result: "table", youGet: "similarity, superposition, helices and picture" },
+  "mirna-differential": { topic: "expression", result: "table", youGet: "microRNAs that change and a heat map", twoConditions: true },
+  "rna-methylation": { topic: "binding", result: "regions", youGet: "methylated sites of the RNA and a browser track" },
+  "tumour-immunity": { topic: "expression", result: "table", youGet: "share of the immune cells and activity of the pathways" },
+  "gwas-two-models": { topic: "evolution", result: "table", youGet: "variants linked to the trait, by two models" },
 };
