@@ -1439,3 +1439,130 @@ export const SECOND_CUTTER: Setting = {
   required: true,
   default: "CATG",
 };
+
+export const NETWORK_METHOD: Setting = {
+  id: "networkMethod",
+  kind: "choice",
+  label: "Method of the network",
+  help: "GRNBoost2 is the fast one and is what the method now recommends; GENIE3 is the original and takes far longer on the same data for a very similar network.",
+  options: [
+    { value: "grnboost2", label: "GRNBoost2" },
+    { value: "genie3", label: "GENIE3" },
+  ],
+  default: "grnboost2",
+};
+
+export const MASS_TOLERANCE_PPM: Setting = {
+  id: "massTolerancePpm",
+  kind: "number",
+  label: "Tolerance on the m/z (ppm)",
+  help: "How far two measurements of the same ion may sit apart before they are taken for two ions. 2 suits an Orbitrap, 20 a time-of-flight instrument; too wide a value merges neighbouring compounds.",
+  min: 0.5,
+  max: 100,
+  decimals: true,
+  default: "5",
+};
+
+export const GENOTYPE_FIELD: Setting = {
+  id: "genotypeField",
+  kind: "choice",
+  label: "Genotype field read in the VCF",
+  help: "GT is the called genotype and is what a plain VCF holds. GP and PL hold the probability or the likelihood of each genotype and say more when the genotypes were imputed, but few files carry them.",
+  options: [
+    { value: "GT", label: "GT, the called genotype" },
+    { value: "GP", label: "GP, posterior probabilities" },
+    { value: "PL", label: "PL, likelihoods" },
+  ],
+  default: "GT",
+};
+
+export const FRAGMENTS_COUNTED: Setting = {
+  id: "fragmentsCounted",
+  kind: "choice",
+  label: "Fragments counted",
+  help: "By default only the first fragment of each pair is counted, so a pair counts once and the numbers read as fragments. Count all of them to see the two ends separately.",
+  options: [
+    { value: "first", label: "The first fragment of each pair" },
+    { value: "all", label: "Every fragment" },
+  ],
+  default: "first",
+};
+
+export const REARRANGEMENT_DISTANCE: Setting = {
+  id: "rearrangementDistance",
+  kind: "choice",
+  label: "Distance between gene orders",
+  help: "Breakpoints count the neighbouring pairs that were broken, which is quick to read but saturates fast. Common intervals count the blocks the two orders share. The CREx distance counts the events, so one inversion is one, whatever its length.",
+  options: [
+    { value: "crex", label: "Number of events (CREx)" },
+    { value: "breakpoints", label: "Broken neighbours" },
+    { value: "common", label: "Common intervals" },
+  ],
+  default: "crex",
+};
+
+export const BINDING_MODEL: Setting = {
+  id: "bindingModel",
+  kind: "choice",
+  label: "What the model reads",
+  help: "The sequence alone is quick and is enough for a protein that reads bases. Adding the predicted structure helps for a protein that reads a loop or a stem, and multiplies the time by about five.",
+  options: [
+    { value: "sequence", label: "The sequence alone" },
+    { value: "structure", label: "Sequence and predicted structure" },
+  ],
+  default: "sequence",
+};
+
+export const MIN_ALIGNMENT_SCORE: Setting = {
+  id: "minAlignmentScore",
+  kind: "number",
+  label: "Alignment score at least",
+  help: "A read whose V segment aligned below this score is dropped before the clonotypes are counted. Zero keeps everything; raising it removes the reads whose segment is in doubt.",
+  min: 0,
+  max: 1000,
+  default: "0",
+};
+
+export const FOOTPRINT_LENGTHS: Setting = {
+  id: "footprintLengths",
+  kind: "text",
+  label: "Lengths of the footprints kept",
+  help: "Only reads of these lengths are used, separated by commas. Read them off the metaplots: a length is worth keeping when its reads pile up on the start codon in one frame.",
+  pattern: "[0-9]{2}(,[0-9]{2})*",
+  format: "one or more lengths of two digits, separated by commas, such as 28,29,30",
+  required: true,
+  default: "29",
+};
+
+export const PSITE_OFFSETS: Setting = {
+  id: "psiteOffsets",
+  kind: "text",
+  label: "Offset of the P site",
+  help: "How far the P site sits from the start of the read, one number per length kept, in the same order. Twelve is the usual offset for a footprint of twenty-nine bases.",
+  pattern: "[0-9]{1,2}(,[0-9]{1,2})*",
+  format: "one offset per length, separated by commas, such as 12,12,13",
+  required: true,
+  default: "12",
+};
+
+export const ISOLATION_WINDOW: Setting = {
+  id: "isolationWindow",
+  kind: "number",
+  label: "Width of the isolation window (m/z)",
+  help: "The width of each window the instrument fragmented, which has to match the method that acquired the run. Twenty-five is the usual SWATH window.",
+  min: 2,
+  max: 200,
+  decimals: true,
+  default: "25",
+};
+
+export const FRAGMENT_CORRELATION: Setting = {
+  id: "fragmentCorrelation",
+  kind: "number",
+  label: "Correlation required between a fragment and its precursor",
+  help: "A fragment joins a precursor when the two elute together this closely. Raising it gives cleaner spectra with fewer fragments; lowering it gathers more fragments and more of the neighbours as well.",
+  min: 0.05,
+  max: 0.95,
+  decimals: true,
+  default: "0.2",
+};

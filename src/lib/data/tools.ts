@@ -10,6 +10,7 @@ import {
   BIN,
   BIN_PREFERENCE,
   BIN_RESOLUTION,
+  BINDING_MODEL,
   BOOTSTRAPS,
   CAPTURE_EFFICIENCY,
   CELL_CHEMISTRY,
@@ -34,9 +35,12 @@ import {
   FEATURE,
   FEATURES_KEPT,
   FIRST_CUTTER,
+  FOOTPRINT_LENGTHS,
+  FRAGMENT_CORRELATION,
   FRAGMENT_LENGTH,
   FRAGMENT_TOLERANCE,
   FRAGMENTATION,
+  FRAGMENTS_COUNTED,
   FULL_ADAPTER,
   GENE_EXTENSION,
   GENE_PAIRS,
@@ -44,9 +48,11 @@ import {
   GENETIC_CODE,
   GENOME_PACKAGE,
   GENOME_SIZE,
+  GENOTYPE_FIELD,
   GO_BRANCH,
   HIC_CUT_SITE,
   INFLATION,
+  ISOLATION_WINDOW,
   KINASE_ORGANISM,
   KMER,
   LONG_READ_MODEL,
@@ -54,6 +60,7 @@ import {
   LONG_READS,
   MARKER_METHOD,
   MASS_SPECTROMETER,
+  MASS_TOLERANCE_PPM,
   MAX_CLUSTERS,
   MAX_INDEX_MISMATCH,
   MAX_MITO,
@@ -63,6 +70,7 @@ import {
   METHIONINE,
   METHYLATION_BIN,
   METHYLATION_CONTEXT,
+  MIN_ALIGNMENT_SCORE,
   MIN_BLOCK,
   MIN_CLUSTER_HEIGHT,
   MIN_CONTIG,
@@ -79,6 +87,7 @@ import {
   MUTATION_RATE,
   NASCENT_ASSAY,
   NEIGHBOUR_RADIUS,
+  NETWORK_METHOD,
   NORMALISATION,
   NUCLEOSOME_ITERATIONS,
   NUMBERING_SCHEME,
@@ -96,9 +105,11 @@ import {
   POPULATIONS,
   PRECURSOR_TOLERANCE,
   PROFILE_BINS,
+  PSITE_OFFSETS,
   QUANT_TOLERANCE,
   RARE_WINDOW,
   READ_LENGTH,
+  REARRANGEMENT_DISTANCE,
   REFERENCE_BUILD,
   REGION,
   REQUIRED_GENOME_SIZE,
@@ -15924,5 +15935,687 @@ print(head(tab[, c("chromosome", "start", "end", head(cols, 4))], 6), row.names 
     homepage: "http://bioconductor.org/packages/release/bioc/html/FourCSeq.html",
     citation: "Klein F.A., Pakozdi T., Anders S., Ghavi-Helm Y., Furlong E.E.M. and Huber W. (2015) FourCSeq: analysis of 4C sequencing data. Bioinformatics 31(19):3085-3091.",
     popularity: 52,
+  },
+  {
+    id: "scenic",
+    name: "SCENIC",
+    dataTypes: ["RNA"],
+    category: "Single cell",
+    summary: "Builds the network between transcription factors and their targets from single-cell expression.",
+    description:
+      "A regulator and the genes it drives move together from cell to cell, and single-cell data holds thousands of cells to read that from. SCENIC learns, for every gene, how well the expression of each transcription factor predicts it, by growing a forest of regression trees, and reports every factor-target pair with the weight the forest gave it. The pairs are ranked, not tested, so the answer is read from the top of the list: the strongest links are the ones to keep. This step runs that first stage, which needs nothing but the matrix and a list of factors; the motif enrichment of the later stages needs the ranking databases of the method, which are not public. Give one cell per line and one gene per column.",
+    inputs: ["expression-matrix", "csv", "tsv"],
+    outputs: ["tsv"],
+    extraInputs: [{ label: "List of transcription factors", formats: ["tsv", "csv"] }],
+    install: {
+      conda: "conda install -c conda-forge -c bioconda pyscenic python=3.10",
+      docker: "docker pull quay.io/biocontainers/pyscenic:<tag>",
+      source: "https://github.com/aertslab/pySCENIC",
+    },
+    settings: [{ setting: NETWORK_METHOD, text: "{value}" }],
+    command:
+      "bash scenic_grn.sh {in} {ref} {set.networkMethod} {out}",
+    script: { name: "scenic_grn.sh", code: `
+#!/bin/bash
+# Infers a regulatory network from a matrix of expression and a list of transcription factors.
+# Usage: scenic_grn.sh <expression.csv> <transcription-factors.txt> <method> <output.tsv>
+set -euo pipefail
+EXPR="$1"; TFS="$2"; METHOD="$3"; OUT="$4"
+
+# The matrix has one cell per line and one gene per column, the first column holding the name of the cell.
+# A tab separated table is accepted as well and turned into the comma separated form the tool reads.
+python3 - "$EXPR" expression_for_scenic.csv <<'PY'
+import csv, sys
+raw = open(sys.argv[1], newline="").read()
+sep = "\\t" if raw.split("\\n")[0].count("\\t") > raw.split("\\n")[0].count(",") else ","
+rows = [r for r in csv.reader(raw.splitlines(), delimiter=sep) if r and any(c.strip() for c in r)]
+if len(rows) < 3 or len(rows[0]) < 3:
+    sys.exit("The matrix needs at least two cells and two genes.")
+csv.writer(open(sys.argv[2], "w")).writerows(rows)
+print("cells:", len(rows) - 1, "genes:", len(rows[0]) - 1)
+PY
+
+# pyscenic grn goes through a dask scheduler that the version of arboreto shipped here no longer answers,
+# so the multiprocessing entry point of the same package is used; it computes the very same network.
+arboreto_with_multiprocessing.py expression_for_scenic.csv "$TFS" \\
+  -m "$METHOD" --num_workers 4 --seed 777 -o adjacencies.tsv
+
+python3 - adjacencies.tsv "$OUT" <<'PY'
+import csv, sys
+rows = list(csv.DictReader(open(sys.argv[1]), delimiter="\\t"))
+rows.sort(key=lambda r: -float(r["importance"]))
+with open(sys.argv[2], "w") as f:
+    f.write("regulator\\ttarget\\timportance\\n")
+    for r in rows:
+        f.write("%s\\t%s\\t%s\\n" % (r["TF"], r["target"], r["importance"]))
+print("links written:", len(rows))
+PY
+` },
+    license: "GPL-3.0-or-later",
+    language: "Python",
+    homepage: "https://scenic.aertslab.org/",
+    citation: "Aibar S., Gonzalez-Blas C.B., Moerman T., Huynh-Thu V.A., Imrichova H., Hulselmans G., Rambow F., Marine J.C., Geurts P., Aerts J., van den Oord J., Atak Z.K., Wouters J. and Aerts S. (2017) SCENIC: single-cell regulatory network inference and clustering. Nature Methods 14(11):1083-1086.",
+    popularity: 6251,
+  },
+  {
+    id: "profia",
+    name: "proFIA",
+    dataTypes: ["Proteins"],
+    category: "Peak calling",
+    summary: "Finds the compounds of a flow injection run and measures each one in every sample.",
+    description:
+      "Flow injection sends the sample straight into the spectrometer without a column, which is what makes a metabolomics run of a minute possible, and a run lasts a minute and every compound arrives at once, in one band that rises and falls as the injection passes. There is no retention time to separate anything, which is why the usual peak pickers find nothing: proFIA models the shape of the injection itself, keeps the ions whose signal follows that shape, and separates them from the solvent, which is present in every scan instead. Each compound then gets an area per sample and, with it, the ratio between its signal and the solvent. Give one sheet with the group of each run; the files are read from it.",
+    inputs: ["mzml", "mzxml"],
+    outputs: ["tsv"],
+    comparesSamples: true,
+    install: {
+      conda: "conda install -c conda-forge -c bioconda bioconductor-profia",
+      docker: "docker pull quay.io/biocontainers/bioconductor-profia:<tag>",
+      source: "https://bioconductor.org/packages/proFIA",
+    },
+    settings: [{ setting: MASS_TOLERANCE_PPM, text: "{value}" }],
+    command:
+      "Rscript profia_run.R {in} {set.massTolerancePpm} {out}",
+    script: { name: "profia_run.R", code: `
+# Finds the compounds of a flow injection run and measures each one in every sample.
+# Usage: Rscript profia_run.R <samples.tsv> <ppm> <output.tsv>
+suppressMessages(library(proFIA))
+args <- commandArgs(trailingOnly = TRUE)
+sheet <- args[1]; ppm <- as.numeric(args[2]); out <- args[3]
+
+ss <- read.table(sheet, header = TRUE, sep = "\\t", stringsAsFactors = FALSE)
+colnames(ss)[1:3] <- c("sample", "condition", "file")
+# proFIAset reads a folder with one subfolder per group, so the files are placed that way.
+root <- file.path(getwd(), "profia_input")
+unlink(root, recursive = TRUE); dir.create(root)
+for (i in seq_len(nrow(ss))) {
+  dir.create(file.path(root, ss$condition[i]), showWarnings = FALSE)
+  ext <- sub(".*\\\\.", "", basename(ss$file[i]))
+  file.copy(normalizePath(ss$file[i]), file.path(root, ss$condition[i],
+            paste0(ss$sample[i], ".", ext)))
+}
+
+# analyzeAcquisitionFIA ends with a plot that calls a version of ropls which no longer takes its arguments,
+# so the three steps are run one after the other here.
+ps <- proFIAset(root, ppm = ppm, parallel = FALSE, noiseEstimation = TRUE)
+ps <- group.FIA(ps, ppmGroup = ppm / 2, fracGroup = 0.5, dmzGroup = 5e-4)
+ps <- makeDataMatrix(ps, maxo = FALSE)
+# The missing value imputation of the package counts the samples of each file instead of each group,
+# so it stops on any experiment; the zeros are left as they are.
+tab <- exportPeakTable(ps, mval = "zero")
+write.table(tab, out, sep = "\\t", quote = FALSE, row.names = FALSE)
+cat("compounds:", nrow(tab), "samples:", nrow(ss), "\\n")
+` },
+    license: "CeCILL",
+    language: "R",
+    homepage: "http://bioconductor.org/packages/release/bioc/html/proFIA.html",
+    citation: "Delabriere A., Hohenester U.M., Colsch B., Junot C., Fenaille F. and Thevenot E.A. (2017) proFIA: a data preprocessing workflow for flow injection analysis coupled to high-resolution mass spectrometry. Bioinformatics 33(23):3767-3775.",
+    popularity: 2315,
+  },
+  {
+    id: "kmerfinder",
+    name: "KmerFinder",
+    dataTypes: ["Metagenomics", "DNA"],
+    category: "Taxonomic classification",
+    summary: "Says which of the given reference genomes a set of reads comes from.",
+    description:
+      "To name the species of an isolate, KmerFinder does not align anything: it counts how many of the sample's k-mers are found in each reference genome and scores the references by that count against what chance would give. It is fast enough to answer on raw reads, before any assembly, and it tells two close relatives apart as long as both are among the references. The public database of the method is not open, so this step builds its own from the references you give: the answer can only name a genome that is in that file, and a sample from a species you did not include will be reported as its nearest relative.",
+    inputs: ["fastq", "fasta"],
+    outputs: ["tsv"],
+    extraInputs: [{ label: "Reference genomes", formats: ["fasta"] }],
+    install: {
+      conda: "conda install -c conda-forge -c bioconda kmerfinder kma",
+      docker: "docker pull quay.io/biocontainers/kmerfinder:<tag>",
+      source: "https://bitbucket.org/genomicepidemiology/kmerfinder",
+    },
+    settings: [{ setting: KMER, text: "{value}" }],
+    command:
+      "bash kmerfinder_run.sh {in} {ref} {set.kmer} {out}",
+    script: { name: "kmerfinder_run.sh", code: `
+#!/bin/bash
+# Finds which of the given reference genomes the reads come from.
+# Usage: kmerfinder_run.sh <reads.fastq|reads.fasta> <references.fasta> <kmer> <output.tsv>
+set -euo pipefail
+READS="$1"; REFS="$2"; K="$3"; OUT="$4"
+mkdir -p kmerfinder_db
+# The official database is not public, so the database is built here from the references given.
+# Each reference must be one entry of the FASTA: its name is what the answer reports.
+kma_index -i "$REFS" -o kmerfinder_db/db -k "$K" -Sparse -
+# kmerfinder.py calls kma by sticking its name onto the path given, so the path has to end with a slash.
+KMA_DIR="$(dirname "$(command -v kma)")/"
+kmerfinder.py -i "$READS" -o kmerfinder_out -db kmerfinder_db/db -kp "$KMA_DIR"
+# Without a taxonomy file the answer is written to results.spa.
+if [ -s kmerfinder_out/results.spa ]; then
+  cp kmerfinder_out/results.spa "$OUT"
+elif [ -s kmerfinder_out/results.txt ]; then
+  cp kmerfinder_out/results.txt "$OUT"
+else
+  echo "KmerFinder matched none of the references: check that the reads and the references are of the same kind." >&2
+  exit 1
+fi
+head -3 "$OUT"
+` },
+    license: "APACHE-2.0",
+    language: "Python",
+    homepage: "http://cge.cbs.dtu.dk/services/KmerFinder-1.2/",
+    citation: "Larsen M.V., Cosentino S., Lukjancenko O., Saputra D., Rasmussen S., Hasman H., Sicheritz-Ponten T., Aarestrup F.M., Ussery D.W. and Lund O. (2014) Benchmarking of methods for genomic taxonomy. Journal of Clinical Microbiology 52(5):1529-1539.",
+    popularity: 369,
+  },
+  {
+    id: "demuxlet",
+    name: "demuxlet",
+    dataTypes: ["RNA"],
+    category: "Single cell",
+    summary: "Tells which individual each cell of a pooled run comes from, and which droplets hold two.",
+    description:
+      "Pooling several people in one single-cell run costs less and removes the batch between them, but the cells come back mixed. demuxlet reads, for every cell, the bases its reads carry at the positions where the pooled people differ, and compares them with the genotypes of each person: the cell goes to the individual its alleles fit, and a droplet whose alleles fit a mixture of two is reported as a doublet. It needs no extra experiment, only a VCF of the people in the pool. Give the alignments with the cell barcode in the CB tag and the molecule in UB, as the common pipelines write them.",
+    inputs: ["bam", "sam", "cram"],
+    outputs: ["tsv"],
+    extraInputs: [{ label: "Genotypes of the pooled individuals", formats: ["vcf", "bcf"] }],
+    install: {
+      conda: "conda install -c conda-forge -c bioconda demuxlet",
+      docker: "docker pull quay.io/biocontainers/demuxlet:<tag>",
+      source: "https://github.com/statgen/demuxlet",
+    },
+    settings: [{ setting: GENOTYPE_FIELD, text: "{value}" }],
+    command:
+      "bash demuxlet_run.sh {in} {ref} {set.genotypeField} {out}",
+    script: { name: "demuxlet_run.sh", code: `
+#!/bin/bash
+# Tells which individual each cell of a pooled single-cell run comes from, and which cells are doublets.
+# Usage: demuxlet_run.sh <alignments.bam> <genotypes.vcf> <field> <output.tsv>
+set -euo pipefail
+BAM="$1"; VCF="$2"; FIELD="$3"; OUT="$4"
+[ -f "$BAM.bai" ] || samtools index "$BAM"
+V="$VCF"
+case "$VCF" in
+  *.gz) ;;
+  *) bgzip -c "$VCF" > genotypes.vcf.gz; V=genotypes.vcf.gz ;;
+esac
+[ -f "$V.tbi" ] || tabix -f -p vcf "$V"
+# The barcode of each cell is read from the CB tag and the molecule from UB, as 10x writes them.
+demuxlet --sam "$BAM" --vcf "$V" --field "$FIELD" --tag-group CB --tag-UMI UB --out demuxlet_out
+cp demuxlet_out.best "$OUT"
+awk -F'\\t' 'NR > 1 { n++; if ($6 ~ /^SNG/) s++; else if ($6 ~ /^DBL/) d++ }
+  END { print "cells: " n ", assigned to one individual: " s ", doublets: " d }' "$OUT"
+` },
+    license: "GPL-3.0-or-later",
+    language: "C++",
+    homepage: "https://github.com/statgen/demuxlet",
+    citation: "Kang H.M., Subramaniam M., Targ S., Nguyen M., Maliskova L., McCarthy E., Wan E., Wong S., Byrnes L., Lanata C.M., Gate R.E., Mostafavi S., Marson A., Zaitlen N., Criswell L.A. and Ye C.J. (2018) Multiplexed droplet single-cell RNA-sequencing using natural genetic variation. Nature Biotechnology 36(1):89-94.",
+    popularity: 199,
+  },
+  {
+    id: "ngsutils",
+    name: "NGSUtils",
+    dataTypes: ["DNA", "RNA"],
+    category: "Quality control",
+    summary: "Reports the plain statistics of an alignment: reads, flags, fragment length and references.",
+    description:
+      "Before anything is concluded from an alignment it is worth knowing what is in it: how many reads it holds, how many of them mapped, how the flags are spread, how long the fragments were, and how the reads fell on the references. NGSUtils reads the file once and reports all of that. The numbers answer the questions a surprising result raises first, such as a library that was sequenced too shallowly, a pairing that went wrong, or a contig that took most of the reads. Only the first fragment of each pair is counted unless you ask for every fragment, so the numbers read as fragments rather than reads.",
+    inputs: ["bam"],
+    outputs: ["tsv"],
+    reportOnly: true,
+    install: {
+      conda: "conda install -c conda-forge -c bioconda ngsutils",
+      docker: "docker pull quay.io/biocontainers/ngsutils:<tag>",
+      source: "https://github.com/ngsutils/ngsutils",
+    },
+    settings: [{ setting: FRAGMENTS_COUNTED, text: "{value}" }],
+    command:
+      "bash ngsutils_stats.sh {in} {set.fragmentsCounted} {out}",
+    script: { name: "ngsutils_stats.sh", code: `
+#!/bin/bash
+# Reports the simple statistics of an alignment file: reads, flags, fragment length and references.
+# Usage: ngsutils_stats.sh <alignments.bam> <fragments> <output.txt>
+set -euo pipefail
+BAM="$1"; FRAGMENTS="$2"; OUT="$3"
+[ -f "$BAM.bai" ] || samtools index "$BAM"
+# bamutils is written for python 2, which its own environment provides; it must come first in the path.
+export PATH="$(dirname "$(command -v bamutils)"):$PATH"
+if [ "$FRAGMENTS" = "all" ]; then
+  bamutils stats -all "$BAM" > "$OUT"
+else
+  # Without -all only the first fragment of each pair is counted, so a pair counts once.
+  bamutils stats "$BAM" > "$OUT"
+fi
+head -6 "$OUT"
+` },
+    license: "BSD-3-Clause",
+    language: "Python",
+    homepage: "http://ngsutils.org",
+    citation: "Breese M.R. and Liu Y. (2013) NGSUtils: a software suite for analyzing and manipulating next-generation sequencing datasets. Bioinformatics 29(4):494-496.",
+    popularity: 126,
+  },
+  {
+    id: "mhcflurry",
+    name: "MHCflurry",
+    dataTypes: ["Proteins"],
+    category: "Protein feature prediction",
+    summary: "Predicts how strongly each peptide binds the MHC class I allele given beside it.",
+    description:
+      "Which peptides of a protein a given person can present is the first question of any vaccine or neoantigen study, and measuring it is slow. MHCflurry predicts the binding affinity of a peptide to a class I allele with neural networks trained on the measurements and the mass spectrometry of the public databases, and adds two scores on top: how likely the peptide is to be cut out of its protein and processed, and how likely it is to be presented, which joins the two. The answer is an affinity in nanomoles and a percentile against random peptides of the same allele, which is what makes a peptide comparable between alleles. The trained models are downloaded once from the project's own release.",
+    inputs: ["csv"],
+    outputs: ["csv"],
+    install: {
+      conda: "conda install -c conda-forge -c bioconda mhcflurry",
+      docker: "docker pull quay.io/biocontainers/mhcflurry:<tag>",
+      source: "https://github.com/openvax/mhcflurry",
+    },
+    command:
+      "bash mhcflurry_run.sh {in} {out}",
+    script: { name: "mhcflurry_run.sh", code: `
+#!/bin/bash
+# Predicts how strongly each peptide binds the MHC class I allele given beside it.
+# Usage: mhcflurry_run.sh <peptides.csv> <output.csv>
+set -euo pipefail
+IN="$1"; OUT="$2"
+# The trained models are downloaded once and kept beside the results.
+export MHCFLURRY_DATA_DIR="\${MHCFLURRY_DATA_DIR:-$PWD/mhcflurry_models}"
+if [ ! -d "$MHCFLURRY_DATA_DIR" ]; then
+  mkdir -p "$MHCFLURRY_DATA_DIR"
+  mhcflurry-downloads fetch models_class1_presentation
+fi
+# The table needs a peptide column and an allele column; the names of the columns are read from the header.
+mhcflurry-predict "$IN" --out "$OUT"
+python3 - "$OUT" <<'PY'
+import csv, sys
+rows = list(csv.DictReader(open(sys.argv[1])))
+rows.sort(key=lambda r: float(r["mhcflurry_affinity"]))
+print("peptides:", len(rows))
+for r in rows[:5]:
+    print("  %s %s %.1f nM" % (r["peptide"], r["allele"], float(r["mhcflurry_affinity"])))
+PY
+` },
+    license: "Apache-2.0",
+    language: "Python",
+    homepage: "https://github.com/openvax/mhcflurry",
+    citation: "O'Donnell T.J., Rubinsteyn A., Bonsack M., Riemer A.B., Laserson U. and Hammerbacher J. (2018) MHCflurry: open-source class I MHC binding affinity prediction. Cell Systems 7(1):129-132.",
+    popularity: 126,
+  },
+  {
+    id: "revoluzer",
+    name: "revoluzer",
+    dataTypes: ["DNA"],
+    category: "Comparative genomics",
+    summary: "Measures how far gene orders are from each other and names the events between them.",
+    description:
+      "Mitochondrial and bacterial genomes carry the same few dozen genes in an order that changes between species, and that order is a character of its own: it rarely goes back, so it says something a sequence alignment does not. revoluzer compares gene orders rather than sequences. It gives a distance between every pair of genomes, counted as broken neighbours, as shared blocks, or as the number of events a scenario needs, and CREx names those events between the first genome and the others: an inversion, a transposition, an inverse transposition, or a duplication followed by random losses. Every genome of the file has to list the same genes.",
+    inputs: ["gene-order"],
+    outputs: ["distance-matrix"],
+    install: {
+      conda: "conda install -c conda-forge -c bioconda revoluzer",
+      docker: "docker pull quay.io/biocontainers/revoluzer:<tag>",
+      source: "https://gitlab.com/Bernt/revoluzer",
+    },
+    settings: [{ setting: REARRANGEMENT_DISTANCE, text: "{value}" }],
+    command:
+      "bash revoluzer_dist.sh {in} {set.rearrangementDistance} {out}",
+    script: { name: "revoluzer_dist.sh", code: `
+#!/bin/bash
+# Measures how far gene orders are from each other and names the events between the first two.
+# Usage: revoluzer_dist.sh <gene-orders.txt> <distance> <output.tsv>
+set -euo pipefail
+IN="$1"; DIST="$2"; OUT="$3"
+# The file holds one genome per entry: a line ">name" then the gene order, signed numbers or names
+# separated by spaces. Every genome must list the same genes.
+case "$DIST" in
+  breakpoints) ARGS="-b" ;;
+  common)      ARGS="-i -m" ;;
+  crex)        ARGS="--crex" ;;
+  *) echo "Unknown distance: $DIST" >&2; exit 1 ;;
+esac
+distmat -f "$IN" --lindir $ARGS --header > distances.txt
+# The matrix cuts the names to ten letters, so they are written again from the input file.
+python3 - "$IN" distances.txt "$OUT" <<'PY'
+import sys
+names = [l[1:].strip() for l in open(sys.argv[1]) if l.startswith(">")]
+rows = [l.rstrip("\\n") for l in open(sys.argv[2]) if l.strip()]
+body = [r for r in rows[1:] if not r.startswith("\\t")]
+with open(sys.argv[3], "w") as f:
+    f.write("genome\\t" + "\\t".join(names) + "\\n")
+    for name, r in zip(names, body):
+        f.write(name + "\\t" + "\\t".join(r.split()[1:]) + "\\n")
+print("genomes:", len(names))
+PY
+# CREx names the rearrangements between the first genome and each of the others. It reads two genomes at a
+# time: given more, it tries to build one scenario for all of them and stops. A pair it cannot explain with
+# an inversion, a transposition or an inverse transposition is reported as such.
+python3 - "$IN" "$OUT.events.txt" <<'EVENTS'
+import subprocess, sys
+lines = [l.strip() for l in open(sys.argv[1]) if l.strip()]
+g, i = [], 0
+while i < len(lines) - 1:
+    if lines[i].startswith(">"):
+        g.append((lines[i][1:].strip(), lines[i + 1]))
+        i += 2
+    else:
+        i += 1
+with open(sys.argv[2], "w") as out:
+    out.write("genome\\tcompared with\\tevents\\tbroken neighbours\\n")
+    for name, order in g[1:]:
+        open("crex_pair.txt", "w").write(">%s\\n%s\\n>%s\\n%s\\n" % (g[0][0], g[0][1], name, order))
+        r = subprocess.run(["crex", "-f", "crex_pair.txt", "-l"], capture_output=True, text=True)
+        line = r.stdout.strip().split("\\n")[0] if r.stdout.strip() else ""
+        if line.count("\\t") >= 3:
+            out.write(line + "\\n")
+        else:
+            out.write("%s\\t%s\\tnot explained by one event\\t\\n" % (g[0][0], name))
+    print("pairs named:", len(g) - 1)
+EVENTS
+head -5 "$OUT.events.txt"
+` },
+    license: "GPL-3.0-or-later",
+    language: "C++",
+    homepage: "https://gitlab.com/Bernt/revoluzer/",
+    citation: "Bernt M., Merkle D., Ramsch K., Fritzsch G., Perseke M., Bernhard D., Schlegel M., Stadler P.F. and Middendorf M. (2007) CREx: inferring genomic rearrangements based on common intervals. Bioinformatics 23(21):2957-2958.",
+    popularity: 272,
+  },
+  {
+    id: "graphprot",
+    name: "GraphProt",
+    dataTypes: ["RNA", "Proteins"],
+    category: "Motif discovery",
+    summary: "Learns what an RNA-binding protein prefers and measures the model by cross-validation.",
+    description:
+      "A CLIP experiment gives the places where a protein sat on RNA, but not what it recognised there. GraphProt turns each site into a graph that holds the sequence and, if asked, the structure folded around it, and trains a classifier to tell those sites from a background. What the model is worth is read from a cross-validation: the sites it scores were never used to train it, so the area under the curve says how well the preference generalises rather than how well it was memorised. The background decides what the model learns, so it has to match the sites in length and in base composition; shuffled copies of the sites are the usual choice.",
+    inputs: ["fasta"],
+    outputs: ["tsv"],
+    reportOnly: true,
+    extraInputs: [{ label: "Background sequences", formats: ["fasta"] }],
+    install: {
+      conda: "conda install -c conda-forge -c bioconda graphprot",
+      docker: "docker pull quay.io/biocontainers/graphprot:<tag>",
+      source: "https://github.com/dmaticzka/GraphProt",
+    },
+    settings: [{ setting: BINDING_MODEL, text: "{value}" }],
+    command:
+      "bash graphprot_cv.sh {in} {ref} {set.bindingModel} {out}",
+    script: { name: "graphprot_cv.sh", code: `
+#!/bin/bash
+# Learns what an RNA-binding protein prefers and measures the model by cross-validation.
+# Usage: graphprot_cv.sh <bound-sites.fasta> <background.fasta> <model> <output.txt>
+set -euo pipefail
+SITES="$1"; BACKGROUND="$2"; MODEL="$3"; OUT="$4"
+# GraphProt reads the path of its own helper scripts from CONDA_PREFIX, which has to be set by hand.
+if [ -z "\${CONDA_PREFIX:-}" ]; then
+  export CONDA_PREFIX="$(dirname "$(dirname "$(command -v GraphProt.pl)")")"
+fi
+EXTRA=""
+[ "$MODEL" = "sequence" ] && EXTRA="-onlyseq"
+# Ten-fold cross-validation: the model never scores a sequence it was trained on.
+GraphProt.pl -mode classification -action cv -fasta "$SITES" -negfasta "$BACKGROUND" \\
+  $EXTRA -prefix graphprot > graphprot.log 2>&1
+{
+  echo -e "measure\\tvalue"
+  awk '{ print $1 "\\t" $2 }' graphprot.cv_results
+} > "$OUT"
+cat "$OUT"
+` },
+    license: "MIT",
+    language: "Perl",
+    homepage: "http://www.bioinf.uni-freiburg.de/Software/GraphProt/",
+    citation: "Maticzka D., Lange S.J., Costa F. and Backofen R. (2014) GraphProt: modeling binding preferences of RNA-binding proteins. Genome Biology 15(1):R17.",
+    popularity: 123,
+  },
+  {
+    id: "clonotyper",
+    name: "clonotypeR",
+    dataTypes: ["RNA", "Proteins"],
+    category: "Quantification",
+    summary: "Counts the clonotypes of every library and how many each pair of libraries shares.",
+    description:
+      "A repertoire of T cell receptors is a long list of V-CDR3-J combinations, and the questions asked of it are plain: how many different clonotypes does a library hold, how often does each one come back, and which ones are found in more than one library. clonotypeR answers those from a table of reads whose segments have already been assigned, dropping the reads whose CDR3 is out of frame or carries a stop, since those cannot be a real receptor. It then counts each clonotype per library and the clonotypes every pair of libraries shares, which is what shows whether two samples of the same person, or two people, carry the same clones.",
+    inputs: ["tsv"],
+    outputs: ["tsv"],
+    install: {
+      conda: "conda install -c conda-forge -c bioconda bioconductor-clonotyper",
+      docker: "docker pull quay.io/biocontainers/bioconductor-clonotyper:<tag>",
+      source: "https://bioconductor.org/packages/clonotypeR",
+    },
+    settings: [{ setting: MIN_ALIGNMENT_SCORE, text: "{value}" }],
+    command:
+      "Rscript clonotyper_run.R {in} {set.minAlignmentScore} {out}",
+    script: { name: "clonotyper_run.R", code: `
+# Counts the clonotypes of every library and how many each pair of libraries shares.
+# Usage: Rscript clonotyper_run.R <clonotypes.tsv> <min score> <output.tsv>
+suppressMessages(library(clonotypeR))
+args <- commandArgs(trailingOnly = TRUE)
+infile <- args[1]; minscore <- as.numeric(args[2]); out <- args[3]
+
+# The file holds one line per read, with the library in the first column, then V, J, the alignment score,
+# the mapping quality, the name of the read, its DNA, its qualities and the peptide of the CDR3.
+d <- read_clonotypes(infile)
+cat("reads:", nrow(d), "libraries:", paste(levels(d$lib), collapse = ", "), "\\n")
+
+# Unproductive and ambiguous reads are dropped, as the package does by default.
+tab <- clonotype_table(levels(d$lib), data = d, minscore = minscore)
+cat("clonotypes:", nrow(tab), "\\n")
+
+# common_clonotypes wants the table, not the reads: given the reads it takes the columns for libraries.
+shared <- common_clonotypes(data = tab)
+
+write.table(data.frame(clonotype = rownames(tab), tab, check.names = FALSE),
+            out, sep = "\\t", quote = FALSE, row.names = FALSE)
+write.table(data.frame(library = rownames(shared), shared, check.names = FALSE),
+            paste0(out, ".shared.tsv"), sep = "\\t", quote = FALSE, row.names = FALSE)
+cat("-- clonotypes shared by each pair of libraries\\n")
+print(shared)
+` },
+    license: "CC0-1.0",
+    language: "R",
+    homepage: "http://bioconductor.org/packages/release/bioc/html/clonotypeR.html",
+    citation: "Plessy C., Mariotti-Ferrandiz E., Manabe R. and Hori S. (2015) clonotypeR: high throughput analysis of T cell antigen receptor sequences. bioRxiv 028696.",
+    popularity: 64,
+  },
+  {
+    id: "ribotaper",
+    name: "RiboTaper",
+    dataTypes: ["RNA"],
+    category: "Gene finding",
+    summary: "Calls the translated reading frames from the three base periodicity of ribosome footprints.",
+    description:
+      "A ribosome moves three bases at a time, so its footprints pile up on one base out of three of the frame it reads. RiboTaper looks for that periodicity, region by region, with a multitaper test that asks whether the three base signal stands above the noise of the same region, and calls a reading frame translated when it does. Because the test is on the shape of the signal and not on its size, a well read region that is not translated is rejected, which a count alone cannot do. The lengths of the footprints to keep and the offset of the P site have to be read off the metaplots first. Give a sheet with the footprints on the first line and the RNA-seq of the same sample on the second.",
+    inputs: ["bam"],
+    outputs: ["tsv"],
+    comparesSamples: true,
+    ungrouped: true,
+    extraInputs: [{ label: "Genome sequence", formats: ["fasta"] }, { label: "Annotation", formats: ["gtf"] }],
+    install: {
+      conda: "conda install -c conda-forge -c bioconda ribotaper",
+      docker: "docker pull quay.io/biocontainers/ribotaper:<tag>",
+      source: "https://ohlerlab.mdc-berlin.de/software/RiboTaper_126/",
+    },
+    settings: [{ setting: FOOTPRINT_LENGTHS, text: "{value}" }, { setting: PSITE_OFFSETS, text: "{value}" }],
+    command:
+      "bash ribotaper_run.sh {in} {ref} {annot} {set.footprintLengths} {set.psiteOffsets} {out}",
+    script: { name: "ribotaper_run.sh", code: `
+#!/bin/bash
+# Calls the translated open reading frames from the three base periodicity of ribosome footprints.
+# Usage: ribotaper_run.sh <samples.tsv> <genome.fasta> <annotation.gtf> <lengths> <offsets> <output.tsv>
+set -euo pipefail
+SHEET="$1"; GENOME="$2"; GTF="$3"; LENGTHS="$4"; OFFSETS="$5"; OUT="$6"
+# RiboTaper needs two alignments at once, and a step carries one: they are taken from the sample sheet.
+# The FIRST line is the ribosome footprints, the SECOND the RNA-seq of the same sample.
+RIBO=$(awk -F'\\t' 'NR > 1 && $1 != "" { print $3; exit }' "$SHEET")
+RNA=$(awk -F'\\t' 'NR > 1 && $1 != "" { n++; if (n == 2) { print $3; exit } }' "$SHEET")
+if [ -z "$RIBO" ] || [ -z "$RNA" ]; then
+  echo "The sheet needs two lines: the footprints first, then the RNA-seq." >&2; exit 1
+fi
+RIBO=$(cd "$(dirname "$RIBO")" && pwd)/$(basename "$RIBO")
+RNA=$(cd "$(dirname "$RNA")" && pwd)/$(basename "$RNA")
+echo "footprints: $RIBO"; echo "RNA-seq:    $RNA"
+for B in "$RIBO" "$RNA"; do [ -f "$B.bai" ] || samtools index "$B"; done
+cp "$GENOME" ribotaper_genome.fa && samtools faidx ribotaper_genome.fa
+# The annotation has to be turned into the set of bed and sequence files the pipeline reads.
+create_annotations_files.bash "$GTF" ribotaper_genome.fa false false ribotaper_annotation > annotation.log 2>&1
+ANNOT=$(cd ribotaper_annotation && pwd)
+mkdir -p ribotaper_run && cd ribotaper_run
+# The pipeline writes its tables, then stops in its own quality plot when every frame agrees with the
+# annotation, because the plot expects two cases; the tables are already written when that happens.
+Ribotaper.sh "$RIBO" "$RNA" "$ANNOT" "$LENGTHS" "$OFFSETS" 4 > ribotaper.log 2>&1 || \\
+  grep -q "same_as_annot" ribotaper.log || { tail -20 ribotaper.log >&2; exit 1; }
+L=$(dirname "$(command -v Ribotaper.sh)")/../libexec
+# The ORF finding reads the annotation from the path given, from inside its own folders, so it needs
+# the full path; it is run here because the quality plot stopped the pipeline before it.
+if [ ! -s orfs_found ]; then
+  "$L"/CCDS_orf_finder.R "$ANNOT" 4 >> ribotaper.log 2>&1
+fi
+# The ORF finding on the transcripts without an annotated CDS stops when it finds none at all.
+"$L"/NONCCDS_orf_finder.R "$ANNOT" 4 >> ribotaper.log 2>&1 || true
+cd ..
+BEST=ribotaper_run/ORFs_CCDS/max_P_sites/ORFs_sign_filtered_multi
+if [ ! -s "$BEST" ]; then
+  echo "No translated ORF passed the test: check the read lengths and the offsets against the metaplots." >&2
+  exit 1
+fi
+cp "$BEST" "$OUT"
+if [ -s ribotaper_run/orfs_found_nonccds ] && [ "$(wc -l < ribotaper_run/orfs_found_nonccds)" -gt 1 ]; then
+  cp ribotaper_run/orfs_found_nonccds "$OUT.without_annotated_cds.tsv"
+fi
+awk -F'\\t' 'NR > 1 { n++ } END { print "translated ORFs: " n }' "$OUT"
+` },
+    license: "GPL",
+    language: "R",
+    homepage: "https://ohlerlab.mdc-berlin.de/software/RiboTaper_126/",
+    citation: "Calviello L., Mukherjee N., Wyler E., Zauber H., Hirsekorn A., Selbach M., Landthaler M., Obermayer B. and Ohler U. (2016) Detecting actively translated open reading frames in ribosome profiling data. Nature Methods 13(2):165-170.",
+    popularity: 287,
+  },
+  {
+    id: "junctionseq",
+    name: "JunctionSeq",
+    dataTypes: ["RNA"],
+    category: "Differential expression",
+    summary: "Tests which exon or splice junction of a gene is used differently between two conditions.",
+    description:
+      "A gene can hold the same amount of RNA in two conditions and still be spliced differently, and that is what a count per gene cannot see. JunctionSeq counts every exon piece and every splice junction separately, then tests each of them against the rest of its own gene, so what is measured is the share of the gene a piece takes rather than how much of the gene there is. Novel junctions, the ones no annotation holds, are tested beside the known ones, which is where unexpected splicing turns up. The counts come from QoRTs, one file per sample, and the gene level answer is given beside the piece level one.",
+    inputs: ["tsv"],
+    outputs: ["tsv"],
+    comparesSamples: true,
+    install: {
+      conda: "conda install -c conda-forge -c bioconda bioconductor-junctionseq",
+      docker: "docker pull quay.io/biocontainers/bioconductor-junctionseq:<tag>",
+      source: "https://github.com/hartleys/JunctionSeq",
+    },
+    settings: [{ setting: MAX_P, text: "{value}" }],
+    command:
+      "Rscript junctionseq_run.R {in} {set.maxP} {out}",
+    script: { name: "junctionseq_run.R", code: `
+# Tests which exon or splice junction of a gene is used differently between two conditions.
+# Usage: Rscript junctionseq_run.R <samples.tsv> <FDR> <output.tsv>
+suppressMessages(library(JunctionSeq))
+args <- commandArgs(trailingOnly = TRUE)
+sheet <- args[1]; fdr <- as.numeric(args[2]); out <- args[3]
+
+ss <- read.table(sheet, header = TRUE, sep = "\\t", stringsAsFactors = FALSE)
+colnames(ss)[1:3] <- c("sample", "condition", "file")
+# The counts are the files QoRTs writes for JunctionSeq: one line per count bin,
+# named GENE:E001 for an exon, GENE:J001 for a junction and GENE:A000 for the gene itself.
+res <- runJunctionSeqAnalyses(sample.files = ss$file, sample.names = ss$sample,
+         condition = factor(ss$condition, levels = unique(ss$condition)),
+         flat.gff.file = NULL, analysis.type = "junctionsAndExons",
+         nCores = 2, verbose = FALSE)
+fd <- fData(res)
+fd <- fd[order(fd$padjust), ]
+write.table(fd, out, sep = "\\t", quote = FALSE, row.names = FALSE)
+sig <- sum(!is.na(fd$padjust) & fd$padjust < fdr)
+genes <- length(unique(fd$geneID[!is.na(fd$geneWisePadj) & fd$geneWisePadj < fdr]))
+cat("count bins tested:", nrow(fd), "\\n")
+cat("bins under the threshold:", sig, "in", genes, "genes\\n")
+` },
+    license: "GPL-3.0-or-later",
+    language: "R",
+    homepage: "http://bioconductor.org/packages/release/bioc/html/JunctionSeq.html",
+    citation: "Hartley S.W. and Mullikin J.C. (2016) Detection and visualization of differential splicing in RNA-Seq data with JunctionSeq. Nucleic Acids Research 44(15):e127.",
+    popularity: 62,
+  },
+  {
+    id: "dia-umpire",
+    name: "DIA-Umpire",
+    dataTypes: ["Proteins"],
+    category: "Mass spectrometry",
+    summary: "Turns a data independent run into pseudo MS/MS spectra, one per precursor it could group.",
+    description:
+      "In a data independent run the instrument fragments everything inside a wide window at once, so each spectrum holds the fragments of many peptides and no search engine can read it as it stands. DIA-Umpire untangles it without a library: it follows every precursor and every fragment as a curve over time and groups the fragments whose curve rises and falls with a precursor's, which gives one clean spectrum per peptide. Those pseudo spectra are ordinary MS/MS, so any engine can search them afterwards. Three files are written, from the grouping it trusts most to the one it trusts least, and they are joined here in that order.",
+    inputs: ["mzxml"],
+    outputs: ["mgf"],
+    install: {
+      conda: "conda install -c conda-forge -c bioconda dia_umpire",
+      docker: "docker pull quay.io/biocontainers/dia_umpire:<tag>",
+      source: "https://github.com/Nesvilab/DIA-Umpire",
+    },
+    settings: [{ setting: ISOLATION_WINDOW, text: "{value}" }, { setting: FRAGMENT_CORRELATION, text: "{value}" }],
+    command:
+      "bash diaumpire_se.sh {in} {set.isolationWindow} {set.fragmentCorrelation} {out}",
+    script: { name: "diaumpire_se.sh", code: `
+#!/bin/bash
+# Turns a data independent run into pseudo MS/MS spectra, one per precursor it could group.
+# Usage: diaumpire_se.sh <run.mzXML> <window size> <correlation> <output.mgf>
+set -euo pipefail
+IN="$1"; WINDOW="$2"; CORR="$3"; OUT="$4"
+# The serialisation library of the program reaches inside the standard library, which a recent Java
+# forbids unless these modules are opened.
+export JAVA_TOOL_OPTIONS="--add-opens=java.base/java.lang=ALL-UNNAMED --add-opens=java.base/java.util=ALL-UNNAMED --add-opens=java.base/java.math=ALL-UNNAMED --add-opens=java.base/java.net=ALL-UNNAMED --add-opens=java.base/java.text=ALL-UNNAMED --add-opens=java.base/java.util.concurrent=ALL-UNNAMED --add-opens=java.base/java.lang.reflect=ALL-UNNAMED\${JAVA_TOOL_OPTIONS:+ $JAVA_TOOL_OPTIONS}"
+cat > diaumpire_se.params <<PARAMS
+Thread = 4
+RPmax = 25
+RFmax = 300
+CorrThreshold = $CORR
+DeltaApex = 0.6
+RTOverlap = 0.3
+AdjustFragIntensity = true
+BoostComplementaryIon = true
+ExportPrecursorPeak = false
+ExportFragmentPeak = false
+SE.MS1PPM = 30
+SE.MS2PPM = 40
+SE.SN = 2
+SE.MS2SN = 2
+SE.MinMSIntensity = 10
+SE.MinMSMSIntensity = 10
+SE.MaxCurveRTRange = 1
+SE.Resolution = 17000
+SE.StartCharge = 2
+SE.EndCharge = 4
+SE.MS2StartCharge = 1
+SE.MS2EndCharge = 4
+SE.NoMissedScan = 1
+SE.MinFrag = 10
+SE.EstimateBG = true
+SE.MinNoPeakCluster = 2
+SE.MaxNoPeakCluster = 4
+SE.StartRT = 0
+SE.EndRT = 9999
+SE.MinMZ = 200
+SE.MinPrecursorMass = 700
+SE.MaxPrecursorMass = 5000
+SE.IsoPattern = 0.3
+SE.MassDefectFilter = true
+SE.MassDefectOffset = 0.1
+WindowType = SWATH
+WindowSize = $WINDOW
+==window setting begin
+
+==window setting end
+PARAMS
+# The program writes beside the file it reads, so the run is copied into this folder.
+cp "$IN" run_for_umpire.mzXML
+dia_umpire_se -Xmx4g run_for_umpire.mzXML diaumpire_se.params
+# Three files are written, from the most reliable grouping to the least; they are joined in that order.
+: > "$OUT"
+for q in 1 2 3; do
+  F="run_for_umpire_Q$q.mgf"
+  [ -s "$F" ] && cat "$F" >> "$OUT"
+done
+if [ ! -s "$OUT" ]; then
+  echo "No pseudo spectrum was written: check that the windows match the file." >&2; exit 1
+fi
+grep -c "BEGIN IONS" "$OUT" | awk '{ print "pseudo spectra: " $1 }'
+` },
+    license: "Apache License, Version 2.0",
+    language: "Java",
+    homepage: "https://sourceforge.net/projects/diaumpire/",
+    citation: "Tsou C.C., Avtonomov D., Larsen B., Tucholska M., Choi H., Gingras A.C. and Nesvizhskii A.I. (2015) DIA-Umpire: comprehensive computational framework for data-independent acquisition proteomics. Nature Methods 12(3):258-264.",
+    popularity: 470,
   },
 ];

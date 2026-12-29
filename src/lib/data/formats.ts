@@ -765,4 +765,16 @@ export const formats: Format[] = [
     example:
       "chr1\t10000\t12000\tchr1\t240000\t242000\tpair1\t34\t+\t-\nchr1\t50000\t52000\tchr2\t770000\t772000\tpair2\t12\t+\t+",
   },
+  {
+    id: "gene-order",
+    name: "Gene order",
+    fullName: "Order and strand of the genes of a genome",
+    extensions: [".txt", ".geneorder"],
+    binary: false,
+    summary: "The genes of a genome in the order they are found, with a sign for the strand.",
+    description:
+      "A plain list of the genes of a genome written in the order they appear on it, one genome per entry: a line that starts with a greater-than sign and names the genome, then the genes separated by spaces, each with a minus sign when it sits on the other strand. Every genome of the file has to list the same genes, which is why it suits organelle and bacterial genomes, where the same few dozen genes are found in every species. Tools that study rearrangements read this and nothing else: the sequences do not matter to them, only the order.",
+    example:
+      ">reference\n1 2 3 4 5 6 7 8\n>species_A\n1 2 3 4 -8 -7 -6 -5",
+  },
 ];
