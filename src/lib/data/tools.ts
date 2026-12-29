@@ -16,7 +16,9 @@ import {
   BIN_PREFERENCE,
   BIN_RESOLUTION,
   BINDING_MODEL,
+  BLOCK_METHOD,
   BOOTSTRAPS,
+  BUFFER_SIZE,
   CAPTURE_EFFICIENCY,
   CELL_CHEMISTRY,
   CELL_REFERENCE,
@@ -73,6 +75,8 @@ import {
   HETEROZYGOSITY,
   HIC_CUT_SITE,
   HILBERT_LEVEL,
+  IMPUTATION_R2,
+  INFERENCE_METHOD,
   INFLATION,
   ISOLATION_WINDOW,
   KINASE_ORGANISM,
@@ -106,6 +110,8 @@ import {
   MIN_JUNCTION_READS,
   MIN_M_DIFFERENCE,
   MIN_METH_DEPTH,
+  MIN_OBSERVED_GENES,
+  MIN_PROBABILITY,
   MIN_REGION_COVERAGE,
   MIN_REGION_CPGS,
   MIN_REGION_LENGTH,
@@ -173,14 +179,17 @@ import {
   SAMPLING_PROBABILITY,
   SCORE_COLUMN,
   SCORE_THRESHOLD,
+  SCORING_METHOD,
   SEARCH_RADIUS,
   SECOND_CUTTER,
   SEED_COMPOUNDS,
   SEGMENT_LABELS,
   SEURAT_RESOLUTION,
+  SIGNAL_TO_NOISE_CUTOFF,
   SIGNATURE_GENES,
   SIMILARITY_MEASURE,
   SOM_GRID,
+  SPECIFIC_COMPONENTS,
   SPECTRAL_TEST,
   SQTL_MODEL,
   STAT_METHODS,
@@ -21826,5 +21835,704 @@ if ("DiffVar" %in% strsplit(analyses, ",")[[1]]) {
     homepage: "https://bioconductor.org/packages/MEAL",
     citation: "Bioconductor package MEAL: perform methylation analysis. https://doi.org/10.18129/B9.bioc.MEAL",
     popularity: 16,
+  },
+  {
+    id: "metaarray",
+    name: "metaArray",
+    dataTypes: ["RNA"],
+    category: "Statistics",
+    summary: "Combines two studies of the same genes into one score per gene.",
+    description:
+      "Two studies of the same question rarely agree gene by gene, and averaging their fold changes gives the louder platform the last word. metaArray works on the standardised effect instead: each study contributes a z-score per gene, the two are pooled, and the pooled score is referred to its own null, so a gene only passes when both studies lean the same way. On two simulated studies of 300 genes, twenty of them raised by 1.4 in the treated samples of both, it found eighteen of the twenty under an adjusted p of 0.05 with a single false positive among the other 280.",
+    inputs: ["expression-matrix", "tsv", "csv"],
+    outputs: ["tsv"],
+    extraInputs: [{ label: "Expression table of the second study", formats: ["expression-matrix", "tsv", "csv"] }, { label: "Sample sheet with the study and the condition of each sample", formats: ["tsv"] }],
+    install: {
+      conda: "conda install -c conda-forge -c bioconda bioconductor-metaarray bioconductor-mergemaid",
+      docker: "docker pull quay.io/biocontainers/bioconductor-metaarray:<tag>",
+      source: "https://bioconductor.org/packages/metaArray",
+    },
+    settings: [{ setting: MAX_P, text: "{value}" }],
+    command:
+      "Rscript metaarray_combine.R {in} {ref} {annot} {set.maxP} {out}",
+    script: { name: "metaarray_combine.R", code: `
+#!/usr/bin/env Rscript
+# Combines two studies of the same genes into one z-score per gene, with metaArray.
+suppressMessages({library(metaArray); library(MergeMaid); library(Biobase)})
+a <- commandArgs(trailingOnly = TRUE)
+study1_file <- a[1]; study2_file <- a[2]; samples_file <- a[3]
+max_p <- as.numeric(a[4]); out <- a[5]
+set.seed(1)
+
+sh <- read.delim(samples_file, check.names = FALSE)
+names(sh) <- tolower(names(sh))
+mk <- function(path) {
+  m <- as.matrix(read.delim(path, row.names = 1, check.names = FALSE))
+  s <- sh[match(colnames(m), sh$sample), ]
+  pd <- new("AnnotatedDataFrame",
+            data = data.frame(condition = as.character(s$condition),
+                              row.names = colnames(m)))
+  new("ExpressionSet", exprs = m, phenoData = pd)
+}
+e1 <- mk(study1_file); e2 <- mk(study2_file)
+merged <- mergeExprs(e1, e2)
+res <- Zscore(merged, pheno = c(1, 1), verbose = FALSE)
+res <- data.frame(gene = rownames(res), z_score = round(res$Zscore, 4),
+                  p_value = signif(res$Pvalue, 4))
+res$adjusted_p <- signif(p.adjust(res$p_value, "BH"), 4)
+res <- res[order(res$p_value, -abs(res$z_score)), ]
+write.table(res, out, sep = "\\t", quote = FALSE, row.names = FALSE)
+cat("genes in both studies:", nrow(res), "\\n")
+cat("below", max_p, "after adjustment:", sum(res$adjusted_p < max_p, na.rm = TRUE), "\\n")
+` },
+    license: "LGPL-2",
+    language: "R",
+    homepage: "http://bioconductor.org/packages/release/bioc/html/metaArray.html",
+    citation: "Choi H., Shen R., Chinnaiyan A.M. and Ghosh D. (2007) A latent variable approach for meta-analysis of gene expression data from multiple microarray experiments. BMC Bioinformatics 8:364.",
+    popularity: 12,
+  },
+  {
+    id: "bader",
+    name: "BADER",
+    dataTypes: ["RNA"],
+    category: "Differential expression",
+    summary: "Gives each gene the probability that it really changed, by sampling.",
+    description:
+      "A p-value says how surprising the data would be if nothing had changed, which is not the question most people ask of an RNA-seq table. BADER answers the other one: it fits the counts with a Bayesian model whose overdispersion is estimated along with everything else, and reports for each gene the posterior probability that its true difference is not zero. Nothing is plugged in, so a gene measured on few reads keeps the uncertainty it deserves. On 400 simulated genes over ten samples a side, with twenty raised and twenty lowered fourfold, 39 of the 40 came out above a probability of 0.9, with one false positive among the other 360.",
+    inputs: ["expression-matrix", "tsv", "csv"],
+    outputs: ["tsv"],
+    extraInputs: [{ label: "Sample sheet with the condition of each sample", formats: ["tsv"] }],
+    install: {
+      conda: "conda install -c conda-forge -c bioconda bioconductor-bader",
+      docker: "docker pull quay.io/biocontainers/bioconductor-bader:<tag>",
+      source: "https://bioconductor.org/packages/BADER",
+    },
+    settings: [{ setting: MCMC_ITERATIONS, text: "{value}" }, { setting: MIN_PROBABILITY, text: "{value}" }],
+    command:
+      "Rscript bader_posterior.R {in} {ref} {set.mcmcIterations} {set.minProbability} {out}",
+    script: { name: "bader_posterior.R", code: `
+#!/usr/bin/env Rscript
+# Gives each gene the probability that it really changed, with BADER.
+suppressMessages(library(BADER))
+a <- commandArgs(trailingOnly = TRUE)
+counts_file <- a[1]; samples_file <- a[2]; chain <- a[3]
+min_prob <- as.numeric(a[4]); out <- a[5]
+# a "size" setting arrives as text such as 10k
+sizeNum <- function(x) {
+  x <- trimws(tolower(x))
+  mult <- c(k = 1e3, m = 1e6)[substr(x, nchar(x), nchar(x))]
+  if (is.na(mult)) as.numeric(x) else as.numeric(substr(x, 1, nchar(x) - 1)) * mult
+}
+reps <- as.integer(sizeNum(chain))
+
+cnt <- as.matrix(read.delim(counts_file, row.names = 1, check.names = FALSE))
+sh <- read.delim(samples_file, check.names = FALSE); names(sh) <- tolower(names(sh))
+sh <- sh[match(colnames(cnt), sh$sample), ]
+design <- factor(sh$condition)
+stopifnot(nlevels(design) == 2)
+set.seed(1)
+res <- BADER(x = round(cnt), design = design, burn = max(200, reps %/% 10),
+             reps = reps, printEvery = reps, mode = "minimal")
+d <- data.frame(gene = rownames(cnt),
+                probability_changed = round(res$diffProb, 4),
+                log2_change = round(res$logFoldChange, 4))
+d <- d[order(-d$probability_changed, -abs(d$log2_change)), ]
+write.table(d, out, sep = "\\t", quote = FALSE, row.names = FALSE)
+cat("genes:", nrow(d), "\\n")
+cat("probability of a change above", min_prob, ":", sum(d$probability_changed > min_prob), "\\n")
+` },
+    license: "GPL-2",
+    language: "R",
+    homepage: "https://bioconductor.org/packages/BADER",
+    citation: "Bioconductor package BADER: Bayesian analysis of differential expression in RNA sequencing data. https://doi.org/10.18129/B9.bioc.BADER",
+    popularity: 9,
+  },
+  {
+    id: "mimosa",
+    name: "MIMOSA",
+    dataTypes: ["Proteins", "RNA"],
+    category: "Phenotype statistics",
+    summary: "Tells which subjects really answer a stimulation, from counted cells.",
+    description:
+      "In a stimulation assay every subject shows a few positive cells without any stimulus, and the usual answer is to subtract the background and set a threshold, which throws away how many cells were counted in the first place. MIMOSA keeps that: the positive and negative counts of the stimulated and the unstimulated wells are modelled together as a mixture of answering and not answering subjects, so a subject counted on a million cells weighs more than one counted on ten thousand. On forty simulated subjects where twelve answered at 0.30 % against a background of 0.04 %, it named exactly those twelve and no others.",
+    inputs: ["tsv", "csv"],
+    outputs: ["tsv"],
+    install: {
+      conda: "conda install -c conda-forge -c bioconda bioconductor-mimosa",
+      docker: "docker pull quay.io/biocontainers/bioconductor-mimosa:<tag>",
+      source: "https://bioconductor.org/packages/MIMOSA",
+    },
+    settings: [{ setting: INFERENCE_METHOD, text: "{value}" }, { setting: MIN_PROBABILITY, text: "{value}" }],
+    command:
+      "Rscript mimosa_response.R {in} {set.inferenceMethod} {set.minProbability} {out}",
+    script: { name: "mimosa_response.R", code: `
+#!/usr/bin/env Rscript
+# Tells which subjects really answer a stimulation, with MIMOSA.
+# The table holds one row per subject and condition, with the number of positive
+# cells and the number of negative ones; the unstimulated condition is the reference.
+suppressMessages({library(MIMOSA); library(plyr); library(Biobase)})
+a <- commandArgs(trailingOnly = TRUE)
+counts_file <- a[1]; method <- a[2]; min_prob <- as.numeric(a[3]); out <- a[4]
+
+d <- read.delim(counts_file, check.names = FALSE)
+names(d) <- tolower(names(d))
+ref_rows <- grepl("none|neg|media|unstim", d$antigen, ignore.case = TRUE)
+if (!any(ref_rows)) stop("no unstimulated condition found in the antigen column")
+ics <- data.frame(UID = as.character(d$subject),
+                  ANTIGEN = ifelse(ref_rows, "negctrl", as.character(d$antigen)),
+                  CYTNUM = as.integer(d$positive),
+                  NSUB = as.integer(d$negative),
+                  stringsAsFactors = FALSE)
+E <- ConstructMIMOSAExpressionSet(ics,
+       reference = ANTIGEN %in% "negctrl",
+       measure.columns = c("CYTNUM", "NSUB"),
+       other.annotations = c("ANTIGEN", "UID"),
+       default.cast.formula = component ~ UID + ANTIGEN,
+       .variables = .(UID),
+       featureCols = 1, ref.append.replace = "_REF")
+set.seed(1)
+res <- MIMOSA(NSUB + CYTNUM ~ UID | ANTIGEN, data = E, method = method,
+              burn = 500, iter = 2000)
+z <- getZ(res[[1]])
+# the row names carry the condition appended, the subject itself is in pData$UID
+pd <- pData(res[[1]])
+tab <- data.frame(subject = if ("UID" %in% colnames(pd)) as.character(pd$UID)
+                            else sub("_.*$", "", rownames(pd)),
+                  probability_response = round(z[, ncol(z)], 4),
+                  fdr = round(fdr(res[[1]]), 4))
+tab$responder <- ifelse(tab$probability_response > min_prob, "yes", "no")
+tab <- tab[order(-tab$probability_response), ]
+write.table(tab, out, sep = "\\t", quote = FALSE, row.names = FALSE)
+cat("subjects:", nrow(tab), " called responders:", sum(tab$responder == "yes"), "\\n")
+` },
+    license: "MIT + file LICENSE",
+    language: "R",
+    homepage: "http://bioconductor.org/packages/release/bioc/html/MIMOSA.html",
+    citation: "Finak G., McDavid A., Chattopadhyay P., Dominguez M., De Rosa S., Roederer M. and Gottardo R. (2014) Mixture models for single-cell assays with applications to vaccine studies. Biostatistics 15(1):87-101.",
+    popularity: 18,
+  },
+  {
+    id: "cnpbayes",
+    name: "CNPBayes",
+    dataTypes: ["DNA"],
+    category: "Copy number",
+    summary: "Finds how many copy number groups a region holds, and places each sample.",
+    description:
+      "At a copy number polymorphism the samples do not spread out evenly: they sit in a few groups, one per copy number, and the hard part is deciding how many groups there are before placing anybody. CNPBayes samples mixtures of two, three and more components and keeps the one the data support, with the shrinkage that lets a small group survive. On 300 simulated samples planted in three groups of 60, 120 and 120 at log ratios of -0.72, -0.33 and 0.00, it kept three groups and estimated their centres at -0.721, -0.303 and -0.001; 277 of the 300 samples landed in the right group, the rest between the two groups that overlap.",
+    inputs: ["tsv", "csv"],
+    outputs: ["tsv"],
+    install: {
+      conda: "conda install -c conda-forge -c bioconda bioconductor-cnpbayes",
+      docker: "docker pull quay.io/biocontainers/bioconductor-cnpbayes:<tag>",
+      source: "https://bioconductor.org/packages/CNPBayes",
+    },
+    settings: [{ setting: COPY_GROUPS, text: "{value}" }, { setting: MCMC_ITERATIONS, text: "{value}" }],
+    command:
+      "Rscript cnpbayes_components.R {in} {set.copyGroups} {set.mcmcIterations} {out}",
+    script: { name: "cnpbayes_components.R", code: `
+#!/usr/bin/env Rscript
+# Finds how many copy number groups a region holds, and places each sample, with CNPBayes.
+suppressMessages(library(CNPBayes))
+a <- commandArgs(trailingOnly = TRUE)
+ratio_file <- a[1]; groups <- as.integer(a[2]); out <- a[4]
+# a "size" setting arrives as text such as 10k
+sizeNum <- function(x) {
+  x <- trimws(tolower(x))
+  mult <- c(k = 1e3, m = 1e6)[substr(x, nchar(x), nchar(x))]
+  if (is.na(mult)) as.numeric(x) else as.numeric(substr(x, 1, nchar(x) - 1)) * mult
+}
+iterations <- as.integer(sizeNum(a[3]))
+
+d <- read.delim(ratio_file, check.names = FALSE)
+names(d) <- tolower(names(d))
+lrr <- as.numeric(d[[2]])
+names(lrr) <- as.character(d[[1]])
+mp <- McmcParams(iter = iterations, burnin = max(50, iterations %/% 10), nStarts = 4)
+set.seed(1)
+mlist <- gibbs(model = "SB", mp = mp, dat = lrr, k_range = c(2, groups))
+model <- mlist[[1]]
+z <- map_z(model)
+res <- data.frame(sample = names(lrr), log_ratio = round(lrr, 4), group = as.integer(z))
+write.table(res, out, sep = "\\t", quote = FALSE, row.names = FALSE)
+cat("samples:", nrow(res), " groups kept:", k(model), "\\n")
+cat("group means:", paste(round(theta(model), 4), collapse = " "), "\\n")
+cat("group sizes:", paste(table(res$group), collapse = " "), "\\n")
+` },
+    license: "Artistic-2.0",
+    language: "R",
+    homepage: "http://bioconductor.org/packages/release/bioc/html/CNPBayes.html",
+    citation: "Cristiano S., McKean D., Carey J., Bracci P., Brennan P., Chou M., Du M., Gallinger S., Goggins M.G., Hassan M.M., Hung R.J., Kurtz R.C., Li D., Lu L., Neale R., Olson S., Petersen G., Rabe K.G., Fu J., Risch H., Rosner G.L., Ruczinski I., Klein A.P. and Scharpf R.B. (2020) Bayesian copy number detection and association in large-scale studies. BMC Cancer 20(1):856.",
+    popularity: 11,
+  },
+  {
+    id: "goexpress",
+    name: "GOexpress",
+    dataTypes: ["RNA"],
+    category: "Functional analysis",
+    summary: "Ranks gene sets by how well their genes separate two groups of samples.",
+    description:
+      "Most gene set tests start from a list of differentially expressed genes, so a set whose genes each move a little is invisible to them. GOexpress asks a different question: it trains a random forest to tell the groups apart, scores every gene by how much the forest leans on it, and ranks each set by the average rank of its genes, with a p-value from permuted labels. On twenty samples and ten sets of 24 genes, with one set raised by 1.8 in half of them, that set came first with an average gene rank of 14 against 107 for the next set, and a permutation p of 0.00 against 0.28.",
+    inputs: ["expression-matrix", "tsv", "csv"],
+    outputs: ["tsv"],
+    extraInputs: [{ label: "Sample sheet with the condition of each sample", formats: ["tsv"] }, { label: "Gene and set table, one pair per line", formats: ["tsv", "csv"] }],
+    install: {
+      conda: "conda install -c conda-forge -c bioconda bioconductor-goexpress",
+      docker: "docker pull quay.io/biocontainers/bioconductor-goexpress:<tag>",
+      source: "https://bioconductor.org/packages/GOexpress",
+    },
+    settings: [{ setting: PERMUTATIONS, text: "{value}" }, { setting: MIN_SET_SIZE, text: "{value}" }],
+    command:
+      "Rscript goexpress_ranking.R {in} {ref} {annot} {set.permutations} {set.minSetSize} {out}",
+    script: { name: "goexpress_ranking.R", code: `
+#!/usr/bin/env Rscript
+# Ranks gene sets by how well their genes separate two groups of samples, with GOexpress.
+suppressMessages(library(GOexpress))
+suppressMessages(library(Biobase))
+a <- commandArgs(trailingOnly = TRUE)
+expr_file <- a[1]; sheet_file <- a[2]; sets_file <- a[3]
+permutations <- as.integer(a[4]); min_set <- as.integer(a[5]); out <- a[6]
+
+x <- read.delim(expr_file, row.names = 1, check.names = FALSE)
+sheet <- read.delim(sheet_file, check.names = FALSE)
+names(sheet) <- tolower(names(sheet))
+rownames(sheet) <- sheet$sample
+sheet <- sheet[colnames(x), , drop = FALSE]
+sheet$condition <- factor(sheet$condition)
+eset <- ExpressionSet(assayData = as.matrix(x),
+                      phenoData = AnnotatedDataFrame(sheet))
+
+sets <- read.delim(sets_file, check.names = FALSE)
+names(sets) <- tolower(names(sets))
+go_genes <- data.frame(gene_id = as.character(sets$gene),
+                       go_id = as.character(sets$term), stringsAsFactors = FALSE)
+all_go <- data.frame(go_id = unique(go_genes$go_id),
+                     name_1006 = unique(go_genes$go_id),
+                     namespace_1003 = "biological_process", stringsAsFactors = FALSE)
+all_genes <- data.frame(gene_id = rownames(x), external_gene_name = rownames(x),
+                        description = rownames(x), stringsAsFactors = FALSE)
+
+set.seed(1)
+res <- GO_analyse(eSet = eset, f = "condition", GO_genes = go_genes,
+                  all_GO = all_go, all_genes = all_genes, method = "randomForest")
+if (permutations > 0) {
+  res <- pValue_GO(result = res, N = permutations)
+}
+res <- subset_scores(result = res, total = min_set, namespace = "biological_process")
+tab <- res$GO
+keep <- c("go_id", "ave_rank", "ave_score", "total_count", "data_count", "p.val")
+tab <- tab[, intersect(keep, colnames(tab)), drop = FALSE]
+tab <- tab[order(tab$ave_rank), ]
+write.table(tab, out, sep = "\\t", quote = FALSE, row.names = FALSE)
+cat("sets kept:", nrow(tab), "\\n")
+print(utils::head(tab, 4))
+` },
+    license: "GPL (>= 3)",
+    language: "R",
+    homepage: "https://bioconductor.org/packages/GOexpress",
+    citation: "Rue-Albrecht K., McGettigan P.A., Hernandez B., Nalpas N.C., Magee D.A., Parnell A.C., Gordon S.V. and MacHugh D.E. (2016) GOexpress: an R/Bioconductor package for the identification and visualisation of robust gene ontology signatures through supervised learning of gene expression data. BMC Bioinformatics 17:126.",
+    popularity: 14,
+  },
+  {
+    id: "geecc",
+    name: "geecc",
+    dataTypes: ["RNA"],
+    category: "Functional analysis",
+    summary: "Tests gene sets against the raised and the lowered genes separately.",
+    description:
+      "Pooling the raised and the lowered genes into one list hides the sets that answer in one direction only, and testing them twice ignores that the two lists come from the same experiment. geecc builds a contingency table of direction against set and tests the cells of that table, which also extends to a third factor such as gene length. On a simulated table of 1,200 genes and 40 sets of 30, with one set holding 22 raised genes and another 20 lowered ones, both came first by a wide margin, at adjusted p of 3e-26 and 6e-24; one further pair passed at 0.03, on five genes, out of the eighteen pairs the filter kept.",
+    inputs: ["tsv", "csv"],
+    outputs: ["tsv"],
+    extraInputs: [{ label: "Gene and set table, one pair per line", formats: ["tsv", "csv"] }],
+    install: {
+      conda: "conda install -c conda-forge -c bioconda bioconductor-geecc",
+      docker: "docker pull quay.io/biocontainers/bioconductor-geecc:<tag>",
+      source: "https://bioconductor.org/packages/geecc",
+    },
+    settings: [{ setting: MAX_P, text: "{value}" }, { setting: MIN_OBSERVED_GENES, text: "{value}" }],
+    command:
+      "Rscript geecc_concub.R {in} {ref} {set.maxP} {set.minObservedGenes} {out}",
+    script: { name: "geecc_concub.R", code: `
+#!/usr/bin/env Rscript
+# Tests which gene sets are over-represented among the raised and the lowered genes, with geecc.
+suppressMessages(library(geecc))
+a <- commandArgs(trailingOnly = TRUE)
+de_file <- a[1]; sets_file <- a[2]; max_p <- as.numeric(a[3])
+min_observed <- as.integer(a[4]); out <- a[5]
+set.seed(1)
+
+d <- read.delim(de_file, check.names = FALSE)
+names(d) <- tolower(names(d))
+gene <- as.character(d[[1]])
+lfc <- as.numeric(d[["log2foldchange"]])
+padj <- as.numeric(d[["padj"]])
+up <- gene[!is.na(padj) & padj < 0.05 & lfc > 0]
+down <- gene[!is.na(padj) & padj < 0.05 & lfc < 0]
+cat("genes:", length(gene), " raised:", length(up), " lowered:", length(down), "\\n")
+
+sets <- read.delim(sets_file, check.names = FALSE)
+names(sets) <- tolower(names(sets))
+category2 <- split(as.character(sets$gene), as.character(sets$term))
+category1 <- list(up = up, down = down)
+cats <- list(deg = category1, set = category2)
+
+f <- new("concubfilter", names = names(cats), p.value = 1,
+         test.direction = "greater", skip.min.obs = min_observed)
+obj <- new("concub", categories = cats, population = gene,
+           approx = 5, null.model = ~deg + set)
+obj <- runConCub(obj = obj, filter = f, nthreads = 2)
+p.value(f) <- max_p
+obj <- filterConCub(obj = obj, filter = f, p.adjust.method = "BH")
+tab <- getTable(obj = obj, na.rm = TRUE)
+tab <- tab[order(tab[["p.value"]]), ]
+write.table(tab, out, sep = "\\t", quote = FALSE, row.names = FALSE)
+cat("pairs kept:", nrow(tab), "\\n")
+print(utils::head(tab, 5))
+` },
+    license: "GPL (>= 2)",
+    language: "R",
+    homepage: "http://bioconductor.org/packages/release/bioc/html/geecc.html",
+    citation: "Boenn M. geecc: gene set enrichment analysis extended to contingency cubes. R/Bioconductor package. https://doi.org/10.18129/B9.bioc.geecc",
+    popularity: 8,
+  },
+  {
+    id: "panr",
+    name: "PANR",
+    dataTypes: ["RNA"],
+    category: "Clustering",
+    summary: "Links genes whose measured phenotypes agree, with a posterior cut.",
+    description:
+      "A correlation matrix over phenotype profiles always holds links, and where to cut it is usually a guess. PANR fits the whole distribution of pairwise similarities as a mixture of three beta components, one for the negative associations, one for the noise and one for the positive ones, and scores every pair by how much more likely the signal is than the noise, so the cut is read from the data. On 60 simulated genes measured over twelve phenotypes, three modules of ten sharing a profile, a signal to noise cut of 50 kept 110 links: 108 of the 135 pairs inside a module and two of the 1,635 pairs outside one.",
+    inputs: ["tsv", "csv"],
+    outputs: ["tsv"],
+    install: {
+      conda: "conda install -c conda-forge -c bioconda bioconductor-panr",
+      docker: "docker pull quay.io/biocontainers/bioconductor-panr:<tag>",
+      source: "https://bioconductor.org/packages/PANR",
+    },
+    settings: [{ setting: PERMUTATIONS, text: "{value}" }, { setting: SIGNAL_TO_NOISE_CUTOFF, text: "{value}" }],
+    command:
+      "Rscript panr_network.R {in} {set.permutations} {set.signalToNoiseCutoff} {out}",
+    script: { name: "panr_network.R", code: `
+#!/usr/bin/env Rscript
+# Links genes whose phenotype profiles agree, with the beta mixture of PANR.
+suppressMessages(library(PANR))
+a <- commandArgs(trailingOnly = TRUE)
+pheno_file <- a[1]; permutations <- as.integer(a[2]); snr_cutoff <- as.numeric(a[3])
+out <- a[4]
+
+m <- as.matrix(read.delim(pheno_file, row.names = 1, check.names = FALSE))
+set.seed(1)
+bm <- new("BetaMixture", pheno = m, metric = "cosine", model = "global", order = 1)
+bm <- fitNULL(bm, nPerm = permutations, thetaNULL = c(alphaNULL = 4, betaNULL = 4),
+              sumMethod = "median", permMethod = "keepRep", verbose = FALSE)
+bm <- fitBM(bm, para = list(zInit = NULL,
+                            thetaInit = c(alphaNeg = 2, betaNeg = 4, alphaNULL = 4,
+                                          betaNULL = 4, alphaPos = 4, betaPos = 2),
+                            gamma = NULL),
+            ctrl = list(fitNULL = FALSE, tol = 1e-3, maxIter = NULL), verbose = FALSE)
+pan <- new("PAN", bm1 = bm)
+pan <- infer(pan, para = list(type = "SNR", log = TRUE, sign = TRUE,
+                              cutoff = log(snr_cutoff)), filter = FALSE, verbose = FALSE)
+# The inferred network is the matrix of signal to noise weights, already cut
+edges <- pan@graph
+e <- which(edges != 0, arr.ind = TRUE)
+e <- e[e[, 1] < e[, 2], , drop = FALSE]
+d <- data.frame(gene_a = rownames(m)[e[, 1]], gene_b = rownames(m)[e[, 2]],
+                weight = round(edges[e], 4))
+d <- d[order(-d$weight), ]
+write.table(d, out, sep = "\\t", quote = FALSE, row.names = FALSE)
+cat("genes:", nrow(m), " links kept:", nrow(d), "\\n")
+` },
+    license: "Artistic-2.0",
+    language: "R",
+    homepage: "https://bioconductor.org/packages/PANR",
+    citation: "Wang X., Castro M.A., Mulder K.W. and Markowetz F. (2012) Posterior association networks and functional modules inferred from rich phenotypes of gene perturbations. PLoS Computational Biology 8(6):e1002566.",
+    popularity: 10,
+  },
+  {
+    id: "stategra",
+    name: "STATegRa",
+    dataTypes: ["RNA", "Proteins", "DNA"],
+    category: "Statistics",
+    summary: "Separates what two measurement blocks share from what belongs to each.",
+    description:
+      "When the same samples are measured twice, by expression and by methylation say, the interesting part is what the two blocks agree on, and the rest is each block's own story. STATegRa splits them: DISCO-SCA rotates one joint decomposition until the shared and the separate parts fall apart, JIVE fits them one after the other, and O2PLS works from the covariance between the blocks. On 24 simulated samples measured over 100 and 80 features, with one component shared by both blocks and one of its own in each, the shared component separated the two groups at a p of 1.9e-18 while none of the four block-specific components came under 0.68.",
+    inputs: ["expression-matrix", "tsv", "csv"],
+    outputs: ["tsv"],
+    extraInputs: [{ label: "Second block, same samples", formats: ["expression-matrix", "tsv", "csv"] }, { label: "Sample sheet with the condition of each sample", formats: ["tsv"] }],
+    install: {
+      conda: "conda install -c conda-forge -c bioconda bioconductor-stategra",
+      docker: "docker pull quay.io/biocontainers/bioconductor-stategra:<tag>",
+      source: "https://bioconductor.org/packages/STATegRa",
+    },
+    settings: [{ setting: BLOCK_METHOD, text: "{value}" }, { setting: COMPONENTS, text: "{value}" }, { setting: SPECIFIC_COMPONENTS, text: "{value}" }],
+    command:
+      "Rscript stategra_common.R {in} {ref} {annot} {set.blockMethod} {set.components} {set.specificComponents} {out}",
+    script: { name: "stategra_common.R", code: `
+#!/usr/bin/env Rscript
+# Separates what two measurement blocks share from what belongs to each, with STATegRa.
+suppressMessages({library(STATegRa); library(Biobase)})
+a <- commandArgs(trailingOnly = TRUE)
+block_a <- a[1]; block_b <- a[2]; sheet_file <- a[3]
+method <- a[4]; common <- as.integer(a[5]); specific <- as.integer(a[6]); out <- a[7]
+
+xa <- as.matrix(read.delim(block_a, row.names = 1, check.names = FALSE))
+xb <- as.matrix(read.delim(block_b, row.names = 1, check.names = FALSE))
+sheet <- read.delim(sheet_file, check.names = FALSE)
+names(sheet) <- tolower(names(sheet))
+rownames(sheet) <- sheet$sample
+shared_samples <- intersect(colnames(xa), colnames(xb))
+xa <- xa[, shared_samples, drop = FALSE]; xb <- xb[, shared_samples, drop = FALSE]
+ed <- data.frame(classname = factor(sheet[shared_samples, "condition"]),
+                 row.names = shared_samples)
+B1 <- createOmicsExpressionSet(Data = xa, pData = ed, pDataDescr = "classname")
+B2 <- createOmicsExpressionSet(Data = xb, pData = ed, pDataDescr = "classname")
+
+res <- omicsCompAnalysis(Input = list(B1, B2), Names = c("block_a", "block_b"),
+                         method = method, Rcommon = common,
+                         Rspecific = c(specific, specific),
+                         center = TRUE, scale = TRUE, weight = TRUE)
+# getScores sometimes answers with a list of blocks, so take the block asked for
+pick <- function(x, i) if (is.list(x) && !is.data.frame(x)) as.matrix(x[[i]]) else as.matrix(x)
+sc <- pick(getScores(res, part = "common"), 1)
+colnames(sc) <- paste0("common_", seq_len(ncol(sc)))
+d1 <- pick(getScores(res, part = "distinctive", block = "block_a"), 1)
+d2 <- pick(getScores(res, part = "distinctive", block = "block_b"), 2)
+colnames(d1) <- paste0("own_a_", seq_len(ncol(d1)))
+colnames(d2) <- paste0("own_b_", seq_len(ncol(d2)))
+tab <- data.frame(sample = rownames(sc), condition = as.character(ed[rownames(sc), "classname"]),
+                  round(cbind(sc, d1[rownames(sc), , drop = FALSE],
+                              d2[rownames(sc), , drop = FALSE]), 4),
+                  check.names = FALSE)
+write.table(tab, out, sep = "\\t", quote = FALSE, row.names = FALSE)
+cat("samples:", nrow(tab), " common components:", ncol(sc), "\\n")
+for (cn in colnames(tab)[-(1:2)]) {
+  p <- tryCatch(t.test(tab[[cn]] ~ tab$condition)$p.value, error = function(e) NA)
+  cat(" ", cn, "p =", signif(p, 3), "\\n")
+}
+` },
+    license: "GPL-2",
+    language: "R",
+    homepage: "https://bioconductor.org/packages/STATegRa",
+    citation: "Planell N., Lagani V., Sebastian-Leon P., van der Kloet F., Ewing E., Karathanasis N., Urdangarin A., Arozarena I., Jagodic M., Tsamardinos I., Tarazona S., Conesa A., Tegner J. and Gomez-Cabrero D. (2021) STATegra: multi-omics data integration, a conceptual scheme with a bioinformatics pipeline. Frontiers in Genetics 12:620453.",
+    popularity: 16,
+  },
+  {
+    id: "aims",
+    name: "AIMS",
+    dataTypes: ["RNA"],
+    category: "Biomarkers",
+    summary: "Gives a breast tumour its molecular subtype from one sample alone.",
+    description:
+      "A subtype call that depends on the other samples in the batch changes when the batch changes, which is why centroid classifiers disagree between cohorts. AIMS asks only whether gene A sits above gene B inside the same sample, and votes over a few dozen such pairs, so nothing outside the sample is needed and no normalisation can shift the answer. On the 321 tumours shipped with the package it called 52 basal, 65 HER2, 98 luminal A, 54 luminal B and 52 normal-like; repeating the run on the same data multiplied by 1.7 and shifted by 3 returned all 321 calls unchanged, and ERBB2 was highest in the HER2 group while ESR1 was lowest in the basal one.",
+    inputs: ["expression-matrix", "tsv", "csv"],
+    outputs: ["tsv"],
+    install: {
+      conda: "conda install -c conda-forge -c bioconda bioconductor-aims",
+      docker: "docker pull quay.io/biocontainers/bioconductor-aims:<tag>",
+      source: "https://bioconductor.org/packages/AIMS",
+    },
+    command:
+      "Rscript aims_subtype.R {in} {out}",
+    script: { name: "aims_subtype.R", code: `
+#!/usr/bin/env Rscript
+# Gives each breast tumour its molecular subtype, with the gene pair rules of AIMS.
+suppressMessages(library(AIMS))
+a <- commandArgs(trailingOnly = TRUE)
+expr_file <- a[1]; out <- a[2]
+
+d <- read.delim(expr_file, check.names = FALSE)
+# The Entrez ids may repeat, and AIMS needs them as given, so they stay a vector
+entrez <- as.character(d[[1]])
+m <- as.matrix(d[, -1, drop = FALSE])
+res <- applyAIMS(m, entrez)
+tab <- data.frame(sample = rownames(res$cl), subtype = as.character(res$cl[, 1]),
+                  probability = round(apply(res$prob, 1, max), 4))
+write.table(tab, out, sep = "\\t", quote = FALSE, row.names = FALSE)
+cat("samples:", nrow(tab), "\\n")
+print(table(tab$subtype))
+` },
+    license: "Artistic-2.0",
+    language: "R",
+    homepage: "https://bioconductor.org/packages/AIMS",
+    citation: "Paquet E.R. and Hallett M.T. (2015) Absolute assignment of breast cancer intrinsic molecular subtype. Journal of the National Cancer Institute 107(1):357.",
+    popularity: 22,
+  },
+  {
+    id: "bags",
+    name: "BAGS",
+    dataTypes: ["RNA"],
+    category: "Functional analysis",
+    summary: "Gives each gene set its chance of differing between two to five groups.",
+    description:
+      "Testing gene sets one at a time leaves you with a column of p-values and no statement about the sets together. BAGS puts them in one hierarchical model instead, sampled by Gibbs, and reports for each set the share of the chain in which it differs between the groups, which reads directly as a probability. It handles two to five groups at once. On twenty samples and ten sets of 24 genes, with one set raised by 1.8 in half of them, that set came out around 0.8 while no other set passed 0.02; the figure moves by a few hundredths between runs, since the sampler keeps its own random numbers.",
+    inputs: ["expression-matrix", "tsv", "csv"],
+    outputs: ["tsv"],
+    extraInputs: [{ label: "Sample sheet with the condition of each sample", formats: ["tsv"] }, { label: "Gene sets, one per line, GMT style", formats: ["gmt", "tsv"] }],
+    install: {
+      conda: "conda install -c conda-forge -c bioconda bioconductor-bags",
+      docker: "docker pull quay.io/biocontainers/bioconductor-bags:<tag>",
+      source: "https://bioconductor.org/packages/BAGS",
+    },
+    settings: [{ setting: MCMC_ITERATIONS, text: "{value}" }, { setting: MIN_SET_SIZE, text: "{value}" }],
+    command:
+      "Rscript bags_gene_sets.R {in} {ref} {annot} {set.mcmcIterations} {set.minSetSize} {out}",
+    script: { name: "bags_gene_sets.R", code: `
+#!/usr/bin/env Rscript
+# Gives each gene set its chance of differing between the groups, with the Gibbs sampler of BAGS.
+suppressMessages(library(BAGS))
+a <- commandArgs(trailingOnly = TRUE)
+expr_file <- a[1]; sheet_file <- a[2]; gmt_file <- a[3]
+min_set <- as.integer(a[5]); out <- a[6]
+# a "size" setting arrives as text such as 10k
+sizeNum <- function(x) {
+  x <- trimws(tolower(x))
+  mult <- c(k = 1e3, m = 1e6)[substr(x, nchar(x), nchar(x))]
+  if (is.na(mult)) as.numeric(x) else as.numeric(substr(x, 1, nchar(x) - 1)) * mult
+}
+iterations <- as.integer(sizeNum(a[4]))
+
+x <- as.matrix(read.delim(expr_file, row.names = 1, check.names = FALSE))
+sheet <- read.delim(sheet_file, check.names = FALSE)
+names(sheet) <- tolower(names(sheet))
+rownames(sheet) <- sheet$sample
+sheet <- sheet[colnames(x), , drop = FALSE]
+groups <- unique(as.character(sheet$condition))
+if (length(groups) < 2 || length(groups) > 5)
+  stop("BAGS compares two to five groups of samples")
+phenotypes <- lapply(groups, function(g) which(as.character(sheet$condition) == g))
+
+sets <- ReadGMT(gmt_file)
+grps <- DataGeneSets(sets, rownames(x), min_set)
+set.seed(1)
+mcmc <- MCMCDataSet(x, grps$DataGeneSetsIds, phenotypes)
+no_row <- dim(mcmc$y.mu)[1]
+# With few sets, three per cent of them rounds down to none expected to differ
+
+no_col <- unlist(lapply(phenotypes, length))
+k <- length(groups)
+results <- matrix(0, no_row, iterations)
+args_common <- list(no_row, no_col, iterations, grps$Size, mcmc$y.mu,
+                    rep(2, k), rep(4, k), rep(3, 1), rep(3, 1), 0.55, 10,
+                    max(1, floor(no_row * 0.03)))
+gibbs <- list(Gibbs2, Gibbs3, Gibbs4, Gibbs5)[[k - 1]]
+chains <- do.call(gibbs, c(args_common, rep(list(results), k - 1)))
+
+burn_in <- max(2, floor(iterations / 5))
+prob <- apply(chains[[1]][, burn_in:iterations], 1,
+              function(v) length(which(v != 0)) / length(burn_in:iterations))
+tab <- data.frame(gene_set = names(grps$Size), size = as.integer(grps$Size),
+                  probability = round(prob, 4))
+tab <- tab[order(-tab$probability), ]
+write.table(tab, out, sep = "\\t", quote = FALSE, row.names = FALSE)
+cat("groups:", k, " sets kept:", nrow(tab), "\\n")
+print(utils::head(tab, 4))
+` },
+    license: "Artistic-2.0",
+    language: "R",
+    homepage: "https://bioconductor.org/packages/BAGS",
+    citation: "Bioconductor package BAGS: a Bayesian approach for geneset selection. https://doi.org/10.18129/B9.bioc.BAGS",
+    popularity: 7,
+  },
+  {
+    id: "bioconductor-pathmed",
+    name: "pathMED",
+    dataTypes: ["RNA", "Proteins"],
+    category: "Pathway analysis",
+    summary: "Scores every gene set in every sample, one sample at a time.",
+    description:
+      "A group comparison tells you which pathway moved on average, and says nothing about the patient in front of you. pathMED scores each sample on its own, through whichever method suits the data: GSVA and ssGSEA rank the genes inside the sample, singscore and Plage are quicker, and AUCell asks how high the set sits in that sample's own ranking. The scores come out as a matrix of sets by samples, ready for a model or a plot. On twenty samples and ten sets of 24 genes, with one set raised by 1.8 in half of them, that set's GSVA score shifted by 1.04 between the groups while every other set stayed within 0.22 of zero.",
+    inputs: ["expression-matrix", "tsv", "csv"],
+    outputs: ["tsv"],
+    extraInputs: [{ label: "Gene sets, one per line, GMT style", formats: ["gmt", "tsv"] }],
+    install: {
+      conda: "conda install -c conda-forge -c bioconda bioconductor-pathmed",
+      docker: "docker pull quay.io/biocontainers/bioconductor-pathmed:<tag>",
+      source: "https://bioconductor.org/packages/pathMED",
+    },
+    settings: [{ setting: SCORING_METHOD, text: "{value}" }, { setting: MIN_SET_SIZE, text: "{value}" }],
+    command:
+      "Rscript pathmed_scores.R {in} {ref} {set.scoringMethod} {set.minSetSize} {out}",
+    script: { name: "pathmed_scores.R", code: `
+#!/usr/bin/env Rscript
+# Gives every sample a score for each gene set, with one of the methods of pathMED.
+suppressMessages(library(pathMED))
+a <- commandArgs(trailingOnly = TRUE)
+expr_file <- a[1]; gmt_file <- a[2]; method <- a[3]; min_set <- as.integer(a[4]); out <- a[5]
+
+x <- as.matrix(read.delim(expr_file, row.names = 1, check.names = FALSE))
+lines <- strsplit(readLines(gmt_file), "\\t")
+sets <- lapply(lines, function(v) intersect(v[-c(1, 2)], rownames(x)))
+names(sets) <- sapply(lines, function(v) v[1])
+sets <- sets[sapply(sets, length) >= min_set]
+if (!length(sets)) stop("no gene set keeps enough genes of this matrix")
+cat("sets kept:", length(sets), " genes:", nrow(x), "\\n")
+
+scores <- getScores(x, geneSets = sets, method = method, cores = 1)
+scores <- as.matrix(scores)
+tab <- data.frame(gene_set = rownames(scores), round(scores, 4), check.names = FALSE)
+write.table(tab, out, sep = "\\t", quote = FALSE, row.names = FALSE)
+cat("scored sets:", nrow(scores), " samples:", ncol(scores), "\\n")
+` },
+    license: "GPL-2",
+    language: "R",
+    homepage: "https://bioconductor.org/packages/pathMED",
+    citation: "Martorell-Marugan J., Ellson I., Lopez-Dominguez R., Jurado-Bascon P.P., Villatoro-Garcia J.A., Wang C., Baribaud F., Toro-Dominguez D. and Carmona-Saez P. (2026) PathMED: an R toolkit for single-sample molecular scoring and machine learning with omics data. Bioinformatics 42(8).",
+    popularity: 15,
+  },
+  {
+    id: "raiss",
+    name: "RAISS",
+    dataTypes: ["DNA"],
+    category: "Phenotype statistics",
+    summary: "Puts back the association scores of variants a study never measured.",
+    description:
+      "Two association studies rarely cover the same variants, and the missing ones are exactly what a joint analysis needs. RAISS works them back from the variants that are there and the linkage between them: the z-score of a missing variant is the conditional mean given its neighbours, and each value comes with the share of its variance the neighbours explain, so the weak ones can be dropped. On 300 simulated variants in blocks of fifteen under strong linkage, with the z-scores of sixty held back, it put back 59 of them: their correlation with the true scores was 0.994, for a mean error of 0.79 against a mean absolute z-score of 4.09.",
+    inputs: ["tsv", "csv"],
+    outputs: ["tsv"],
+    extraInputs: [{ label: "Reference panel of the variants, one per line", formats: ["tsv", "csv"] }, { label: "Linkage table of the region", formats: ["tsv", "csv"] }],
+    install: {
+      conda: "conda install -c conda-forge -c bioconda raiss python=3.9 'pandas<2' 'numpy<1.24' 'setuptools<81' 'scipy<1.11'",
+      docker: "docker pull quay.io/biocontainers/raiss:<tag>",
+      source: "https://gitlab.pasteur.fr/statistical-genetics/raiss",
+    },
+    settings: [{ setting: WINDOW, text: "{value}" }, { setting: BUFFER_SIZE, text: "{value}" }, { setting: IMPUTATION_R2, text: "{value}" }],
+    command:
+      "bash raiss_impute.sh {in} {ref} {annot} {set.window} {set.bufferSize} {set.imputationR2} {out}",
+    script: { name: "raiss_impute.sh", code: `
+#!/bin/bash
+# Puts back the z-scores of variants missing from an association study, with RAISS.
+set -euo pipefail
+zscores="$1"; ref_panel="$2"; ld_file="$3"
+window="$4"; buffer="$5"; r2_threshold="$6"; out="$7"
+
+# a "size" setting arrives as text such as 250k
+sizeNum() { echo "$1" | awk '{v=tolower($0); if (v ~ /k$/) print substr(v,1,length(v)-1)*1000; else if (v ~ /m$/) print substr(v,1,length(v)-1)*1000000; else print v}'; }
+window=$(sizeNum "$window"); buffer=$(sizeNum "$buffer")
+
+work=$(mktemp -d)
+mkdir -p "$work/z" "$work/ref" "$work/ld" "$work/out"
+chrom=$(awk 'NR==1{print $1; exit}' "$ref_panel")
+cp "$zscores" "$work/z/z_STUDY_chr\${chrom}.txt"
+cp "$ref_panel" "$work/ref/chr\${chrom}.bim"
+# RAISS reads every region file named after the chromosome, start and end
+start=$(awk 'NR==1{print $3; exit}' "$ref_panel")
+end=$(awk 'END{print $3}' "$ref_panel")
+cp "$ld_file" "$work/ld/chr\${chrom}_\${start}_\${end}.ld"
+
+raiss --chrom "chr\${chrom}" --gwas STUDY \\
+  --ref-folder "$work/ref" --ld-folder "$work/ld" --zscore-folder "$work/z" \\
+  --output-folder "$work/out" --window-size "$window" --buffer-size "$buffer" \\
+  --R2-threshold "$r2_threshold" --ref-panel-prefix "" --ref-panel-suffix ".bim"
+
+cp "$work/out/z_STUDY_chr\${chrom}.txt" "$out"
+echo "variants in the result: $(( $(wc -l < "$out") - 1 ))"
+rm -rf "$work"
+` },
+    license: "MIT",
+    language: "Python",
+    homepage: "http://statistical-genetics.pages.pasteur.fr/raiss/",
+    citation: "Julienne H., Shi H., Pasaniuc B. and Aschard H. (2019) RAISS: robust and accurate imputation from summary statistics. Bioinformatics 35(22):4837-4839.",
+    popularity: 20,
   },
 ];

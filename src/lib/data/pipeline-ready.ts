@@ -703,6 +703,19 @@ export const PIPELINE_READY: Record<string, { testedOn: string; version: string 
   bubbletree: { testedOn: "2026-12-29", version: "2.36.0" },
   ivas: { testedOn: "2026-12-29", version: "2.30.0" },
   meal: { testedOn: "2026-12-29", version: "1.28.0" },
+  // Lot 29: twelve complete records tried on known answers, 2026-12-29
+  metaarray: { testedOn: "2026-12-29", version: "1.66.0" },
+  bader: { testedOn: "2026-12-29", version: "1.48.0" },
+  mimosa: { testedOn: "2026-12-29", version: "1.37.0" },
+  cnpbayes: { testedOn: "2026-12-29", version: "1.13.5" },
+  goexpress: { testedOn: "2026-12-29", version: "1.44.0" },
+  geecc: { testedOn: "2026-12-29", version: "1.21.0" },
+  panr: { testedOn: "2026-12-29", version: "1.56.0" },
+  stategra: { testedOn: "2026-12-29", version: "1.46.0" },
+  aims: { testedOn: "2026-12-29", version: "1.42.0" },
+  bags: { testedOn: "2026-12-29", version: "2.50.0" },
+  "bioconductor-pathmed": { testedOn: "2026-12-29", version: "1.2.0" },
+  raiss: { testedOn: "2026-12-29", version: "4.0" },
 };
 
 export function isPipelineReady(id: string): boolean {
