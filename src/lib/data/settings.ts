@@ -1372,3 +1372,70 @@ export const PROFILE_BINS: Setting = {
   max: 500,
   default: "100",
 };
+
+export const NEIGHBOUR_RADIUS: Setting = {
+  id: "neighbourRadius",
+  kind: "number",
+  label: "Radius of the neighbourhood",
+  help: "How far from a cell another one still counts as a neighbour, in the units of the coordinates, usually microns. Fifty is a few cell widths; a large radius turns every pair into neighbours and hides the differences.",
+  min: 5,
+  max: 1000,
+  default: "50",
+};
+
+export const STAT_METHODS: Setting = {
+  id: "statMethods",
+  kind: "choice",
+  label: "Tests to run and join",
+  help: "Which tests are run on the same counts before their p-values are joined. Two tests already show when a gene depends on the method; adding limma is useful when the samples are many.",
+  options: [
+    { value: "deseq,edger", label: "DESeq and edgeR" },
+    { value: "deseq", label: "DESeq alone" },
+    { value: "edger", label: "edgeR alone" },
+    { value: "deseq,edger,limma", label: "DESeq, edgeR and limma" },
+  ],
+  default: "deseq,edger",
+};
+
+export const GENE_PROGRAMMES: Setting = {
+  id: "geneProgrammes",
+  kind: "number",
+  label: "Number of gene programmes",
+  help: "How many programmes the cells are described by. Each cell is then a mixture of them, and the tree is built on those mixtures. Three to six suit a simple path; more splits a programme in several.",
+  min: 2,
+  max: 30,
+  default: "4",
+};
+
+export const VIEWPOINT_PRIMER: Setting = {
+  id: "viewpointPrimer",
+  kind: "text",
+  label: "Primer of the viewpoint",
+  help: "The sequence of the primer that reads out of the viewpoint. It is what places the viewpoint on the genome, so it has to match the reference exactly.",
+  pattern: "[ACGTacgt]{10,80}",
+  format: "10 to 80 letters among A, C, G and T, such as GATCCCAGCGAAGGAGCTCATACT",
+  required: true,
+  default: "",
+};
+
+export const FIRST_CUTTER: Setting = {
+  id: "firstCutter",
+  kind: "text",
+  label: "Sequence of the first enzyme",
+  help: "The site the first restriction enzyme cuts, which is what the fragments are counted on. GATC is the site of DpnII and MboI.",
+  pattern: "[ACGTacgt]{4,12}",
+  format: "4 to 12 letters among A, C, G and T, such as GATC",
+  required: true,
+  default: "GATC",
+};
+
+export const SECOND_CUTTER: Setting = {
+  id: "secondCutter",
+  kind: "text",
+  label: "Sequence of the second enzyme",
+  help: "The site the second enzyme cuts, used to trim the fragments of the first one. CATG is the site of NlaIII.",
+  pattern: "[ACGTacgt]{4,12}",
+  format: "4 to 12 letters among A, C, G and T, such as CATG",
+  required: true,
+  default: "CATG",
+};

@@ -33,12 +33,14 @@ import {
   EPIALLELE_THRESHOLD,
   FEATURE,
   FEATURES_KEPT,
+  FIRST_CUTTER,
   FRAGMENT_LENGTH,
   FRAGMENT_TOLERANCE,
   FRAGMENTATION,
   FULL_ADAPTER,
   GENE_EXTENSION,
   GENE_PAIRS,
+  GENE_PROGRAMMES,
   GENETIC_CODE,
   GENOME_PACKAGE,
   GENOME_SIZE,
@@ -76,6 +78,7 @@ import {
   MOTIF_WIDTH,
   MUTATION_RATE,
   NASCENT_ASSAY,
+  NEIGHBOUR_RADIUS,
   NORMALISATION,
   NUCLEOSOME_ITERATIONS,
   NUMBERING_SCHEME,
@@ -102,10 +105,12 @@ import {
   RESOLUTION,
   SAMPLE_SEX,
   SAMPLING_PROBABILITY,
+  SECOND_CUTTER,
   SEED_COMPOUNDS,
   SEURAT_RESOLUTION,
   SOM_GRID,
   SPECTRAL_TEST,
+  STAT_METHODS,
   STRAIN_COUNT,
   STRAND,
   SUBMISSION_PROJECT,
@@ -119,6 +124,7 @@ import {
   TRNA_ORGANISM,
   VARIANT_FREQUENCY,
   VARIANT_QUALITY,
+  VIEWPOINT_PRIMER,
   WINDOW,
 } from "./settings";
 import type { Tool } from "../types";
@@ -15109,5 +15115,814 @@ print(utils::head(out, 5), row.names = FALSE)
     homepage: "https://bioconductor.org/packages/msmsTests",
     citation: "Gregori J., Villarreal L., Sanchez A., Baselga J. and Villanueva J. (2013) An effect size filter improves the reproducibility in spectral counting-based comparative proteomics. Journal of Proteomics 95:55-65.",
     popularity: 28,
+  },
+  {
+    id: "gsea",
+    name: "GSEA",
+    dataTypes: ["RNA"],
+    category: "Functional analysis",
+    summary: "Asks whether the genes of a set sit higher in the ranking of a comparison than chance allows.",
+    description:
+      "GSEA ranks every gene by how differently it behaves between two groups of samples, then walks down that ranking and measures whether the genes of a set turn up near the top, or near the bottom, more than they would by chance. Because it reads the whole ranking, a set whose genes all move a little counts, where a test on a list of winners would miss it. The significance comes from permutations, either of the gene sets or of the sample labels, and the scores are normalised by set size so that sets of different sizes can be compared. This step writes the GCT and CLS files itself from a table of expression and a sheet of groups, and the gene sets come from the GMT you give; the MSigDB collections have terms of their own.",
+    inputs: ["expression-matrix", "tsv", "csv"],
+    outputs: ["tsv"],
+    extraInputs: [{ label: "Sample sheet with the group of each sample", formats: ["tsv", "csv"] }, { label: "Gene sets", formats: ["gmt"] }],
+    install: {
+      conda: "conda install -c conda-forge -c bioconda gsea openjdk",
+      docker: "docker pull quay.io/biocontainers/gsea:<tag>",
+      source: "https://www.gsea-msigdb.org/gsea/",
+    },
+    settings: [{ setting: PERMUTATIONS, text: "{value}" }],
+    command:
+      "bash gsea_run.sh {in} {ref} {annot} {set.permutations} {out}",
+    script: { name: "gsea_run.sh", code: `
+#!/usr/bin/env bash
+# Runs GSEA on a table of expression, with the groups read from a sample sheet.
+# Usage: gsea_run.sh expression.tsv samples.tsv sets.gmt permutations out.tsv
+set -euo pipefail
+EXPR=$1; SHEET=$2; SETS=$3; PERM=$4; OUT=$5
+[ -s "$SHEET" ] || { echo "A sample sheet with the group of each sample is needed." >&2; exit 1; }
+[ -s "$SETS" ] || { echo "Gene sets in GMT are needed." >&2; exit 1; }
+WORK=$(mktemp -d gsea_work_XXXX)
+
+# the table can be comma separated; GSEA reads tabs only
+SEP=$(head -n 1 "$EXPR" | awk '{print (gsub(/,/,",") > gsub(/\\t/,"\\t")) ? "," : "\\t"}')
+awk -v FS="$SEP" -v OFS='\\t' '{$1=$1; print}' "$EXPR" > "$WORK/expr.tsv"
+awk -v FS="$SEP" -v OFS='\\t' '{$1=$1; print}' "$SHEET" > "$WORK/sheet.tsv"
+
+# the sheet gives sample and condition; keep the samples that are columns of the table, in the order of the table
+awk -F'\\t' 'NR==1{for(i=2;i<=NF;i++) print i"\\t"$i}' "$WORK/expr.tsv" > "$WORK/cols.tsv"
+awk -F'\\t' 'NR>1 && $1!="" {g[$1]=$2} END{for(s in g) print s"\\t"g[s]}' "$WORK/sheet.tsv" > "$WORK/group.tsv"
+join -t$'\\t' -1 2 -2 1 <(sort -k2,2 "$WORK/cols.tsv") <(sort -k1,1 "$WORK/group.tsv") \\
+  | awk -F'\\t' '{print $2"\\t"$1"\\t"$3}' | sort -n > "$WORK/kept.tsv"
+KEPT=$(wc -l < "$WORK/kept.tsv")
+[ "$KEPT" -ge 4 ] || { echo "At least four samples of the table have to appear in the sheet (found $KEPT)." >&2; exit 1; }
+CONDS=$(cut -f3 "$WORK/kept.tsv" | sort -u | wc -l)
+[ "$CONDS" -eq 2 ] || { echo "Two conditions are needed, no more (found $CONDS)." >&2; exit 1; }
+FIRST=$(head -n 1 "$WORK/kept.tsv" | cut -f3)
+OTHER=$(cut -f3 "$WORK/kept.tsv" | sort -u | grep -v "^$FIRST$" | head -n 1)
+
+# the GCT file: two header lines, then NAME, DESCRIPTION and one column per sample
+GENES=$(( $(wc -l < "$WORK/expr.tsv") - 1 ))
+{
+  echo "#1.2"
+  printf '%s\\t%s\\n' "$GENES" "$KEPT"
+  printf 'NAME\\tDESCRIPTION'; cut -f2 "$WORK/kept.tsv" | while read -r s; do printf '\\t%s' "$s"; done; printf '\\n'
+  cut -f1 "$WORK/kept.tsv" | paste -sd, - > "$WORK/idx.txt"
+  awk -F'\\t' -v cols="$(cat "$WORK/idx.txt")" 'NR>1{n=split(cols,c,","); printf "%s\\tna", $1; for(i=1;i<=n;i++) printf "\\t%s", $(c[i]); printf "\\n"}' "$WORK/expr.tsv"
+} > "$WORK/expr.gct"
+{
+  printf '%s 2 1\\n' "$KEPT"
+  printf '# %s %s\\n' "$FIRST" "$OTHER"
+  cut -f3 "$WORK/kept.tsv" | paste -sd' ' -
+} > "$WORK/pheno.cls"
+echo "Samples: $KEPT  genes: $GENES  conditions: $FIRST and $OTHER"
+
+gsea-cli GSEA -res "$WORK/expr.gct" -cls "$WORK/pheno.cls#\${OTHER}_versus_\${FIRST}" -gmx "$SETS" \\
+  -collapse No_Collapse -mode Max_probe -norm meandiv -nperm "$PERM" -permute gene_set \\
+  -rnd_seed 2020 -scoring_scheme weighted -metric Signal2Noise -set_max 500 -set_min 10 \\
+  -zip_report false -out "$WORK" -rpt_label step > "$WORK/gsea.log" 2>&1 || {
+    tail -n 20 "$WORK/gsea.log" >&2; echo "GSEA stopped; its log is above." >&2; exit 1; }
+RPT=$(ls -d "$WORK"/step.Gsea.* | head -n 1)
+
+# both reports together, highest normalised score first
+{
+  printf 'set\\tsize\\thigherIn\\tes\\tnes\\tpValue\\tfdr\\tfwer\\n'
+  for f in "$RPT"/gsea_report_for_*.tsv; do
+    side=$(basename "$f" .tsv); side=\${side#gsea_report_for_}; side=\${side%%_*}
+    awk -F'\\t' -v s="$side" 'NR>1 && $1!="" {printf "%s\\t%s\\t%s\\t%s\\t%s\\t%s\\t%s\\t%s\\n", $1, $4, s, $5, $6, $7, $8, $9}' "$f"
+  done
+} | { head -n 1; tail -n +2 | sort -t$'\\t' -k5,5gr; } > "$OUT"
+echo "Sets scored: $(( $(wc -l < "$OUT") - 1 ))"
+head -n 6 "$OUT"
+rm -rf "$WORK"
+` },
+    license: "BSD-3-Clause",
+    language: "Java",
+    homepage: "http://www.broadinstitute.org/gsea/index.jsp",
+    citation: "Subramanian A., Tamayo P., Mootha V.K., Mukherjee S., Ebert B.L., Gillette M.A., Paulovich A., Pomeroy S.L., Golub T.R., Lander E.S. and Mesirov J.P. (2005) Gene set enrichment analysis: a knowledge-based approach for interpreting genome-wide expression profiles. PNAS 102(43):15545-15550.",
+    popularity: 23096,
+  },
+  {
+    id: "pathfindr",
+    name: "pathfindR",
+    dataTypes: ["RNA"],
+    category: "Pathway analysis",
+    summary: "Looks for the gene sets enriched in the active parts of a network of interactions.",
+    description:
+      "A list of genes that changed says nothing about how they are connected. pathfindR takes that list, places it on a network of protein interactions, and searches for subnetworks whose genes changed together; the gene sets are then scored inside those subnetworks rather than over the whole list. A gene that changed little but links two that changed a lot can therefore bring its set out. The search is repeated several times and the share of runs that keep a set is reported with it, which is a simple measure of how solid the answer is. Give the genes with their change and their p-value, the network as a list of links, and the sets in GMT.",
+    inputs: ["tsv", "csv"],
+    outputs: ["tsv"],
+    extraInputs: [{ label: "Network of interactions", formats: ["tsv", "csv", "network-abc"] }, { label: "Gene sets", formats: ["gmt"] }],
+    install: {
+      conda: "conda install -c conda-forge -c bioconda r-pathfindr",
+      docker: "docker pull quay.io/biocontainers/r-pathfindr:<tag>",
+      source: "https://github.com/egeulgen/pathfindR",
+    },
+    settings: [{ setting: MAX_P, text: "{value}" }],
+    command:
+      "Rscript pathfindr_run.R {in} {ref} {annot} {set.maxP} {out}",
+    script: { name: "pathfindr_run.R", code: `
+# Finds the gene sets enriched in the active parts of a network of interactions.
+# Usage: pathfindr_run.R genes.tsv network.sif sets.gmt maxP out
+suppressMessages(library(pathfindR))
+a <- commandArgs(trailingOnly = TRUE)
+genePath <- a[1]; pinPath <- a[2]; setPath <- a[3]; pWanted <- a[4]; outPath <- a[5]
+maxP <- as.numeric(pWanted)
+if (is.na(maxP) || maxP <= 0 || maxP > 1) stop("The threshold has to be a p-value between 0 and 1.")
+if (!file.exists(pinPath)) stop("A network of interactions is needed, as a SIF file with one line per link.")
+if (!file.exists(setPath)) stop("Gene sets are needed, in GMT.")
+
+sep <- if (grepl(",", readLines(genePath, n = 1))) "," else "\\t"
+g <- read.delim(genePath, sep = sep, check.names = FALSE)
+if (ncol(g) < 3) stop("The table needs three columns: the gene, its change and its p-value.")
+g <- g[, 1:3]; names(g) <- c("Gene.symbol", "logFC", "adj.P.Val")
+g <- g[!is.na(g$adj.P.Val), ]
+cat("Genes given:", nrow(g), " under the threshold:", sum(g$adj.P.Val < maxP), "\\n")
+if (sum(g$adj.P.Val < maxP) < 10) stop("Fewer than ten genes pass the threshold: nothing can be scored.")
+
+parts <- strsplit(readLines(setPath), "\\t")
+parts <- parts[lengths(parts) > 2]
+sets <- lapply(parts, function(p) p[-c(1, 2)]); names(sets) <- vapply(parts, \`[\`, "", 1)
+desc <- vapply(parts, \`[\`, "", 2); names(desc) <- names(sets)
+cat("Gene sets:", length(sets), "\\n")
+
+work <- file.path(tempdir(), "pathfindr_out")
+res <- run_pathfindR(g, gene_sets = "Custom", custom_genes = sets, custom_descriptions = desc,
+                     pin_name_path = pinPath, convert2alias = FALSE, p_val_threshold = maxP,
+                     plot_enrichment_chart = FALSE, list_active_snw_genes = TRUE, output_dir = work)
+if (!is.data.frame(res) || !nrow(res)) stop("No gene set came out enriched in the active parts of the network.")
+res <- res[order(res$lowest_p), ]
+keep <- intersect(c("ID", "Term_Description", "Fold_Enrichment", "occurrence", "support",
+                    "lowest_p", "highest_p", "Up_regulated", "Down_regulated"), colnames(res))
+out <- res[, keep]
+names(out)[names(out) == "ID"] <- "set"
+write.table(out, outPath, sep = "\\t", row.names = FALSE, quote = FALSE)
+cat("Sets enriched:", nrow(out), "\\n")
+print(head(out[, intersect(c("set", "Fold_Enrichment", "lowest_p", "support"), colnames(out))], 10), row.names = FALSE)
+` },
+    license: "MIT",
+    language: "R",
+    homepage: "https://github.com/egeulgen/pathfindR",
+    citation: "Ulgen E., Ozisik O. and Sezerman O.U. (2019) pathfindR: an R package for comprehensive identification of enriched pathways in omics data through active subnetworks. Frontiers in Genetics 10:858.",
+    popularity: 230,
+  },
+  {
+    id: "ptxqc",
+    name: "PTXQC",
+    dataTypes: ["Proteins"],
+    category: "Quality control",
+    summary: "Scores the quality of every run of a MaxQuant result and writes the report.",
+    description:
+      "A proteomics experiment fails in ways that the result tables show plainly once they are read the right way: a run that identified half as many peptides as its neighbours, a drift in the mass calibration, a retention time that moved, missed cleavages that pile up. PTXQC reads the tables MaxQuant writes, scores about fifteen such metrics for every run, and puts them in one report with a heat map, so that the odd run out is seen at a glance instead of being hunted for. Give the evidence table; the other tables beside it are read as well.",
+    inputs: ["quant-report"],
+    outputs: ["html"],
+    reportOnly: true,
+    install: {
+      conda: "conda install -c conda-forge -c bioconda r-ptxqc",
+      docker: "docker pull quay.io/biocontainers/r-ptxqc:<tag>",
+      source: "https://github.com/cbielow/PTXQC",
+    },
+    command:
+      "Rscript ptxqc_run.R {in} {out}",
+    script: { name: "ptxqc_run.R", code: `
+# Builds the quality report of a MaxQuant result folder.
+# Usage: ptxqc_run.R evidence.txt out.html
+suppressMessages(library(PTXQC))
+a <- commandArgs(trailingOnly = TRUE)
+evPath <- a[1]; outPath <- a[2]
+if (!file.exists(evPath)) stop("The evidence table of MaxQuant is needed.")
+src <- dirname(normalizePath(evPath))
+work <- file.path(getwd(), "ptxqc_work", "txt")
+dir.create(work, recursive = TRUE, showWarnings = FALSE)
+# the tool writes beside the tables it reads, so it works on a copy
+files <- list.files(src, pattern = "\\\\.txt$", full.names = TRUE)
+if (!length(files)) stop("No table was found beside the evidence file.")
+file.copy(files, work, overwrite = TRUE)
+if (basename(evPath) != "evidence.txt") file.copy(evPath, file.path(work, "evidence.txt"), overwrite = TRUE)
+cat("Tables read:", paste(basename(files), collapse = ", "), "\\n")
+
+made <- createReport(work)
+html <- grep("\\\\.html$", made, value = TRUE)
+if (!length(html)) stop("The report was not written; see the log of the tool above.")
+invisible(file.copy(html[1], outPath, overwrite = TRUE))
+
+# the scores of every run, as the report shows them
+heat <- grep("heatmap\\\\.txt$", made, value = TRUE)
+if (length(heat)) {
+  h <- read.delim(heat[1], check.names = FALSE)
+  names(h) <- gsub("[~\\"\\\\\\\\]", " ", names(h)); names(h) <- trimws(gsub("\\\\[[0-9]+\\\\]", "", names(h)))
+  write.table(h, sub("\\\\.html$", "_scores.tsv", outPath), sep = "\\t", row.names = FALSE, quote = FALSE)
+  last <- ncol(h)
+  cat("Runs:", nrow(h), "\\n")
+  for (i in seq_len(nrow(h))) cat(" ", as.character(h[i, 1]), ":", round(as.numeric(h[i, last]), 4), "overall\\n")
+}
+` },
+    license: "BSD-3-Clause",
+    language: "R",
+    homepage: "https://github.com/cbielow/PTXQC",
+    citation: "Bielow C., Mastrobuoni G. and Kempa S. (2016) Proteomics quality control: quality control software for MaxQuant results. Journal of Proteome Research 15(3):777-787.",
+    popularity: 126,
+  },
+  {
+    id: "scbio",
+    name: "scBio",
+    dataTypes: ["RNA"],
+    category: "Single cell",
+    summary: "Follows how the abundance of each cell type moves between bulk samples, using single cells as the reference.",
+    description:
+      "Most deconvolution gives one share per cell type and sample. scBio works the other way round: it draws many small models over the cells of a reference, each from a neighbourhood of the single-cell space, and averages what they say, which gives a value per cell rather than per type. Those values are relative, centred on the average of the samples given, so they say how a population moves from sample to sample rather than what share it holds. That is the question most experiments actually ask. Give the bulk samples, the single-cell reference and the type of each cell.",
+    inputs: ["expression-matrix", "tsv", "csv"],
+    outputs: ["tsv"],
+    extraInputs: [{ label: "Single-cell reference", formats: ["expression-matrix", "tsv", "csv"] }, { label: "Type of each cell", formats: ["tsv", "csv"] }],
+    install: {
+      conda: "conda install -c conda-forge -c bioconda r-scbio",
+      docker: "docker pull quay.io/biocontainers/r-scbio:<tag>",
+      source: "https://github.com/amitfrish/scBio",
+    },
+    command:
+      "Rscript scbio_run.R {in} {ref} {annot} {out}",
+    script: { name: "scbio_run.R", code: `
+# Reads the share of each cell type in bulk samples, from a single-cell reference.
+# Usage: scbio_run.R bulk.tsv reference.tsv cells.tsv out
+suppressMessages(library(scBio))
+a <- commandArgs(trailingOnly = TRUE)
+bulkPath <- a[1]; refPath <- a[2]; cellPath <- a[3]; outPath <- a[4]
+if (!file.exists(refPath)) stop("A single-cell reference is needed, genes as rows and cells as columns.")
+if (!file.exists(cellPath)) stop("A table that gives the type of each cell is needed.")
+rd <- function(p) {
+  sep <- if (grepl(",", readLines(p, n = 1))) "," else "\\t"
+  as.matrix(read.delim(p, sep = sep, row.names = 1, check.names = FALSE))
+}
+bulk <- rd(bulkPath); sc <- rd(refPath)
+cells <- read.delim(cellPath, check.names = FALSE)
+if (ncol(cells) < 2) stop("The table of cells needs the cell and its type.")
+names(cells)[1:2] <- c("cell", "type")
+labels <- cells$type[match(colnames(sc), cells$cell)]
+if (anyNA(labels)) stop("Some cells of the reference are missing from the table of types.")
+shared <- intersect(rownames(bulk), rownames(sc))
+if (length(shared) < 50) stop(paste("Only", length(shared), "genes are shared by the bulk samples and the reference."))
+bulk <- bulk[shared, , drop = FALSE]; sc <- sc[shared, , drop = FALSE]
+cat("Genes shared:", length(shared), " cells:", ncol(sc), " types:", length(unique(labels)),
+    " bulk samples:", ncol(bulk), "\\n")
+
+# the cells are placed in a space of two dimensions, which is what the method walks over
+space <- prcomp(t(log2(sc + 1)), rank. = 2)$x
+set.seed(2020)
+res <- CPM(sc, labels, bulk, space, no_cores = 2, quantifyTypes = TRUE)
+q <- res$cellTypePredictions
+if (is.null(q)) stop("The tool returned no share per cell type.")
+q <- as.matrix(q)
+if (nrow(q) == ncol(bulk)) q <- t(q)
+out <- data.frame(type = rownames(q), round(q, 5), check.names = FALSE)
+write.table(out, outPath, sep = "\\t", row.names = FALSE, quote = FALSE)
+cat("Shares written for", nrow(out), "types and", ncol(out) - 1, "samples\\n")
+print(out[, seq_len(min(5, ncol(out)))], row.names = FALSE)
+` },
+    license: "GPL-2",
+    language: "R",
+    homepage: "https://github.com/amitfrish/scBio/blob/master/README.md",
+    citation: "Frishberg A., Peshes-Yaloz N., Cohn O., Rosentul D., Steuerman Y., Valadarsky L., Yankovitz G., Mandelboim M., Iraqi F.A., Amit I., Mayo L., Bacharach E. and Gat-Viks I. (2019) Cell composition analysis of bulk genomics using single-cell data. Nature Methods 16(4):327-332.",
+    popularity: 76,
+  },
+  {
+    id: "spicyr",
+    name: "spicyR",
+    dataTypes: ["RNA", "Proteins"],
+    category: "Single cell",
+    summary: "Tests which pairs of cell types sit closer or further apart between two conditions.",
+    description:
+      "In an image of a tissue, what matters is often not how many cells of a type there are but where they sit: immune cells around a tumour and immune cells far from it tell different stories. spicyR measures, image by image, how much each pair of cell types is found together within a chosen radius, corrects for the shape of the image and the number of cells, and then tests that measure between the conditions with a mixed model that keeps the images of one subject together. Give one line per cell, with its image, its condition, its type and its coordinates.",
+    inputs: ["tsv", "csv"],
+    outputs: ["tsv"],
+    install: {
+      conda: "conda install -c conda-forge -c bioconda bioconductor-spicyr",
+      docker: "docker pull quay.io/biocontainers/bioconductor-spicyr:<tag>",
+      source: "https://bioconductor.org/packages/spicyR",
+    },
+    settings: [{ setting: NEIGHBOUR_RADIUS, text: "{value}" }],
+    command:
+      "Rscript spicyr_run.R {in} {set.neighbourRadius} {out}",
+    script: { name: "spicyr_run.R", code: `
+# Tests which pairs of cell types sit closer or further apart between two conditions.
+# Usage: spicyr_run.R cells.tsv radius out
+suppressMessages({library(spicyR); library(SingleCellExperiment); library(S4Vectors)})
+a <- commandArgs(trailingOnly = TRUE)
+cellPath <- a[1]; rWanted <- a[2]; outPath <- a[3]
+radius <- as.numeric(rWanted)
+if (is.na(radius) || radius < 5) stop("The radius has to be at least five units of the coordinates.")
+sep <- if (grepl(",", readLines(cellPath, n = 1))) "," else "\\t"
+cells <- read.delim(cellPath, sep = sep, check.names = FALSE)
+need <- c("imageID", "condition", "cellType", "x", "y")
+miss <- setdiff(need, colnames(cells))
+if (length(miss)) stop(paste("The table needs these columns:", paste(miss, collapse = ", ")))
+cells$imageID <- as.character(cells$imageID)
+cells$cellType <- as.character(cells$cellType)
+if (length(unique(cells$condition)) != 2) stop("Two conditions are needed, no more.")
+cat("Images:", length(unique(cells$imageID)), " cells:", nrow(cells),
+    " types:", paste(sort(unique(cells$cellType)), collapse = ", "), "\\n")
+
+sce <- SingleCellExperiment(assays = list(counts = matrix(0, nrow = 1, ncol = nrow(cells),
+                                                          dimnames = list("none", NULL))))
+colData(sce) <- DataFrame(cells)
+res <- spicy(sce, condition = "condition", imageID = "imageID", cellType = "cellType",
+             spatialCoords = c("x", "y"), r = radius)
+tab <- topPairs(res, n = Inf)
+if (!nrow(tab)) stop("No pair of cell types could be tested.")
+tab <- data.frame(pair = rownames(tab), tab, check.names = FALSE)
+write.table(tab, outPath, sep = "\\t", row.names = FALSE, quote = FALSE)
+cat("Pairs tested:", nrow(tab), "\\n")
+print(head(tab, 6), row.names = FALSE)
+` },
+    license: "GPL-2.0-or-later",
+    language: "R",
+    homepage: "https://bioconductor.org/packages/spicyR",
+    citation: "Canete N.P., Iyengar S.S., Ormerod J.T., Baharlou H., Harman A.N. and Patrick E. (2022) spicyR: spatial analysis of in situ cytometry data in R. Bioinformatics 38(11):3099-3105.",
+    popularity: 62,
+  },
+  {
+    id: "metaseqr",
+    name: "metaseqR",
+    dataTypes: ["RNA"],
+    category: "Differential expression",
+    summary: "Runs several tests on the same counts and joins their p-values into one.",
+    description:
+      "Two methods given the same counts rarely return the same list, and which one is right depends on the data rather than on the method. metaseqR runs them side by side on one normalisation, then joins their p-values, by the Simes rule or another, so that a gene has to convince more than one test. The genes each method found alone are kept in the table, which is what makes the disagreement readable instead of hidden. Give the counts with the place and the type of every gene in the first columns, and a sheet with the condition of each sample. Note that Bioconductor retired this package after release 3.13 in favour of its second version, while Bioconda still ships it.",
+    inputs: ["tsv", "csv", "expression-matrix"],
+    outputs: ["tsv"],
+    extraInputs: [{ label: "Sample sheet with the condition of each sample", formats: ["tsv", "csv"] }],
+    install: {
+      conda: "conda install -c conda-forge -c bioconda bioconductor-metaseqr openssl=1.1",
+      docker: "docker pull quay.io/biocontainers/bioconductor-metaseqr:<tag>",
+      source: "https://bioconductor.org/packages/3.13/bioc/html/metaseqR.html",
+    },
+    settings: [{ setting: STAT_METHODS, text: "{value}" }],
+    command:
+      "Rscript metaseqr_run.R {in} {ref} {set.statMethods} {out}",
+    script: { name: "metaseqr_run.R", code: `
+# Tests the genes between two conditions with several methods at once and joins their p-values.
+# Usage: metaseqr_run.R counts.tsv samples.tsv methods out
+suppressMessages(library(metaseqR))
+a <- commandArgs(trailingOnly = TRUE)
+countPath <- a[1]; sheetPath <- a[2]; methods <- a[3]; outPath <- a[4]
+if (!file.exists(sheetPath)) stop("A sample sheet with the condition of each sample is needed.")
+stats <- strsplit(methods, ",")[[1]]
+known <- c("deseq", "edger", "limma", "noiseq", "nbpseq", "bayseq", "dss")
+if (!all(stats %in% known)) stop(paste("Methods have to be among:", paste(known, collapse = ", ")))
+sep <- if (grepl(",", readLines(countPath, n = 1))) "," else "\\t"
+counts <- read.delim(countPath, sep = sep, check.names = FALSE)
+sheet <- read.delim(sheetPath, check.names = FALSE); names(sheet)[1:2] <- c("sample", "condition")
+conds <- unique(sheet$condition)
+if (length(conds) != 2) stop("Two conditions are needed, no more.")
+samples <- intersect(sheet$sample, colnames(counts))
+if (length(samples) < 4) stop("At least four samples of the table have to appear in the sheet.")
+sampleList <- lapply(conds, function(k) sheet$sample[sheet$condition == k & sheet$sample %in% samples])
+names(sampleList) <- conds
+cat("Samples:", length(samples), " genes:", nrow(counts), " methods:", paste(stats, collapse = ", "), "\\n")
+
+# metaseqR wants the gene, its place on the genome and its length in the first columns
+need <- c("chromosome", "start", "end", "strand", "gene_name", "biotype", "gc_content")
+if (!all(need %in% colnames(counts))) {
+  stop(paste("The table needs these columns beside the counts:", paste(need, collapse = ", ")))
+}
+counts <- counts[, c(colnames(counts)[1], need, samples)]
+names(counts)[1] <- "gene_id"
+work <- file.path(getwd(), "metaseqr_work"); dir.create(work, showWarnings = FALSE)
+res <- metaseqr(counts = counts, sample.list = sampleList, contrast = paste0(conds[2], "_vs_", conds[1]),
+                annotation = "embedded", id.col = 1, name.col = 6, bt.col = 7, gc.col = 8,
+                org = "hg19", count.type = "gene", normalization = "edger",
+                statistics = stats, meta.p = if (length(stats) > 1) "simes" else "none",
+                gene.filters = NULL, exon.filters = NULL, qc.plots = NULL, report = FALSE, export.where = work, out.list = TRUE,
+                pcut = 1, restrict.cores = 0.4, verbose = FALSE)
+tab <- res[[1]]
+if (is.list(tab) && !is.data.frame(tab)) tab <- tab[[1]]
+if (!is.data.frame(tab)) stop("The tool returned no table of genes.")
+pcol <- grep("p-value|p_value|FDR|meta", colnames(tab), ignore.case = TRUE, value = TRUE)
+cat("Columns returned:", paste(head(colnames(tab), 12), collapse = ", "), "\\n")
+write.table(tab, outPath, sep = "\\t", row.names = FALSE, quote = FALSE)
+cat("Genes written:", nrow(tab), " p-value columns:", paste(pcol, collapse = ", "), "\\n")
+` },
+    license: "GPL (>= 3)",
+    language: "R",
+    homepage: "https://www.bioconductor.org/packages/release/bioc/html/metaseqR.html",
+    citation: "Moulos P. and Hatzis P. (2015) Systematic integration of RNA-Seq statistical algorithms for accurate detection of differential gene expression patterns. Nucleic Acids Research 43(4):e25.",
+    popularity: 69,
+  },
+  {
+    id: "beclear",
+    name: "BEclear",
+    dataTypes: ["DNA"],
+    category: "Methylation",
+    summary: "Finds the probes a batch has moved in a methylation table and puts them back.",
+    description:
+      "When samples are measured in several batches, some probes answer differently from one batch to the next while the rest are untouched. BEclear compares, probe by probe and batch by batch, the values of a batch with those of the others, sets aside the ones it judges moved, and fills them in again from the structure of the whole table by matrix factorisation. Only the values it flagged are changed, so a probe that behaved itself keeps its measurement. Give the beta values and a sheet with the batch of each sample.",
+    inputs: ["tsv", "csv"],
+    outputs: ["tsv"],
+    extraInputs: [{ label: "Sample sheet with the batch of each sample", formats: ["tsv", "csv"] }],
+    install: {
+      conda: "conda install -c conda-forge -c bioconda bioconductor-beclear",
+      docker: "docker pull quay.io/biocontainers/bioconductor-beclear:<tag>",
+      source: "https://bioconductor.org/packages/BEclear",
+    },
+    command:
+      "Rscript beclear_run.R {in} {ref} {out}",
+    script: { name: "beclear_run.R", code: `
+# Finds the probes a batch has moved in a methylation table, and puts them back.
+# Usage: beclear_run.R beta.tsv samples.tsv out
+suppressMessages({library(BEclear); library(BiocParallel)})
+a <- commandArgs(trailingOnly = TRUE)
+betaPath <- a[1]; sheetPath <- a[2]; outPath <- a[3]
+if (!file.exists(sheetPath)) stop("A sample sheet with the batch of each sample is needed.")
+sep <- if (grepl(",", readLines(betaPath, n = 1))) "," else "\\t"
+beta <- as.matrix(read.delim(betaPath, sep = sep, row.names = 1, check.names = FALSE))
+sheet <- read.delim(sheetPath, check.names = FALSE)
+if (ncol(sheet) < 2) stop("The sheet needs the sample and its batch.")
+names(sheet)[1:2] <- c("sample_id", "batch_id")
+sheet <- sheet[sheet$sample_id %in% colnames(beta), ]
+if (nrow(sheet) < 4) stop("At least four samples of the table have to appear in the sheet.")
+beta <- beta[, sheet$sample_id, drop = FALSE]
+if (length(unique(sheet$batch_id)) < 2) stop("At least two batches are needed.")
+cat("Probes:", nrow(beta), " samples:", ncol(beta), " batches:", length(unique(sheet$batch_id)), "\\n")
+
+register(SerialParam())
+scores <- calcBatchEffects(data = beta, samples = sheet)
+sum.o <- calcSummary(medians = scores$med, pvalues = scores$pval)
+score <- calcScore(data = beta, samples = sheet, summary = sum.o)
+cat("Score of the table:", score$BEscore, "\\n")
+cleared <- clearBEgenes(beta, sheet, sum.o)
+missing <- sum(is.na(cleared)) - sum(is.na(beta))
+cat("Values set aside as moved by their batch:", missing, "\\n")
+fixed <- imputeMissingData(cleared, rowBlockSize = 60, colBlockSize = 60, epochs = 50)
+fixed <- replaceOutsideValues(fixed)
+out <- data.frame(probe = rownames(fixed), round(fixed, 5), check.names = FALSE)
+write.table(out, outPath, sep = "\\t", row.names = FALSE, quote = FALSE)
+# how far the batches sit apart, before and after
+gap <- function(m) {
+  mn <- vapply(split(seq_len(ncol(m)), sheet$batch_id), function(i) mean(m[, i], na.rm = TRUE), 0)
+  max(mn) - min(mn)
+}
+cat("Spread between the batch means:", round(gap(beta), 5), "->", round(gap(fixed), 5), "\\n")
+cat("Probes written:", nrow(out), "\\n")
+` },
+    license: "GPL-3",
+    language: "R",
+    homepage: "https://bioconductor.org/packages/BEclear",
+    citation: "Akulenko R., Merl M. and Helms V. (2016) BEclear: batch effect detection and adjustment in DNA methylation data. PLoS ONE 11(8):e0159921.",
+    popularity: 37,
+  },
+  {
+    id: "undo",
+    name: "UNDO",
+    dataTypes: ["RNA"],
+    category: "Quantification",
+    summary: "Separates two mixed sources from two mixtures, with no reference profile.",
+    description:
+      "A tumour sample is a mixture of tumour and healthy tissue, and the usual way of separating them is to know in advance what each looks like. UNDO does without: given two mixtures of the same two sources in different proportions, it finds the genes that belong almost entirely to one source, uses them to read the proportions, and then solves for the two pure profiles. Two mixtures are both the minimum and the maximum it takes, which is its limit and also why it needs nothing else. Give the two mixtures as two columns, on the scale of the measurement rather than in logarithm.",
+    inputs: ["expression-matrix", "tsv", "csv"],
+    outputs: ["tsv"],
+    install: {
+      conda: "conda install -c conda-forge -c bioconda bioconductor-undo",
+      docker: "docker pull quay.io/biocontainers/bioconductor-undo:<tag>",
+      source: "https://bioconductor.org/packages/UNDO",
+    },
+    command:
+      "Rscript undo_run.R {in} {out}",
+    script: { name: "undo_run.R", code: `
+# Separates two mixed sources from two mixtures, without a reference.
+# Usage: undo_run.R mixtures.tsv out
+suppressMessages({library(UNDO); library(Biobase)})
+a <- commandArgs(trailingOnly = TRUE)
+mixPath <- a[1]; outPath <- a[2]
+sep <- if (grepl(",", readLines(mixPath, n = 1))) "," else "\\t"
+m <- as.matrix(read.delim(mixPath, sep = sep, row.names = 1, check.names = FALSE))
+if (ncol(m) != 2) stop(paste("Exactly two mixtures are needed, one per column; this table holds", ncol(m)))
+if (nrow(m) < 500) stop("At least five hundred genes are needed to find the markers of each source.")
+if (min(m) < 0) stop("The table holds negative values; give it on the scale of the measurement, not in logarithm.")
+cat("Genes:", nrow(m), " mixtures:", paste(colnames(m), collapse = ", "), "\\n")
+
+es <- ExpressionSet(assayData = m)
+res <- two_source_deconv(es, lowper = 0.4, highper = 0.1, epsilon1 = 0.01, epsilon2 = 0.01, return = 0)
+A <- res$Estimated_Mixing_Matrix
+if (is.null(A)) stop("The tool returned no mixing matrix.")
+A <- as.matrix(A)
+rownames(A) <- colnames(m); colnames(A) <- c("source_1", "source_2")
+cat("Shares found:\\n"); print(round(A, 4))
+pure <- res$Estimated_Pure_Sources
+out <- data.frame(mixture = rownames(A), round(A, 5), check.names = FALSE)
+write.table(out, outPath, sep = "\\t", row.names = FALSE, quote = FALSE)
+if (!is.null(pure)) {
+  p <- as.matrix(pure); rownames(p) <- rownames(m); colnames(p) <- c("source_1", "source_2")
+  write.table(data.frame(gene = rownames(p), round(p, 4), check.names = FALSE),
+              sub("\\\\.tsv$", "_sources.tsv", outPath), sep = "\\t", row.names = FALSE, quote = FALSE)
+  cat("Pure profiles written for", nrow(p), "genes\\n")
+}
+` },
+    license: "GPL-2",
+    language: "R",
+    homepage: "https://bioconductor.org/packages/UNDO",
+    citation: "Wang N., Gong T., Clarke R., Chen L., Shih I.-M., Zhang Z., Levine D.A., Xuan J. and Wang Y. (2015) UNDO: a Bioconductor R package for unsupervised deconvolution of mixed gene expressions in tumor samples. Bioinformatics 31(1):137-139.",
+    popularity: 68,
+  },
+  {
+    id: "celltree",
+    name: "cellTree",
+    dataTypes: ["RNA"],
+    category: "Single cell",
+    summary: "Orders the cells along a tree, from the mixture of gene programmes each one expresses.",
+    description:
+      "cellTree borrows a method from text analysis: the cells are documents, the gene programmes are topics, and each cell is described as a mixture of a few programmes rather than by its thousands of counts. Cells whose mixtures resemble each other are then joined into a tree, whose backbone is the path the cells follow. Reading the programmes afterwards says what changes along that path, which a distance between cells alone does not. Give the counts with the genes as rows and the cells as columns.",
+    inputs: ["expression-matrix", "tsv", "csv"],
+    outputs: ["tsv"],
+    install: {
+      conda: "conda install -c conda-forge -c bioconda bioconductor-celltree",
+      docker: "docker pull quay.io/biocontainers/bioconductor-celltree:<tag>",
+      source: "https://bioconductor.org/packages/cellTree",
+    },
+    settings: [{ setting: GENE_PROGRAMMES, text: "{value}" }],
+    command:
+      "Rscript celltree_run.R {in} {set.geneProgrammes} {out}",
+    script: { name: "celltree_run.R", code: `
+# Orders the cells along a tree, from the mixture of gene programmes each one expresses.
+# Usage: celltree_run.R counts.tsv topics out
+suppressMessages({library(cellTree); library(igraph)})
+a <- commandArgs(trailingOnly = TRUE)
+countPath <- a[1]; kWanted <- a[2]; outPath <- a[3]
+k <- round(as.numeric(kWanted))
+if (is.na(k) || k < 2 || k > 30) stop("The number of programmes has to be between 2 and 30.")
+sep <- if (grepl(",", readLines(countPath, n = 1))) "," else "\\t"
+x <- as.matrix(read.delim(countPath, sep = sep, row.names = 1, check.names = FALSE))
+if (ncol(x) < 20) stop("At least twenty cells are needed.")
+cat("Genes:", nrow(x), " cells:", ncol(x), " programmes asked:", k, "\\n")
+
+lda <- compute.lda(x, k.topics = k, method = "maptpx", log.scale = TRUE, sd.filter = FALSE)
+tree <- compute.backbone.tree(lda, only.mst = FALSE)
+# the ordering table of the package needs the backbone to fork; on a single path it
+# stops, so the order is then read from the branches of the tree itself
+ord <- try(cell.ordering.table(tree), silent = TRUE)
+if (inherits(ord, "try-error") || (!is.data.frame(ord) && !is.matrix(ord))) {
+  cat("The ordering table of the package could not be built (the backbone holds no fork);",
+      "the order is read from the branches of the tree.\\n")
+  branches <- igraph::graph_attr(tree, "ordered.branches")
+  if (is.null(branches) || !length(branches)) stop("The tool returned no ordering of the cells.")
+  root <- which(igraph::V(tree)$is.root)[1]
+  dist <- igraph::distances(tree, v = root)[1, ]
+  ord <- do.call(rbind, lapply(seq_along(branches), function(b) {
+    v <- as.integer(branches[[b]])
+    data.frame(cell = igraph::V(tree)$cell.name[v], branch = b, position = seq_along(v),
+               distanceFromRoot = round(dist[v], 5), stringsAsFactors = FALSE)
+  }))
+} else {
+  ord <- as.data.frame(ord)
+  names(ord)[names(ord) == "cell.name"] <- "cell"
+}
+write.table(ord, outPath, sep = "\\t", row.names = FALSE, quote = FALSE)
+# the weight of every programme in every cell
+w <- lda$omega
+if (!is.null(w)) {
+  w <- as.matrix(w); rownames(w) <- colnames(x)
+  colnames(w) <- paste0("programme_", seq_len(ncol(w)))
+  write.table(data.frame(cell = rownames(w), round(w, 5), check.names = FALSE),
+              sub("\\\\.tsv$", "_programmes.tsv", outPath), sep = "\\t", row.names = FALSE, quote = FALSE)
+  cat("Programmes kept:", ncol(w), "\\n")
+}
+cat("Cells ordered:", nrow(ord), "\\n")
+print(head(ord, 5), row.names = FALSE)
+` },
+    license: "Artistic-2.0",
+    language: "R",
+    homepage: "http://bioconductor.org/packages/release/bioc/html/cellTree.html",
+    citation: "duVerle D.A., Yotsukura S., Nomura S., Aburatani H. and Tsuda K. (2016) CellTree: an R/bioconductor package to infer the hierarchical structure of cell populations from single-cell RNA-seq data. BMC Bioinformatics 17:363.",
+    popularity: 35,
+  },
+  {
+    id: "roleswitch",
+    name: "Roleswitch",
+    dataTypes: ["RNA"],
+    category: "RNA interactions",
+    summary: "Weighs which miRNA really acts on which messenger, from the two levels measured together.",
+    description:
+      "A seed match says that a miRNA could bind a messenger, not that it does. Roleswitch takes the two measurements made on the same sample, the miRNAs and the messengers, and shares each miRNA between its candidate targets in proportion to how much of it there is and how low its targets sit, then shares each messenger between the miRNAs that could be holding it down, back and forth until the two agree. What comes out is a probability per pair, so a miRNA with many candidates but little expression no longer outweighs one that is abundant. Give the two tables and the matrix of seed matches.",
+    inputs: ["tsv", "csv"],
+    outputs: ["tsv"],
+    extraInputs: [{ label: "Level of every miRNA", formats: ["tsv", "csv"] }, { label: "Matrix of seed matches", formats: ["tsv", "csv"] }],
+    install: {
+      conda: "conda install -c conda-forge -c bioconda bioconductor-roleswitch",
+      docker: "docker pull quay.io/biocontainers/bioconductor-roleswitch:<tag>",
+      source: "https://bioconductor.org/packages/Roleswitch",
+    },
+    command:
+      "Rscript roleswitch_run.R {in} {ref} {annot} {out}",
+    script: { name: "roleswitch_run.R", code: `
+# Weighs which miRNA really acts on which messenger, from the two levels and the seed matches.
+# Usage: roleswitch_run.R mrna.tsv mirna.tsv seeds.tsv out
+suppressMessages(library(Roleswitch))
+a <- commandArgs(trailingOnly = TRUE)
+mrnaPath <- a[1]; mirPath <- a[2]; seedPath <- a[3]; outPath <- a[4]
+if (!file.exists(mirPath)) stop("The level of every miRNA is needed, as a table of two columns.")
+if (!file.exists(seedPath)) stop("A matrix of seed matches is needed, messengers as rows and miRNAs as columns.")
+rd <- function(p, m = FALSE) {
+  sep <- if (grepl(",", readLines(p, n = 1))) "," else "\\t"
+  d <- read.delim(p, sep = sep, row.names = 1, check.names = FALSE)
+  if (m) as.matrix(d) else d
+}
+x <- rd(mrnaPath); z <- rd(mirPath); c.m <- rd(seedPath, TRUE)
+x <- as.matrix(x[, 1, drop = FALSE]); z <- as.matrix(z[, 1, drop = FALSE])
+shared <- intersect(rownames(x), rownames(c.m))
+mirs <- intersect(rownames(z), colnames(c.m))
+if (length(shared) < 20) stop("Fewer than twenty messengers are shared by the table and the seed matrix.")
+if (length(mirs) < 2) stop("Fewer than two miRNAs are shared by the table and the seed matrix.")
+x <- x[shared, , drop = FALSE]; c.m <- c.m[shared, mirs, drop = FALSE]; z <- z[mirs, , drop = FALSE]
+cat("Messengers:", nrow(x), " miRNAs:", nrow(z), " seed matches:", sum(c.m > 0), "\\n")
+
+res <- roleswitch(x, z, c.m, verbose = FALSE)
+p.xz <- res$p.xz
+if (is.null(p.xz)) stop("The tool returned no probability of interaction.")
+p.xz <- as.matrix(p.xz)
+# the strength of every miRNA is the total probability it carries over its targets
+strength <- sort(colSums(p.xz), decreasing = TRUE)
+write.table(data.frame(mirna = names(strength), totalProbability = round(strength, 5),
+                       targets = as.integer(colSums(p.xz > 1e-3))[match(names(strength), colnames(p.xz))],
+                       check.names = FALSE),
+            outPath, sep = "\\t", row.names = FALSE, quote = FALSE)
+pairs <- which(p.xz > 0, arr.ind = TRUE)
+if (nrow(pairs)) {
+  tab <- data.frame(mrna = rownames(p.xz)[pairs[, 1]], mirna = colnames(p.xz)[pairs[, 2]],
+                    probability = round(p.xz[pairs], 6), check.names = FALSE)
+  tab <- tab[order(-tab$probability), ]
+  write.table(head(tab, 5000), sub("\\\\.tsv$", "_pairs.tsv", outPath), sep = "\\t", row.names = FALSE, quote = FALSE)
+}
+cat("miRNAs ranked:", length(strength), "\\n")
+print(head(data.frame(mirna = names(strength), total = round(strength, 4)), 8), row.names = FALSE)
+` },
+    license: "GPL-2",
+    language: "R",
+    homepage: "http://bioconductor.org/packages/release/bioc/html/Roleswitch.html",
+    citation: "Li Y., Liang C., Wong K.-C., Luo J. and Zhang Z. (2014) Mirsynergy: detecting synergistic miRNA regulatory modules by overlapping neighbourhood expansion. Nucleic Acids Research 42(9):e76.",
+    popularity: 32,
+  },
+  {
+    id: "psea",
+    name: "PSEA",
+    dataTypes: ["RNA"],
+    category: "Differential expression",
+    summary: "Tests the genes that change inside one cell type, when the mixture of types varies between samples.",
+    description:
+      "In a tissue the share of each cell type moves from sample to sample, and a gene can look changed only because its cell type became rarer. PSEA turns that around: the average of a few marker genes stands for the amount of each type present, those amounts become the terms of a regression, and a gene is then asked whether it answers differently inside one type between the two groups. The model with the extra term is kept only where it earns its place, so the answer is a short list of genes that really changed in that type. Give the expression, a sheet with the group of each sample and the markers of each type in GMT; the type tested is the first of the file.",
+    inputs: ["expression-matrix", "tsv", "csv"],
+    outputs: ["tsv"],
+    extraInputs: [{ label: "Sample sheet with the group of each sample", formats: ["tsv", "csv"] }, { label: "Markers of each cell type", formats: ["gmt"] }],
+    install: {
+      conda: "conda install -c conda-forge -c bioconda bioconductor-psea",
+      docker: "docker pull quay.io/biocontainers/bioconductor-psea:<tag>",
+      source: "https://bioconductor.org/packages/PSEA",
+    },
+    command:
+      "Rscript psea_run.R {in} {ref} {annot} {out}",
+    script: { name: "psea_run.R", code: `
+# Tests the genes that change inside one cell type, when the mixture of types varies between samples.
+# Usage: psea_run.R expression.tsv samples.tsv markers.gmt out
+suppressMessages(library(PSEA))
+a <- commandArgs(trailingOnly = TRUE)
+exprPath <- a[1]; sheetPath <- a[2]; markerPath <- a[3]; outPath <- a[4]
+if (!file.exists(sheetPath)) stop("A sample sheet with the group of each sample is needed.")
+if (!file.exists(markerPath)) stop("Marker genes of each cell type are needed, in GMT.")
+sep <- if (grepl(",", readLines(exprPath, n = 1))) "," else "\\t"
+x <- as.matrix(read.delim(exprPath, sep = sep, row.names = 1, check.names = FALSE))
+sheet <- read.delim(sheetPath, check.names = FALSE); names(sheet)[1:2] <- c("sample", "group")
+sheet <- sheet[sheet$sample %in% colnames(x), ]
+if (nrow(sheet) < 6) stop("At least six samples of the table have to appear in the sheet.")
+if (length(unique(sheet$group)) != 2) stop("Two groups are needed, no more.")
+x <- x[, sheet$sample, drop = FALSE]
+parts <- strsplit(readLines(markerPath), "\\t"); parts <- parts[lengths(parts) > 2]
+marks <- lapply(parts, function(p) p[-c(1, 2)]); names(marks) <- vapply(parts, \`[\`, "", 1)
+marks <- lapply(marks, function(g) intersect(g, rownames(x)))
+marks <- marks[lengths(marks) >= 3]
+if (length(marks) < 2) stop("At least two cell types with three markers each are needed.")
+cat("Genes:", nrow(x), " samples:", ncol(x), " cell types:", paste(names(marks), collapse = ", "), "\\n")
+
+# the reference signal of a type is the average of its markers, scaled to one
+signals <- lapply(marks, function(g) marker(x, list(g)))
+names(signals) <- names(marks)
+group <- factor(sheet$group, levels = unique(sheet$group))
+second <- as.numeric(group) - 1          # 0 for the first group, 1 for the second
+first <- names(marks)[1]
+# the model matrix: one column per cell type, plus the term that lets the first type
+# answer differently in the second group
+mm <- cbind(1, do.call(cbind, signals))
+colnames(mm) <- c("intercept", names(marks))
+changeCol <- paste0(first, ":group")
+mm <- cbind(mm, signals[[first]] * second)
+colnames(mm)[ncol(mm)] <- changeCol
+base <- seq_len(ncol(mm) - 1)
+# two candidate models are compared gene by gene: with and without that term
+fitted <- lmfitst(t(x), mm, list(base, c(base, ncol(mm))), d = 2, lm = TRUE)
+fits <- fitted[[2]]                      # the package names the terms by their column number
+term <- as.character(ncol(mm))
+pv <- pvalmat(fits, regressors = term)
+cf <- coefmat(fits, regressors = term)
+cat("Genes for which the model with the extra term was selected:", sum(!is.na(pv)), "of", nrow(x), "\\n")
+out <- data.frame(gene = rownames(x), change = round(as.numeric(cf), 5), pValue = as.numeric(pv),
+                  check.names = FALSE)
+out$fdr <- p.adjust(out$pValue, "BH")
+out <- out[order(out$pValue), ]
+write.table(out, outPath, sep = "\\t", row.names = FALSE, quote = FALSE)
+cat("Genes with a change inside", first, "under an FDR of 5 %:", sum(out$fdr < 0.05, na.rm = TRUE), "\\n")
+print(head(out, 6), row.names = FALSE)
+` },
+    license: "Artistic-2.0",
+    language: "R",
+    homepage: "http://bioconductor.org/packages/release/bioc/html/PSEA.html",
+    citation: "Kuhn A., Thu D., Waldvogel H.J., Faull R.L.M. and Luthi-Carter R. (2011) Population-specific expression analysis (PSEA) reveals molecular changes in diseased brain. Nature Methods 8(11):945-947.",
+    popularity: 207,
+  },
+  {
+    id: "fourcseq",
+    name: "FourCSeq",
+    dataTypes: ["DNA"],
+    category: "Peak calling",
+    summary: "Finds the fragments that touch the viewpoint of a 4C experiment more in one group than the other.",
+    description:
+      "A 4C experiment asks what a chosen place of the genome touches, and its reads pile up at the ends of the restriction fragments, thickest near the viewpoint and thinning with distance. FourCSeq digests the reference in silico, counts the reads of every fragment, fits that fall-off with distance as the expected signal, and reads what stands above it; the comparison between two groups is then done on those counts with the model of DESeq2. Give the aligned reads of the samples, the reference genome, the primer that reads out of the viewpoint and the two restriction sites. Note that Bioconductor retired this package after release 3.12, while Bioconda still ships it.",
+    inputs: ["bam"],
+    outputs: ["tsv"],
+    comparesSamples: true,
+    extraInputs: [{ label: "Reference genome", formats: ["fasta"] }],
+    install: {
+      conda: "conda install -c conda-forge -c bioconda bioconductor-fourcseq",
+      docker: "docker pull quay.io/biocontainers/bioconductor-fourcseq:<tag>",
+      source: "https://bioconductor.org/packages/3.12/bioc/html/FourCSeq.html",
+    },
+    settings: [{ setting: VIEWPOINT_PRIMER, text: "{value}" }, { setting: FIRST_CUTTER, text: "{value}" }, { setting: SECOND_CUTTER, text: "{value}" }],
+    command:
+      "Rscript fourcseq_run.R {in} {ref} {set.viewpointPrimer} {set.firstCutter} {set.secondCutter} {out}",
+    script: { name: "fourcseq_run.R", code: `
+# Finds, in a 4C experiment, the fragments that touch the viewpoint more in one group than the other.
+# Usage: fourcseq_run.R samples.tsv genome.fa primer cutter1 cutter2 out
+suppressMessages({library(FourCSeq); library(SummarizedExperiment); library(S4Vectors)})
+a <- commandArgs(trailingOnly = TRUE)
+sheetPath <- a[1]; genomePath <- a[2]; primer <- toupper(trimws(a[3])); cutter <- toupper(trimws(a[4])); cutter2 <- toupper(trimws(a[5])); outPath <- a[6]
+if (!file.exists(genomePath)) stop("The genome is needed, as a FASTA file.")
+if (!grepl("^[ACGT]{10,}$", primer)) stop("The primer of the viewpoint is needed, at least ten bases of A, C, G and T.")
+if (!grepl("^[ACGT]{4,}$", cutter)) stop("The sequence the first enzyme cuts is needed, such as GATC.")
+if (!grepl("^[ACGT]{4,}$", cutter2)) stop("The sequence the second enzyme cuts is needed, such as CATG.")
+sheet <- read.delim(sheetPath, check.names = FALSE)
+names(sheet)[1:2] <- c("sample", "condition")
+if (!"file" %in% colnames(sheet)) stop("The sheet needs the file of each sample.")
+if (length(unique(sheet$condition)) != 2) stop("Two conditions are needed, no more.")
+sheet <- sheet[file.exists(sheet$file), ]
+if (nrow(sheet) < 4) stop("At least four samples with their aligned reads are needed.")
+cat("Samples:", nrow(sheet), " conditions:", paste(unique(sheet$condition), collapse = ", "), "\\n")
+
+work <- file.path(getwd(), "fourc_work"); dir.create(work, showWarnings = FALSE)
+primerFile <- file.path(work, "primer.fa")
+writeLines(c(">viewpoint", primer), primerFile)
+bamDir <- file.path(work, "bam"); dir.create(bamDir, showWarnings = FALSE)
+for (i in seq_len(nrow(sheet))) {
+  file.copy(sheet$file[i], file.path(bamDir, paste0(sheet$sample[i], ".bam")), overwrite = TRUE)
+  idx <- paste0(sheet$file[i], ".bai")
+  if (file.exists(idx)) file.copy(idx, file.path(bamDir, paste0(sheet$sample[i], ".bam.bai")), overwrite = TRUE)
+}
+meta <- list(projectPath = work, fragmentDir = "fragments",
+             referenceGenomeFile = normalizePath(genomePath),
+             reSequence1 = cutter, reSequence2 = cutter2,
+             primerFile = primerFile, bamFilePath = bamDir)
+cd <- DataFrame(viewpoint = "viewpoint",
+                condition = factor(sheet$condition, levels = unique(sheet$condition)),
+                replicate = ave(seq_len(nrow(sheet)), sheet$condition, FUN = seq_along),
+                bamFile = paste0(sheet$sample, ".bam"),
+                sequencingPrimer = "first")
+fc <- FourC(cd, meta)
+fc <- addFragments(fc)
+cat("Fragments of the digestion:", length(rowRanges(fc)), "\\n")
+findViewpointFragments(fc)
+fc <- addViewpointFrags(fc)
+fc <- countFragmentOverlaps(fc, trim = 4, minMapq = 0)
+fc <- combineFragEnds(fc)
+total <- colSums(assay(fc, "counts"))
+cat("Reads counted per sample:", paste(paste0(names(total), "=", total), collapse = ", "), "\\n")
+fc <- smoothCounts(fc)
+# the z-scores have to be computed first: they are what the comparison is normalised on
+fcz <- getZScores(fc, minCount = 10)
+cat("Fragments kept for the comparison:", length(rowRanges(fcz)), "\\n")
+ref <- levels(colData(fcz)$condition)[1]
+fcd <- getDifferences(fcz, referenceCondition = ref)
+res <- getAllResults(fcd)
+if (is.null(res) || !length(res)) stop("The tool returned no comparison between the conditions.")
+gr <- rowRanges(fcd)
+cols <- colnames(res)
+tab <- data.frame(chromosome = as.character(seqnames(gr)), start = start(gr), end = end(gr),
+                  as.data.frame(res), check.names = FALSE)
+pcol <- grep("padj", colnames(tab), value = TRUE)[1]
+if (!is.na(pcol)) tab <- tab[order(tab[[pcol]]), ]
+write.table(tab, outPath, sep = "\\t", row.names = FALSE, quote = FALSE)
+cat("Fragments compared:", nrow(tab), " columns:", paste(head(cols, 8), collapse = ", "), "\\n")
+if (!is.na(pcol)) cat("Fragments under an adjusted p of 0.05:", sum(tab[[pcol]] < 0.05, na.rm = TRUE), "\\n")
+print(head(tab[, c("chromosome", "start", "end", head(cols, 4))], 6), row.names = FALSE)
+` },
+    license: "GPL (>= 3)",
+    language: "R",
+    homepage: "http://bioconductor.org/packages/release/bioc/html/FourCSeq.html",
+    citation: "Klein F.A., Pakozdi T., Anders S., Ghavi-Helm Y., Furlong E.E.M. and Huber W. (2015) FourCSeq: analysis of 4C sequencing data. Bioinformatics 31(19):3085-3091.",
+    popularity: 52,
   },
 ];
