@@ -26133,6 +26133,11 @@
     ],
     "url": "https://github.com/Illumina/canvas/blob/7d032d8c43bb241cf62404c298d48bbd05cb1082/README.md",
     "quote": "nput is aligned reads (in .bam format), and its primary output is a report (in a .vcf file) giving the copy number status of the genome."
+   },
+   "license": {
+    "text": "PolyForm Strict 1.0.0 (non-commercial use only)",
+    "url": "https://github.com/Illumina/canvas/blob/7d032d8c43bb241cf62404c298d48bbd05cb1082/LICENSE",
+    "quote": "PolyForm Strict License 1.0.0"
    }
   },
   "canvas1": {
@@ -81935,6 +81940,11 @@
     ],
     "url": "https://github.com/Illumina/paragraph/blob/63e6b709db5187dd7926a9f49ac38f5345ff35c8/README.md",
     "quote": "├── genotypes.vcf.gz # Output VCF with individual genotypes […] ├── genotypes.json.gz # More detailed output than genotypes.vcf.gz"
+   },
+   "license": {
+    "text": "PolyForm Strict 1.0.0 (non-commercial use only)",
+    "url": "https://github.com/Illumina/paragraph/blob/63e6b709db5187dd7926a9f49ac38f5345ff35c8/LICENSE",
+    "quote": "PolyForm Strict License 1.0.0"
    }
   },
   "paragsea": {
@@ -107434,6 +107444,11 @@
     ],
     "url": "https://github.com/Illumina/SpliceAI/blob/03f42437aaf56dc5dfd822c4ccee5aec1a705079/README.md",
     "quote": "cat input.vcf | spliceai -R genome.fa -A grch37 > output.vcf […] A sample input file and the corresponding output file can be found at `examples/input.vcf` and `examples/output.vcf` respectively. The output `T|RYR1|0.00|0.00|0.91|0.08|-28|-46|-2|-31` for the variant `19:38958362 C>T` can be interpreted as follows:"
+   },
+   "license": {
+    "text": "PolyForm Strict 1.0.0 (non-commercial use only)",
+    "url": "https://github.com/Illumina/SpliceAI/blob/03f42437aaf56dc5dfd822c4ccee5aec1a705079/LICENSE",
+    "quote": "PolyForm Strict License 1.0.0"
    }
   },
   "spliceharmonization": {
