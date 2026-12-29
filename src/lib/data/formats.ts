@@ -777,4 +777,16 @@ export const formats: Format[] = [
     example:
       ">reference\n1 2 3 4 5 6 7 8\n>species_A\n1 2 3 4 -8 -7 -6 -5",
   },
+  {
+    id: "mirgff3",
+    name: "mirGFF3",
+    fullName: "Table of miRNAs and isomiRs in the mirGFF3 format",
+    extensions: [".gff", ".gff3", ".mirgff3"],
+    binary: false,
+    summary: "One line per miRNA variant, with the count it was seen with in each sample.",
+    description:
+      "A GFF-shaped table of small RNA results, agreed on by the miRNA community so that runs analysed by different programs can be compared. The reference of each line is the precursor, the third column says whether the read is the reference miRNA or a variant of it, and the attributes carry the read itself, the name of the mature miRNA it belongs to, the way it departs from it, written in the vocabulary of the format, such as a shorter 5' end or an added base, and one count per sample. The header lines name the database the annotation comes from and the samples the counts follow.",
+    example:
+      "## mirGFF3. VERSION 1.2\n## source-ontology: miRBasev22\n## COLDATA: sample1\nhsa-let-7a-1\tmiRBasev22\tisomiR\t5\t24\t0\t+\t.\tRead TGAGGTAGTAGGTTGTATAG; Name hsa-let-7a-5p; Variant iso_3p:-2; Expression 300",
+  },
 ];

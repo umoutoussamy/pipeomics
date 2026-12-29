@@ -612,6 +612,19 @@ export const PIPELINE_READY: Record<string, { testedOn: string; version: string 
   ribotaper: { testedOn: "2026-12-29", version: "1.3.1" },
   junctionseq: { testedOn: "2026-12-29", version: "1.17.0" },
   "dia-umpire": { testedOn: "2026-12-29", version: "2.1.6" },
+  // lot 22: statistics of populations and phenotypes, proteomics, methylation, isoforms, antibodies
+  lea: { testedOn: "2026-12-29", version: "3.22.0" },
+  mogsa: { testedOn: "2026-12-29", version: "1.44.0" },
+  phenstat: { testedOn: "2026-12-29", version: "2.42.0" },
+  msqrob: { testedOn: "2026-12-29", version: "0.7.7" },
+  "peptide-shaker": { testedOn: "2026-12-29", version: "3.0.11" },
+  proteoqc: { testedOn: "2026-12-29", version: "1.21.0" },
+  pga: { testedOn: "2026-12-29", version: "1.12.1" },
+  methylextract: { testedOn: "2026-12-29", version: "1.9.1" },
+  flipflop: { testedOn: "2026-12-29", version: "1.18.0" },
+  seqplots: { testedOn: "2026-12-29", version: "1.27.0" },
+  immunebuilder: { testedOn: "2026-12-29", version: "1.2" },
+  mirtop: { testedOn: "2026-12-29", version: "0.4.30" },
 };
 
 export function isPipelineReady(id: string): boolean {

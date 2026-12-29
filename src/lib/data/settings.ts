@@ -1566,3 +1566,58 @@ export const FRAGMENT_CORRELATION: Setting = {
   decimals: true,
   default: "0.2",
 };
+
+export const PHENOTYPE_FRAMEWORK: Setting = {
+  id: "phenotypeFramework",
+  kind: "choice",
+  label: "Framework of the test",
+  help: "The mixed model is the one to use on a measurement, and it keeps the batch of the experiment as a random effect. Reference ranges suit a measurement whose normal interval is known, and Fisher's test a phenotype that is only present or absent.",
+  options: [
+    { value: "MM", label: "Mixed model" },
+    { value: "RR", label: "Reference ranges" },
+    { value: "FE", label: "Fisher's exact test" },
+  ],
+  default: "MM",
+};
+
+export const READING_FRAMES: Setting = {
+  id: "readingFrames",
+  kind: "choice",
+  label: "Part of each transcript translated",
+  help: "The longest stretch keeps, in the six frames, the one longest piece between two stop codons, which is the usual choice. Three frames keeps every piece of the three forward frames, which makes a far larger database and so a stricter error rate.",
+  options: [
+    { value: "longest", label: "The longest stretch between two stop codons" },
+    { value: "three", label: "Every piece of the three forward frames" },
+  ],
+  default: "longest",
+};
+
+export const MIN_METH_DEPTH: Setting = {
+  id: "minMethDepth",
+  kind: "number",
+  label: "Reads needed on a cytosine",
+  help: "A cytosine covered by fewer reads than this is left out. Five is enough to tell a methylated cytosine from an unmethylated one; ten gives a usable value for the degree in between.",
+  min: 1,
+  max: 100,
+  default: "5",
+};
+
+export const MAX_ISOFORMS: Setting = {
+  id: "maxIsoforms",
+  kind: "number",
+  label: "Isoforms per locus, at most",
+  help: "The model stops adding isoforms at this number. Ten covers nearly every gene; a smaller value makes the answer steadier when the coverage is thin.",
+  min: 1,
+  max: 20,
+  default: "10",
+};
+
+export const PROFILE_WINDOW: Setting = {
+  id: "profileWindow",
+  kind: "number",
+  label: "Bases shown either side",
+  help: "How far the profile reaches on each side of the feature. A thousand bases suit a transcription start site; take more to see a whole domain around it.",
+  min: 100,
+  max: 20000,
+  default: "1000",
+};
