@@ -1621,3 +1621,107 @@ export const PROFILE_WINDOW: Setting = {
   max: 20000,
   default: "1000",
 };
+
+export const SEGMENT_LABELS: Setting = {
+  id: "segmentLabels",
+  kind: "number",
+  label: "Number of labels",
+  help: "How many kinds of segment the model may use. Each label ends up standing for one behaviour of the signal, such as a peak or a quiet stretch. Four is enough for one track; take ten to twenty when several tracks go in together.",
+  min: 2,
+  max: 40,
+  default: "4",
+};
+
+export const PEAK_SD: Setting = {
+  id: "peakSd",
+  kind: "number",
+  label: "Threshold, in standard deviations",
+  help: "A region is called when its read density rises this many standard deviations above what the same number of reads scattered at random would give. Four is the usual choice; lower it to catch weaker regions and get more of them wrong.",
+  min: 1,
+  max: 12,
+  decimals: true,
+  default: "4",
+};
+
+export const PLOT_COLUMNS: Setting = {
+  id: "plotColumns",
+  kind: "number",
+  label: "Columns of the plot",
+  help: "The sequences are laid out over this many columns. One column gives each sequence its own full-width row, which suits a handful of them; four or five fit a whole genome on a page.",
+  min: 1,
+  max: 8,
+  default: "1",
+};
+
+export const MIN_REGION_CPGS: Setting = {
+  id: "minRegionCpgs",
+  kind: "number",
+  label: "Cytosines needed in a region",
+  help: "A region is reported only when this many measured cytosines in a row depart from the others. Seven is the published default; lower it for an array, whose cytosines are far apart.",
+  min: 3,
+  max: 50,
+  default: "7",
+};
+
+export const MIN_JUNCTION_READS: Setting = {
+  id: "minJunctionReads",
+  kind: "number",
+  label: "Reads needed on a junction",
+  help: "A junction seen by fewer reads than this is dropped. Two already removes most of the alignment errors; raise it when the library is deep and you only want the junctions that carry weight.",
+  min: 1,
+  max: 1000,
+  default: "2",
+};
+
+export const TRANSCRIPTS_SHOWN: Setting = {
+  id: "transcriptsShown",
+  kind: "number",
+  label: "Transcripts drawn",
+  help: "Only the transcripts carrying the most reads are drawn, this many of them. A handful keeps the picture readable.",
+  min: 1,
+  max: 40,
+  default: "6",
+};
+
+export const TARGET_DB: Setting = {
+  id: "targetDb",
+  kind: "choice",
+  label: "Database of predicted targets",
+  help: "Where the miRNA-target pairs come from. TargetScan and PicTar predict from the sequence, miRanda scores the pairing, and TarBase holds pairs shown by an experiment, so it is the smallest and the surest.",
+  options: [
+    { value: "targetscan", label: "TargetScan" },
+    { value: "miranda", label: "miRanda" },
+    { value: "pictar", label: "PicTar" },
+    { value: "mirtarget2", label: "miRTarget2" },
+    { value: "tarbase", label: "TarBase (experiments)" },
+  ],
+  default: "targetscan",
+};
+
+export const QTL_MODEL: Setting = {
+  id: "qtlModel",
+  kind: "choice",
+  label: "Model fitted at each marker",
+  help: "The additive model gives each founder haplotype one effect, which is the usual choice and the steadier one. The full model also fits the effect of each pair of haplotypes, which needs many more animals to say anything.",
+  options: [
+    { value: "additive", label: "Additive" },
+    { value: "full", label: "Full, with the pairs" },
+  ],
+  default: "additive",
+};
+
+export const ANNOTATION_BUILD: Setting = {
+  id: "annotationBuild",
+  kind: "choice",
+  label: "Genome the annotation belongs to",
+  help: "The build the regions and the annotation were written against. It names the genome sequence the report loads, so a wrong answer makes the report read the wrong sequence.",
+  options: [
+    { value: "hg19", label: "Human hg19" },
+    { value: "hg38", label: "Human hg38" },
+    { value: "mm10", label: "Mouse mm10" },
+    { value: "mm39", label: "Mouse mm39" },
+    { value: "dm6", label: "Fly dm6" },
+    { value: "ce11", label: "Worm ce11" },
+  ],
+  default: "hg19",
+};

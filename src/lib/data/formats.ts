@@ -789,4 +789,28 @@ export const formats: Format[] = [
     example:
       "## mirGFF3. VERSION 1.2\n## source-ontology: miRBasev22\n## COLDATA: sample1\nhsa-let-7a-1\tmiRBasev22\tisomiR\t5\t24\t0\t+\t.\tRead TGAGGTAGTAGGTTGTATAG; Name hsa-let-7a-5p; Variant iso_3p:-2; Expression 300",
   },
+  {
+    id: "hic-matrix",
+    name: "Contact matrix",
+    fullName: "Square matrix of Hi-C contacts between bins",
+    extensions: [".mat", ".matrix", ".tsv", ".txt"],
+    binary: false,
+    summary: "One row and one column per bin of the genome, holding the number of contacts between them.",
+    description:
+      "The plain form of a Hi-C map: the chromosome is cut into bins of equal width and the cell of row i and column j holds how many read pairs joined bin i to bin j. The matrix is symmetric and its diagonal carries the contacts inside a bin, which are always the largest numbers. The width of the bins is not written in the file, so it has to be given to the tool that reads it. Some files carry a first row and a first column of bin names; most carry numbers alone.",
+    example:
+      "8931\t3879\t2470\t1647\n3879\t9012\t3991\t2503\n2470\t3991\t8874\t3802\n1647\t2503\t3802\t9120",
+  },
+  {
+    id: "genotype-probs",
+    name: "Haplotype probabilities",
+    fullName: "Table of founder haplotype probabilities per individual and marker",
+    extensions: [".tsv", ".txt", ".csv"],
+    binary: false,
+    summary: "For each individual and each marker, the share of each founder strain.",
+    description:
+      "What a haplotype reconstruction leaves behind in a multi-parent population such as the Diversity Outbred mice: for every individual and every marker, one number per founder strain, the probability that the individual carries that founder's haplotype there. The numbers of a line add up to one, and a line where one founder holds 1.0 means the individual is homozygous for it. Mapping uses these shares instead of the genotype calls, because an outbred individual carries a mosaic of the founders rather than one of two alleles.",
+    example:
+      "sample\tmarker\tA\tB\tC\tD\tE\tF\tG\tH\nDO001\tM001\t0.00\t0.50\t0.00\t0.00\t0.50\t0.00\t0.00\t0.00",
+  },
 ];
