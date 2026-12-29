@@ -638,6 +638,19 @@ export const PIPELINE_READY: Record<string, { testedOn: string; version: string 
   rcas: { testedOn: "2026-12-29", version: "1.36.0" },
   doqtl: { testedOn: "2026-12-29", version: "1.19.0" },
   rmir: { testedOn: "2026-12-29", version: "1.49.0" },
+  // lot 24: annotation, assembly, visualisation, expression, splicing, mass spectrometry and methylation
+  dfast: { testedOn: "2026-12-29", version: "1.5.3" },
+  quartet: { testedOn: "2026-12-29", version: "1.3.2" },
+  omiccircos: { testedOn: "2026-12-29", version: "1.48.0" },
+  gprege: { testedOn: "2026-12-29", version: "1.38.0" },
+  moonlightr: { testedOn: "2026-12-29", version: "1.32.0" },
+  splicinggraphs: { testedOn: "2026-12-29", version: "1.50.1" },
+  similarpeak: { testedOn: "2026-12-29", version: "1.42.0" },
+  msquality: { testedOn: "2026-12-29", version: "1.10.0" },
+  probamr: { testedOn: "2026-12-29", version: "1.44.0" },
+  inpas: { testedOn: "2026-12-29", version: "2.18.1" },
+  regionreport: { testedOn: "2026-12-29", version: "1.44.0" },
+  dmrforpairs: { testedOn: "2026-12-29", version: "1.30.0" },
 };
 
 export function isPipelineReady(id: string): boolean {

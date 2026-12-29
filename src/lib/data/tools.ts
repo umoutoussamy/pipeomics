@@ -17,8 +17,10 @@ import {
   CELL_CHEMISTRY,
   CELL_REFERENCE,
   CELL_TYPE_COUNT,
+  CIRCOS_TRACK,
   CLUSTER_IDENTITY,
   CNV_BIN,
+  COMPARISON_WINDOW,
   COMPONENTS,
   CONTACT_DISTANCE,
   CONTROL,
@@ -51,11 +53,13 @@ import {
   GENOME_SIZE,
   GENOTYPE_FIELD,
   GO_BRANCH,
+  GP_ITERATIONS,
   HIC_CUT_SITE,
   INFLATION,
   ISOLATION_WINDOW,
   KINASE_ORGANISM,
   KMER,
+  LOCUS_TAG,
   LONG_READ_MODEL,
   LONG_READ_PLATFORM,
   LONG_READS,
@@ -67,6 +71,7 @@ import {
   MAX_ISOFORMS,
   MAX_MITO,
   MAX_P,
+  MAX_PROBE_DISTANCE,
   MCMC_GENERATIONS,
   MCMC_ITERATIONS,
   METHIONINE,
@@ -78,8 +83,11 @@ import {
   MIN_CONTIG,
   MIN_GENES,
   MIN_JUNCTION_READS,
+  MIN_M_DIFFERENCE,
   MIN_METH_DEPTH,
   MIN_REGION_CPGS,
+  MIN_TELOMERE_REPEATS,
+  MIN_UTR_COVERAGE,
   minFold,
   minLength,
   minQuality,
@@ -89,9 +97,11 @@ import {
   MMVEC_EPOCHS,
   MOTIF_P_VALUE,
   MOTIF_WIDTH,
+  MS_LEVEL,
   MUTATION_RATE,
   NASCENT_ASSAY,
   NEIGHBOUR_RADIUS,
+  NETWORK_GENES,
   NETWORK_METHOD,
   NORMALISATION,
   NUCLEOSOME_ITERATIONS,
@@ -123,10 +133,12 @@ import {
   REARRANGEMENT_DISTANCE,
   REFERENCE_BUILD,
   REGION,
+  REPORTED_GENES,
   REQUIRED_GENOME_SIZE,
   RESOLUTION,
   SAMPLE_SEX,
   SAMPLING_PROBABILITY,
+  SCORE_COLUMN,
   SECOND_CUTTER,
   SEED_COMPOUNDS,
   SEGMENT_LABELS,
@@ -142,6 +154,7 @@ import {
   TARGET_COMPOUNDS,
   TARGET_DB,
   TAXONOMIC_DIVISION,
+  TELOMERE_CLADE,
   TMT_KIT,
   TRAINING_ROUNDS,
   TRAIT_TEST,
@@ -18040,5 +18053,830 @@ cat("RmiR wrote", nrow(res), "miRNA-target pairs from", db, "\\n")
     homepage: "http://bioconductor.org/packages/release/bioc/html/RmiR.html",
     citation: "Favero F. (2009) RmiR: package to work with miRNAs and miRNA targets with R. R package version 1.49.0, Bioconductor.",
     popularity: 25,
+  },
+  {
+    id: "dfast",
+    name: "DFAST",
+    dataTypes: ["DNA"],
+    category: "Genome annotation",
+    summary: "Annotates a bacterial genome against a protein set you supply.",
+    description:
+      "DFAST calls the genes of a prokaryotic assembly and gives them names: it predicts the coding sequences, the transfer RNAs and the ribosomal RNAs, then compares each predicted protein with a reference set and copies the product name of the best match. The reference is yours to choose, which is the point of using it this way: give the proteome of a close relative and every gene named in that relative gets its name here, while the rest stay hypothetical. The step builds the search database from the protein FASTA you pass, so nothing is downloaded, and it writes the annotation as GFF with the GenBank and protein files beside it.",
+    inputs: ["fasta"],
+    outputs: ["gff3", "genbank", "fasta"],
+    extraInputs: [{ label: "Reference proteins of a close relative", formats: ["fasta"] }],
+    install: {
+      conda: "conda install -c conda-forge -c bioconda dfast",
+      docker: "docker pull quay.io/biocontainers/dfast:<tag>",
+      source: "https://github.com/nigyta/dfast_core",
+    },
+    settings: [{ setting: LOCUS_TAG, text: "{value}" }, { setting: MIN_CONTIG, text: "{value}" }],
+    command:
+      "bash dfast_annotate.sh {in} {ref} {set.locusTag} {set.minContig} {out}",
+    script: { name: "dfast_annotate.sh", code: `
+#!/bin/bash
+# DFAST: annotate a prokaryotic genome against a user-supplied protein reference.
+# $1 genome FASTA  $2 reference protein FASTA  $3 locus tag prefix  $4 minimum contig length
+# $5 output annotation GFF (the other files are written beside it)
+set -euo pipefail
+GENOME="$1"; REFPROT="$2"; PREFIX="\${3:-LOCUS}"; MINLEN="\${4:-200}"; GFF="$5"
+mkdir -p "$(dirname "$GFF")"
+OUT="$(cd "$(dirname "$GFF")" && pwd)/dfast"
+mkdir -p "$OUT"
+# dfast --force empties the output directory, so the reference lives beside it
+REFDIR="$OUT-reference"; mkdir -p "$REFDIR"
+GENOME=$(readlink -f "$GENOME"); REFPROT=$(readlink -f "$REFPROT")
+DFAST_DIR=$(dirname "$(readlink -f "$(command -v dfast)")")
+RUTIL="$DFAST_DIR/scripts/reference_util.py"
+# 1. turn the protein FASTA into a DFAST reference and index it for GHOSTX and BLAST
+python "$RUTIL" fasta2dfast -i "$REFPROT" -o "$REFDIR/reference.ref"
+python "$RUTIL" formatdb -i "$REFDIR/reference.ref"
+# 2. copy the default configuration, point the homology search at that reference,
+#    and switch off every component whose database is not shipped with the package
+python - "$DFAST_DIR/dfc/default_config.py" "$REFDIR/reference.ref" "$REFDIR/config.py" <<'PY'
+import re, sys
+src, ref, dst = sys.argv[1], sys.argv[2], sys.argv[3]
+lines = open(src).read().split("\\n")
+for i, l in enumerate(lines):
+    if "@@DB_ROOT@@/protein/DFAST-default.ref" in l:
+        lines[i] = re.sub(r'"database":\\s*"[^"]*"', '"database": "%s"' % ref, l)
+for i, l in enumerate(lines):
+    if "@@DB_ROOT@@" in l and "rrna" not in l:
+        for j in range(i, max(0, i - 30), -1):
+            if '"enabled"' in lines[j]:
+                lines[j] = re.sub(r'"enabled":\\s*\\w+', '"enabled": False', lines[j])
+                break
+open(dst, "w").write("\\n".join(lines))
+PY
+# 3. annotate
+dfast --genome "$GENOME" --config "$REFDIR/config.py" --out "$OUT" \\
+      --locus_tag_prefix "$PREFIX" --minimum_length "$MINLEN" --cpu "\${THREADS:-4}" --force
+# 4. one line per feature, for a quick look at what was found
+awk -F'\\t' '!/^#/ && NF>8 {print $3}' "$OUT/genome.gff" | sort | uniq -c | sort -rn > "$OUT/feature-counts.txt"
+NAMED=$(grep -c "product=" "$OUT/genome.gff" || true)
+HYPO=$(grep -c "product=hypothetical protein" "$OUT/genome.gff" || true)
+echo "annotated features with a product name: $((NAMED - HYPO)) of $NAMED" >> "$OUT/feature-counts.txt"
+cat "$OUT/feature-counts.txt"
+cp "$OUT/genome.gff" "$GFF"
+` },
+    license: "GPL-3.0",
+    language: "Python",
+    homepage: "https://dfast.nig.ac.jp/",
+    citation: "Tanizawa Y., Fujisawa T. and Nakamura Y. (2018) DFAST: a flexible prokaryotic genome annotation pipeline for faster genome publication. Bioinformatics 34(6):1037-1039.",
+    popularity: 770,
+  },
+  {
+    id: "quartet",
+    name: "quarTeT",
+    dataTypes: ["DNA"],
+    category: "Genome assembly",
+    summary: "Finds the telomeric repeats at the ends of each assembled sequence.",
+    description:
+      "Whether an assembly reaches the end of a chromosome is answered by looking for the telomeric repeat at its tips, and quarTeT does that for every sequence at once. It counts the copies of the repeat at each end, says whether a sequence carries one, two or none, and draws the result along the chromosomes, which is the usual way of showing how close an assembly is to telomere to telomere. The repeat can be the plant or the animal one, or whatever short repeat the ends themselves suggest. The step reports the count at each end as a table beside the picture.",
+    inputs: ["fasta"],
+    outputs: ["tsv", "png"],
+    install: {
+      conda: "conda install -c conda-forge -c bioconda quartet-bio",
+      docker: "docker pull quay.io/biocontainers/quartet-bio:<tag>",
+      source: "https://github.com/aaranyue/quarTeT",
+    },
+    settings: [{ setting: TELOMERE_CLADE, text: "{value}" }, { setting: MIN_TELOMERE_REPEATS, text: "{value}" }],
+    command:
+      "bash quartet_telomeres.sh {in} {set.telomereClade} {set.minTelomereRepeats} {out}",
+    script: { name: "quartet_telomeres.sh", code: `
+#!/bin/bash
+# quarTeT TeloExplorer: find telomeric repeats at the ends of each sequence.
+# $1 genome FASTA  $2 clade (plant|animal|other)  $3 minimum repeat times
+# $4 output table of telomeres (the picture is written beside it)
+set -euo pipefail
+GENOME=$(readlink -f "$1"); CLADE="\${2:-other}"; MINREP="\${3:-100}"; TABLE="$4"
+mkdir -p "$(dirname "$TABLE")"
+OUT="$(cd "$(dirname "$TABLE")" && pwd)"
+cd "$OUT"
+quartet TeloExplorer -i "$GENOME" -c "$CLADE" -m "$MINREP" -p telomeres
+# a plain table of the ends that carry a telomere
+awk 'BEGIN{OFS="\\t"; print "chrom","length","status","left_repeats","right_repeats"}
+     !/^#/ && NF>=6 {print $1,$2,$3,$4,$6}' telomeres.telo.info > telomere-table.tsv
+grep "^#" telomeres.telo.info
+cat telomere-table.tsv
+[ "$OUT/telomere-table.tsv" = "$(readlink -f "$TABLE")" ] || cp telomere-table.tsv "$(readlink -f "$TABLE")"
+` },
+    license: "MIT",
+    language: "Python",
+    homepage: "http://www.atcgn.com:8080/quarTeT/home.html",
+    citation: "Lin Y., Ye C., Li X., Chen Q., Wu Y., Zhang F., Pan R., Zhang S., Chen S., Wang X., Cao S., Wang Y., Yue Y., Liu Y. and Yue J. (2023) quarTeT: a telomere-to-telomere toolkit for gap-free genome assembly and centromeric repeat identification. Horticulture Research 10(8):uhad127.",
+    popularity: 54,
+  },
+  {
+    id: "omiccircos",
+    name: "OmicCircos",
+    dataTypes: ["DNA", "RNA"],
+    category: "Visualisation",
+    summary: "Draws values along the genome as a circular plot.",
+    description:
+      "A circular plot puts every chromosome on one page, which is how a change that touches several of them becomes visible at a glance. OmicCircos builds the ring from the data themselves: the chromosomes are taken from the file, laid out around the circle with their scale, and the values are drawn inside as points, a line, bars or a heat map. The step reads a bedGraph of one value per interval, which is what a coverage, a copy number or a binned score usually comes as, and writes the bins carrying the highest values beside the picture so the eye and the table agree.",
+    inputs: ["bedgraph"],
+    outputs: ["png", "tsv"],
+    install: {
+      conda: "conda install -c conda-forge -c bioconda bioconductor-omiccircos",
+      docker: "docker pull quay.io/biocontainers/bioconductor-omiccircos:<tag>",
+      source: "https://bioconductor.org/packages/OmicCircos",
+    },
+    settings: [{ setting: CIRCOS_TRACK, text: "{value}" }],
+    command:
+      "Rscript omiccircos_plot.R {in} {set.circosTrack} 25 {out}",
+    script: { name: "omiccircos_plot.R", code: `
+#!/usr/bin/env Rscript
+# OmicCircos: draw a circular plot of binned genomic values (bedGraph).
+# args: <values.bedgraph> <plot type: point|line|bar|heatmap> <bins reported> <output picture>
+args <- commandArgs(trailingOnly = TRUE)
+inp <- args[1]
+ptype <- ifelse(length(args) >= 2 && nzchar(args[2]), args[2], "point")
+topn <- ifelse(length(args) >= 3 && nzchar(args[3]), as.integer(args[3]), 20)
+picture <- args[length(args)]
+suppressMessages(library(OmicCircos))
+out <- dirname(normalizePath(picture, mustWork = FALSE))
+dir.create(out, showWarnings = FALSE, recursive = TRUE)
+
+bg <- read.table(inp, sep = "\\t", header = FALSE, stringsAsFactors = FALSE)
+colnames(bg)[1:4] <- c("chrom", "start", "end", "value")
+bg <- bg[order(bg$chrom, bg$start), ]
+
+# the ideogram is built from the input itself: one segment per chromosome
+seg <- do.call(rbind, lapply(split(bg, bg$chrom), function(d) {
+  data.frame(seg.name = d$chrom[1], seg.Start = d$start, seg.End = d$end,
+             the.v = d$value, NO = NA, stringsAsFactors = FALSE)
+}))
+db <- segAnglePo(seg, seg = unique(seg$seg.name))
+
+# the value track: chromosome, position, name, value
+mapping <- data.frame(seg.name = bg$chrom, seg.po = bg$start,
+                      name = paste0(bg$chrom, ":", bg$start), value = bg$value,
+                      stringsAsFactors = FALSE)
+
+png(picture, width = 1000, height = 1000)
+par(mar = c(2, 2, 2, 2))
+plot(c(1, 800), c(1, 800), type = "n", axes = FALSE, xlab = "", ylab = "")
+circos(R = 360, cir = db, type = "chr", print.chr.lab = TRUE, W = 40, scale = TRUE)
+circos(R = 200, cir = db, W = 150, mapping = mapping, col.v = 4, type = ptype,
+       B = TRUE, col = "steelblue", lwd = 2, cex = 0.5)
+dev.off()
+
+tb <- mapping[order(-mapping$value), ][seq_len(min(topn, nrow(mapping))), ]
+write.table(tb, file.path(out, "top-bins.tsv"), sep = "\\t", quote = FALSE, row.names = FALSE)
+cat("bins drawn:", nrow(mapping), "\\n")
+cat("chromosomes:", paste(unique(bg$chrom), collapse = ","), "\\n")
+cat("highest bin:", tb$name[1], "value", tb$value[1], "\\n")
+` },
+    license: "GPL-2",
+    language: "R",
+    homepage: "https://bioconductor.org/packages/OmicCircos",
+    citation: "Hu Y., Yan C., Hsu C.H., Chen Q.R., Niu K., Komatsoulis G.A. and Meerzaman D. (2014) OmicCircos: a simple-to-use R package for the circular visualization of multidimensional omics data. Cancer Informatics 13:13-20.",
+    popularity: 0,
+  },
+  {
+    id: "gprege",
+    name: "gprege",
+    dataTypes: ["RNA"],
+    category: "Differential expression",
+    summary: "Ranks time courses by how much their shape beats noise.",
+    description:
+      "In a time course there are no groups to compare, so the question is not which genes differ but which ones move at all. gprege fits two Gaussian processes to each profile: one free to follow a smooth curve, the other flat with all the variation called noise. The ratio of the two likelihoods becomes the score, so a gene that rises and falls smoothly ranks above one that jumps about by the same amount, and a gene measured at uneven intervals is handled without interpolation. Give a table with one row per gene and one column per time point, the time written in the column name.",
+    inputs: ["expression-matrix", "tsv", "csv"],
+    outputs: ["tsv", "png"],
+    install: {
+      conda: "conda install -c conda-forge -c bioconda bioconductor-gprege",
+      docker: "docker pull quay.io/biocontainers/bioconductor-gprege:<tag>",
+      source: "https://bioconductor.org/packages/gprege",
+    },
+    settings: [{ setting: GP_ITERATIONS, text: "{value}" }],
+    command:
+      "Rscript gprege_rank.R {in} {set.gpIterations} 50 {out}",
+    script: { name: "gprege_rank.R", code: `
+#!/usr/bin/env Rscript
+# gprege: rank gene expression time series by how much a Gaussian process
+# explains them better than noise alone.
+# args: <expression table> <optimisation iterations> <genes reported> <output ranking table>
+args <- commandArgs(trailingOnly = TRUE)
+inp <- args[1]
+iters <- ifelse(length(args) >= 2 && nzchar(args[2]), as.integer(args[2]), 100)
+topn <- ifelse(length(args) >= 3 && nzchar(args[3]), as.integer(args[3]), 50)
+ranking <- args[length(args)]
+suppressMessages(library(gprege))
+out <- dirname(normalizePath(ranking, mustWork = FALSE))
+dir.create(out, showWarnings = FALSE, recursive = TRUE)
+
+tab <- read.table(inp, sep = "\\t", header = TRUE, row.names = 1, check.names = FALSE)
+mat <- as.matrix(tab)
+# the column names carry the time points; anything non-numeric falls back to 1..n
+times <- suppressWarnings(as.numeric(gsub("[^0-9.eE+-]", "", colnames(mat))))
+if (any(is.na(times)) || length(unique(times)) < 2) times <- seq_len(ncol(mat))
+cat("profiles:", nrow(mat), "time points:", paste(times, collapse = ","), "\\n")
+
+opts <- list(indexRange = seq_len(nrow(mat)), explore = FALSE, iters = iters,
+             display = FALSE,
+             inithypers = matrix(c(1 / 1000, 1e-3, 0.999,
+                                   1 / 20, 0.999, 1e-3), ncol = 3, byrow = TRUE))
+res <- gprege(data = mat, inputs = matrix(times, ncol = 1), gpregeOptions = opts)
+
+rank <- data.frame(gene = rownames(mat), score = as.numeric(res$rankingScores),
+                   signal_variance = as.numeric(res$signalvar),
+                   noise_variance = as.numeric(res$noisevar),
+                   lengthscale = as.numeric(res$width), stringsAsFactors = FALSE)
+rank <- rank[order(-rank$score), ]
+write.table(rank, ranking, sep = "\\t", quote = FALSE, row.names = FALSE)
+write.table(head(rank, topn), file.path(out, "top-genes.tsv"), sep = "\\t",
+            quote = FALSE, row.names = FALSE)
+png(file.path(out, "score-distribution.png"), width = 800, height = 600)
+hist(rank$score, breaks = 40, col = "steelblue",
+     main = "gprege ranking scores", xlab = "log ratio of marginal likelihoods")
+dev.off()
+cat("profiles with a positive score:", sum(rank$score > 0), "\\n")
+cat("highest ranked:", paste(head(rank$gene, 5), collapse = ","), "\\n")
+` },
+    license: "AGPL-3",
+    language: "R",
+    homepage: "http://bioconductor.org/packages/release/bioc/html/gprege.html",
+    citation: "Kalaitzis A.A. and Lawrence N.D. (2011) A simple approach to ranking differentially expressed gene expression time courses through Gaussian process regression. BMC Bioinformatics 12:180.",
+    popularity: 53,
+  },
+  {
+    id: "moonlightr",
+    name: "MoonlightR",
+    dataTypes: ["RNA"],
+    category: "Functional analysis",
+    summary: "Proposes driver genes from tumour and normal expression.",
+    description:
+      "A gene that changes in a tumour may be driving it or merely following, and expression alone cannot tell the two apart. Moonlight adds what is known about biology: it finds the genes that differ between tumour and normal, builds a network of who predicts whom, and asks, for each candidate, whether the genes it predicts belong to processes such as apoptosis or proliferation and in which direction they move. A gene that pushes proliferation up and apoptosis down is proposed as oncogenic, the opposite as a tumour suppressor. The column names must carry TCGA barcodes, because that is how the step tells tumour from normal.",
+    inputs: ["expression-matrix", "tsv"],
+    outputs: ["tsv"],
+    install: {
+      conda: "conda install -c conda-forge -c bioconda bioconductor-moonlightr \"r-base=4.4\" \"r-dplyr=1.1.4\" \"r-dbplyr<2.6\" bioconductor-edger",
+      docker: "docker pull quay.io/biocontainers/bioconductor-moonlightr:<tag>",
+      source: "https://bioconductor.org/packages/MoonlightR",
+    },
+    settings: [{ setting: MAX_P, text: "{value}" }, { setting: NETWORK_GENES, text: "{value}" }],
+    command:
+      "Rscript moonlight_drivers.R {in} {set.maxP} 1 {set.networkGenes} {out}",
+    script: { name: "moonlight_drivers.R", code: `
+#!/usr/bin/env Rscript
+# MoonlightR: from a TCGA-style expression matrix to candidate driver genes
+# (DPA differential expression, GRN network, URA upstream regulators, PRA roles).
+# args: <expression table> <FDR cutoff> <log fold change cutoff> <genes in the network> <output table of roles>
+args <- commandArgs(trailingOnly = TRUE)
+inp <- args[1]
+fdr <- ifelse(length(args) >= 2 && nzchar(args[2]), as.numeric(args[2]), 0.01)
+lfc <- ifelse(length(args) >= 3 && nzchar(args[3]), as.numeric(args[3]), 1)
+ntf <- ifelse(length(args) >= 4 && nzchar(args[4]), as.integer(args[4]), 100)
+roles_out <- args[length(args)]
+options(rgl.useNULL = TRUE)
+suppressMessages(library(MoonlightR))
+out <- dirname(normalizePath(roles_out, mustWork = FALSE))
+dir.create(out, showWarnings = FALSE, recursive = TRUE)
+
+mat <- as.matrix(read.table(inp, sep = "\\t", header = TRUE, row.names = 1, check.names = FALSE))
+cat("genes:", nrow(mat), "samples:", ncol(mat), "\\n")
+# Moonlight reads tumour and normal from the TCGA barcodes in the column names
+cat("tumour samples:", sum(substr(colnames(mat), 14, 15) == "01"),
+    "normal samples:", sum(substr(colnames(mat), 14, 15) == "11"), "\\n")
+
+degs <- DPA(dataFilt = mat, dataType = "Gene expression", fdr.cut = fdr, logFC.cut = lfc)
+cat("differentially expressed genes:", nrow(degs), "\\n")
+write.table(degs, file.path(out, "differential-genes.tsv"), sep = "\\t", quote = FALSE, col.names = NA)
+
+set.seed(1)   # GRN draws random samples, so fix the seed to keep the run repeatable
+tfs <- rownames(degs[order(-abs(degs$logFC)), ])[seq_len(min(ntf, nrow(degs)))]
+grn <- GRN(TFs = tfs, DEGsmatrix = degs, DiffGenes = TRUE, normCounts = mat,
+           nGenesPerm = 10, nBoot = 10)
+cat("regulators in the network:", nrow(grn$miTFGenes), "targets:", ncol(grn$miTFGenes), "\\n")
+
+bp <- c("apoptosis", "proliferation of cells")
+ura <- URA(dataGRN = grn, DEGsmatrix = degs, BPname = bp)
+write.table(ura, file.path(out, "upstream-regulators.tsv"), sep = "\\t", quote = FALSE, col.names = NA)
+
+pra <- PRA(dataURA = ura, BPname = bp, thres.role = 0)
+roles <- data.frame(gene = c(names(pra$TSG), names(pra$OCG)),
+                    role = c(rep("tumour suppressor", length(pra$TSG)),
+                             rep("oncogenic", length(pra$OCG))),
+                    score = c(as.numeric(pra$TSG), as.numeric(pra$OCG)),
+                    stringsAsFactors = FALSE)
+write.table(roles, roles_out, sep = "\\t", quote = FALSE, row.names = FALSE)
+cat("candidate tumour suppressors:", length(pra$TSG), "candidate oncogenes:", length(pra$OCG), "\\n")
+` },
+    license: "GPL-3.0-or-later",
+    language: "R",
+    homepage: "https://bioconductor.org/packages/MoonlightR",
+    citation: "Colaprico A., Olsen C., Bailey M.H., Odom G.J., Terkelsen T., Silva T.C., Olsen A.V., Cantini L., Zinovyev A., Barillot E., Noushmehr H., Bertoli G., Castiglioni I., Cava C., Bontempi G., Chen X.S. and Papaleo E. (2020) Interpreting pathways to discover cancer driver genes with Moonlight. Nature Communications 11:69.",
+    popularity: 105,
+  },
+  {
+    id: "splicinggraphs",
+    name: "SplicingGraphs",
+    dataTypes: ["RNA"],
+    category: "Splicing",
+    summary: "Counts the reads on every exon and intron of a splicing graph.",
+    description:
+      "The transcripts of a gene can be drawn as one graph whose nodes are the exons and whose edges are the ways of going from one to the next, so that every known isoform is a path through it. SplicingGraphs builds that graph from an annotation and then places the aligned reads on it: a read inside an exon counts on that node, a read crossing a junction counts on the edge it crosses, including the edge that skips an exon. The result is a count per edge, which is what an exon-skipping ratio is computed from, and it is read straight from the alignments without a model of abundance.",
+    inputs: ["bam"],
+    outputs: ["tsv"],
+    extraInputs: [{ label: "Annotation of the transcripts", formats: ["gtf", "gff3"] }],
+    install: {
+      conda: "conda install -c conda-forge -c bioconda bioconductor-splicinggraphs bioconductor-txdbmaker",
+      docker: "docker pull quay.io/biocontainers/bioconductor-splicinggraphs:<tag>",
+      source: "https://bioconductor.org/packages/SplicingGraphs",
+    },
+    settings: [{ setting: MIN_JUNCTION_READS, text: "{value}" }],
+    command:
+      "Rscript splicinggraphs_count.R {in} {annot} {set.minJunctionReads} {out}",
+    script: { name: "splicinggraphs_count.R", code: `
+#!/usr/bin/env Rscript
+# SplicingGraphs: build the splicing graph of each gene and count the reads on every edge.
+# args: <aligned reads BAM> <annotation GTF> <minimum reads reported> <output table of edge counts>
+args <- commandArgs(trailingOnly = TRUE)
+bam <- args[1]; gtf <- args[2]
+minreads <- ifelse(length(args) >= 3 && nzchar(args[3]), as.integer(args[3]), 1)
+counts_out <- args[length(args)]
+sample <- "sample"
+suppressMessages({library(SplicingGraphs); library(txdbmaker); library(GenomicAlignments)})
+out <- dirname(normalizePath(counts_out, mustWork = FALSE))
+dir.create(out, showWarnings = FALSE, recursive = TRUE)
+
+txdb <- suppressWarnings(makeTxDbFromGFF(gtf, format = "gtf"))
+sg <- SplicingGraphs(txdb)
+cat("genes with a splicing graph:", length(sg), "\\n")
+
+gal <- readGAlignments(bam, use.names = TRUE)
+cat("alignments read:", length(gal), "\\n")
+sg <- assignReads(sg, gal, sample.name = sample)
+counts <- as.data.frame(countReads(sg))
+colnames(counts)[colnames(counts) == sample] <- "reads"
+counts$gene <- sub(":.*", "", counts$sgedge_id)
+counts <- counts[counts$reads >= minreads, c("gene", "sgedge_id", "ex_or_in", "reads")]
+counts$part <- ifelse(counts$ex_or_in == "ex", "exon",
+                      ifelse(counts$ex_or_in == "in", "intron", "end"))
+write.table(counts, counts_out, sep = "\\t", quote = FALSE, row.names = FALSE)
+
+# per gene: how many reads sit on introns, and the most used intron
+introns <- counts[counts$part == "intron", ]
+per_gene <- do.call(rbind, lapply(split(introns, introns$gene), function(d) {
+  d <- d[order(-d$reads), ]
+  data.frame(gene = d$gene[1], introns = nrow(d), intron_reads = sum(d$reads),
+             busiest_intron = d$sgedge_id[1], busiest_reads = d$reads[1],
+             stringsAsFactors = FALSE)
+}))
+write.table(per_gene, file.path(out, "gene-summary.tsv"), sep = "\\t", quote = FALSE, row.names = FALSE)
+cat("graph edges with reads:", nrow(counts), "of which introns:", nrow(introns), "\\n")
+cat("reads on introns:", sum(introns$reads), "\\n")
+` },
+    license: "Artistic-2.0",
+    language: "R",
+    homepage: "https://bioconductor.org/packages/SplicingGraphs",
+    citation: "Bindreither D., Carlson M., Morgan M. and Pagès H. (2024) SplicingGraphs: create, manipulate, visualize splicing graphs, and assign RNA-seq reads to them. R package version 1.50.1, Bioconductor.",
+    popularity: 0,
+  },
+  {
+    id: "similarpeak",
+    name: "similaRpeak",
+    dataTypes: ["DNA"],
+    category: "Peak annotation",
+    summary: "Measures how alike two coverage profiles are, window by window.",
+    description:
+      "Two experiments can call peaks at the same place and still look different: one broad and one sharp, or one twice as high. similaRpeak puts numbers on that difference. For a pair of profiles it computes the ratio of their areas, the ratio of their highest points, how much of the area they share before and after scaling, the distance between their summits and the rank correlation of their shapes. Taken together these say whether two marks follow each other, and the step reports them for every window across the two bedGraphs rather than for a single hand-picked region.",
+    inputs: ["bedgraph"],
+    outputs: ["tsv"],
+    install: {
+      conda: "conda install -c conda-forge -c bioconda bioconductor-similarpeak",
+      docker: "docker pull quay.io/biocontainers/bioconductor-similarpeak:<tag>",
+      source: "https://bioconductor.org/packages/similaRpeak",
+    },
+    settings: [{ setting: CONTROL, text: " {control}" }, { setting: COMPARISON_WINDOW, text: "{value}" }],
+    command:
+      "Rscript similarpeak_compare.R {in}{set.control} {set.comparisonWindow} 5 {out}",
+    script: { name: "similarpeak_compare.R", code: `
+#!/usr/bin/env Rscript
+# similaRpeak: compare two coverage profiles (bedGraph) window by window.
+# args: <sample bedGraph> <control bedGraph> <window size> <minimum coverage> <output table of metrics>
+args <- commandArgs(trailingOnly = TRUE)
+f1 <- args[1]; f2 <- args[2]
+win <- ifelse(length(args) >= 3 && nzchar(args[3]), as.numeric(args[3]), 5000)
+mincov <- ifelse(length(args) >= 4 && nzchar(args[4]), as.numeric(args[4]), 1)
+metrics_out <- args[length(args)]
+suppressMessages(library(similaRpeak))
+out <- dirname(normalizePath(metrics_out, mustWork = FALSE))
+dir.create(out, showWarnings = FALSE, recursive = TRUE)
+
+read_bg <- function(p) {
+  d <- read.table(p, sep = "\\t", header = FALSE, stringsAsFactors = FALSE)
+  colnames(d)[1:4] <- c("chrom", "start", "end", "value")
+  d[order(d$chrom, d$start), ]
+}
+a <- read_bg(f1); b <- read_bg(f2)
+key <- function(d) paste(d$chrom, d$start, sep = ":")
+common <- intersect(key(a), key(b))
+a <- a[match(common, key(a)), ]; b <- b[match(common, key(b)), ]
+cat("bins shared by the two profiles:", nrow(a), "\\n")
+binsize <- stats::median(a$end - a$start)
+per <- max(1, round(win / binsize))
+
+factory <- MetricFactory$new(ratioAreaThreshold = 1, ratioMaxMaxThreshold = 1,
+                             ratioIntersectThreshold = 1,
+                             ratioNormalizedIntersectThreshold = 1,
+                             diffPosMaxThresholdMinValue = 1,
+                             diffPosMaxThresholdMaxDiff = 100,
+                             diffPosMaxTolerance = 0.01)
+rows <- list()
+for (chrom in unique(a$chrom)) {
+  ia <- which(a$chrom == chrom)
+  for (s in seq(1, length(ia), by = per)) {
+    idx <- ia[s:min(s + per - 1, length(ia))]
+    p1 <- a$value[idx]; p2 <- b$value[idx]
+    if (max(p1, p2) < mincov) next
+    m <- similarity(p1, p2)$metrics
+    rows[[length(rows) + 1]] <- data.frame(
+      chrom = chrom, start = a$start[idx[1]], end = a$end[idx[length(idx)]],
+      max_sample = max(p1), max_control = max(p2),
+      ratio_area = m$RATIO_AREA, ratio_max_max = m$RATIO_MAX_MAX,
+      ratio_intersect = m$RATIO_INTERSECT,
+      ratio_normalized_intersect = m$RATIO_NORMALIZED_INTERSECT,
+      diff_pos_max = m$DIFF_POS_MAX, spearman = m$SPEARMAN_CORRELATION,
+      stringsAsFactors = FALSE)
+  }
+}
+res <- do.call(rbind, rows)
+write.table(res, metrics_out, sep = "\\t", quote = FALSE, row.names = FALSE)
+cat("windows compared:", nrow(res), "of", win, "bases\\n")
+cat("median ratio of the normalized intersection:",
+    round(median(res$ratio_normalized_intersect, na.rm = TRUE), 3), "\\n")
+cat("median Spearman correlation:", round(median(res$spearman, na.rm = TRUE), 3), "\\n")
+` },
+    license: "Artistic-2.0",
+    language: "R",
+    homepage: "https://bioconductor.org/packages/similaRpeak",
+    citation: "Deschênes A., Bernatchez E., Joly Beauparlant C., Lamaze F.C., Samb R., Belleau P. and Droit A. (2024) similaRpeak: metrics to estimate a level of similarity between two ChIP-Seq profiles. R package version 1.42.0, Bioconductor.",
+    popularity: 0,
+  },
+  {
+    id: "msquality",
+    name: "MsQuality",
+    dataTypes: ["Proteins"],
+    category: "Quality control",
+    summary: "Computes the standard quality metrics of a mass spectrometry run.",
+    description:
+      "Before asking what a run identified it is worth asking whether the run was any good, and the community has agreed on a list of metrics for that, the HUPO-PSI quality control vocabulary. MsQuality computes them from the spectra alone, with no identification needed: how long the chromatography ran, how the signal is spread over that time, the range and the quartiles of the precursor intensities, the share of each charge state, the median precursor mass, the number of empty scans. Run it on every file of a series and a drifting instrument shows up as a metric that moves.",
+    inputs: ["mzml"],
+    outputs: ["tsv"],
+    install: {
+      conda: "conda install -c conda-forge -c bioconda bioconductor-msquality bioconductor-mzr",
+      docker: "docker pull quay.io/biocontainers/bioconductor-msquality:<tag>",
+      source: "https://bioconductor.org/packages/MsQuality",
+    },
+    settings: [{ setting: MS_LEVEL, text: "{value}" }],
+    command:
+      "Rscript msquality_metrics.R {in} {set.msLevel} all {out}",
+    script: { name: "msquality_metrics.R", code: `
+#!/usr/bin/env Rscript
+# MsQuality: quality metrics of a mass spectrometry run, from mzML.
+# args: <mzML file> <ms level> <metrics: all or a comma separated list> <output table of metrics>
+args <- commandArgs(trailingOnly = TRUE)
+inp <- args[1]
+mslevel <- ifelse(length(args) >= 2 && nzchar(args[2]), as.integer(args[2]), 2)
+wanted <- ifelse(length(args) >= 3 && nzchar(args[3]), args[3], "all")
+metrics_out <- args[length(args)]
+suppressMessages({library(MsQuality); library(Spectra)})
+out <- dirname(normalizePath(metrics_out, mustWork = FALSE))
+dir.create(out, showWarnings = FALSE, recursive = TRUE)
+
+sps <- Spectra(inp, source = MsBackendMzR())
+cat("spectra in the file:", length(sps), "\\n")
+sps <- filterMsLevel(sps, mslevel)
+cat("spectra at MS level", mslevel, ":", length(sps), "\\n")
+
+metrics <- if (identical(wanted, "all")) qualityMetrics(sps) else trimws(strsplit(wanted, ",")[[1]])
+res <- calculateMetricsFromSpectra(spectra = sps, metrics = metrics, msLevel = mslevel)
+# one row per file, one column per metric
+m <- as.matrix(res)[1, , drop = TRUE]
+tab <- data.frame(metric = names(m), value = as.numeric(m), stringsAsFactors = FALSE)
+tab <- tab[!is.na(tab$value), ]
+write.table(tab, metrics_out, sep = "\\t", quote = FALSE, row.names = FALSE)
+cat("metrics computed:", nrow(tab), "\\n")
+print(head(tab[order(tab$metric), ], 12), row.names = FALSE)
+` },
+    license: "GPL-3",
+    language: "R",
+    homepage: "https://bioconductor.org/packages/MsQuality",
+    citation: "Naake T., Rainer J. and Huber W. (2023) MsQuality: an interoperable open-source package for the calculation of standardized quality metrics of mass spectrometry data. Bioinformatics 39(10):btad618.",
+    popularity: 0,
+  },
+  {
+    id: "probamr",
+    name: "proBAMr",
+    dataTypes: ["Proteins", "DNA"],
+    category: "Proteogenomics",
+    summary: "Places identified peptides on the genome as a proBAM file.",
+    description:
+      "A peptide identification names a protein, and a genome browser wants a position, so the two are usually looked at in separate windows. proBAMr closes that gap: it walks the coding sequence of each protein back onto the genome and writes the peptide as an alignment, splitting it across a junction when the peptide spans one, in the proBAM form of SAM. Tags carry the score of the match and how many places the peptide fits. The step builds the annotation from a GTF and the coding sequences, translating them itself, so a peptide table from any search engine can be put beside the reads it should agree with.",
+    inputs: ["identified-spectra", "tsv"],
+    outputs: ["sam"],
+    extraInputs: [{ label: "Coding sequences of the transcripts", formats: ["fasta"] }, { label: "Annotation of the transcripts", formats: ["gtf"] }],
+    install: {
+      conda: "conda install -c conda-forge -c bioconda bioconductor-probamr bioconductor-genomeinfodbdata",
+      docker: "docker pull quay.io/biocontainers/bioconductor-probamr:<tag>",
+      source: "https://bioconductor.org/packages/proBAMr",
+    },
+    settings: [{ setting: SCORE_COLUMN, text: "{value}" }],
+    command:
+      "Rscript probamr_psm2sam.R {in} {ref} {annot} {set.scoreColumn} {out}",
+    script: { name: "probamr_psm2sam.R", code: `
+#!/usr/bin/env Rscript
+# proBAMr: place peptide identifications on the genome and write them as proBAM (SAM).
+# args: <PSM table> <coding sequence FASTA> <annotation GTF> <score column> <output proBAM SAM>
+args <- commandArgs(trailingOnly = TRUE)
+psm_f <- args[1]; cds_f <- args[2]; gtf <- args[3]
+score_col <- ifelse(length(args) >= 4 && nzchar(args[4]), args[4], "mvh")
+sam_out <- args[length(args)]
+suppressMessages({library(proBAMr); library(Biostrings); library(GenomicFeatures)})
+out <- dirname(normalizePath(sam_out, mustWork = FALSE))
+dir.create(out, showWarnings = FALSE, recursive = TRUE)
+options(stringsAsFactors = FALSE)
+
+# the protein sequences come from translating the coding sequences, so only the
+# GTF and the coding FASTA are needed as annotation
+cds <- readDNAStringSet(cds_f)
+prot <- suppressWarnings(Biostrings::translate(cds, if.fuzzy.codon = "solve"))
+prot <- AAStringSet(sub("[*]$", "", as.character(prot)))
+pep_f <- file.path(out, "protein_from_cds.fasta")
+writeXStringSet(prot, pep_f)
+cat("coding sequences:", length(cds), "\\n")
+
+anno <- file.path(out, "annotation")
+dir.create(anno, showWarnings = FALSE)
+suppressWarnings(PrepareAnnotationGENCODE(gtf, cds_f, pep_f, anno,
+                                          dbsnp = NULL, splice_matrix = FALSE, COSMIC = FALSE))
+load(file.path(anno, "exon_anno.RData"))
+load(file.path(anno, "proseq.RData"))
+load(file.path(anno, "procodingseq.RData"))
+
+psm <- read.table(psm_f, sep = "\\t", header = TRUE)
+if (!score_col %in% colnames(psm)) stop(paste("the PSM table has no column", score_col))
+cat("peptide spectrum matches:", nrow(psm), "\\n")
+SAM <- PSMtab2SAM(psm, XScolumn = score_col, exon, proteinseq, procodingseq)
+cat("alignments written:", nrow(SAM), "\\n")
+
+# a SAM header from the sequences of the annotation
+chrlen <- tapply(exon$cds_end, exon$chromosome_name, max, na.rm = TRUE)
+chrlen <- chrlen[!is.na(chrlen)]
+hdr <- c("@HD\\tVN:1.0\\tSO:unsorted",
+         sprintf("@SQ\\tSN:%s\\tLN:%d", names(chrlen), as.integer(chrlen) + 1000),
+         "@PG\\tID:proBAMr\\tPN:proBAMr")
+sam <- sam_out
+writeLines(hdr, sam)
+write.table(SAM, file = sam, sep = "\\t", quote = FALSE, row.names = FALSE,
+            col.names = FALSE, append = TRUE)
+spliced <- sum(grepl("N", SAM[[6]]))
+cat("alignments crossing a splice junction:", spliced, "\\n")
+cat("chromosomes in the header:", paste(names(chrlen), collapse = ","), "\\n")
+` },
+    license: "Artistic-2.0",
+    language: "R",
+    homepage: "https://bioconductor.org/packages/proBAMr",
+    citation: "Wang X., Slebos R.J.C., Chambers M.C., Tabb D.L., Liebler D.C. and Zhang B. (2016) proBAMsuite, a bioinformatics framework for genome-based representation and analysis of proteomics data. Molecular & Cellular Proteomics 15(3):1164-1175.",
+    popularity: 0,
+  },
+  {
+    id: "inpas",
+    name: "InPAS",
+    dataTypes: ["RNA"],
+    category: "Splicing",
+    summary: "Finds where transcripts end and whether the choice shifts.",
+    description:
+      "A gene often has more than one place to end its transcript, and which one it uses changes the length of the 3' UTR and with it what binds there. InPAS reads the coverage along each annotated 3' UTR, looks for the point where it drops, checks the candidate against a classifier trained on true and false polyadenylation sites, and turns the result into one number per transcript: the share of the long form. Comparing that number between two samples says which genes have moved their end point. The step takes the coverage of both samples as bedGraph and reports the shift for every transcript.",
+    inputs: ["bedgraph"],
+    outputs: ["tsv"],
+    extraInputs: [{ label: "Annotation of the transcripts", formats: ["gtf", "gff3"] }],
+    install: {
+      conda: "conda install -c conda-forge -c bioconda bioconductor-inpas bioconductor-txdbmaker bioconductor-ensembldb bioconductor-bsgenome.drerio.ucsc.danrer7",
+      docker: "docker pull quay.io/biocontainers/bioconductor-inpas:<tag>",
+      source: "https://bioconductor.org/packages/InPAS",
+    },
+    settings: [{ setting: CONTROL, text: " {control}" }, { setting: MIN_UTR_COVERAGE, text: "{value}" }],
+    command:
+      "Rscript inpas_polya.R {in}{set.control} {annot} {set.minUtrCoverage} 10 {out}",
+    script: { name: "inpas_polya.R", code: `
+#!/usr/bin/env Rscript
+# InPAS: alternative polyadenylation from 3' UTR coverage (bedGraph) of two samples.
+# args: <sample bedGraph> <control bedGraph> <annotation GTF> <coverage threshold> <minimum UTR length> <output usage table>
+args <- commandArgs(trailingOnly = TRUE)
+bg1 <- args[1]; bg2 <- args[2]; gtf <- args[3]
+covthr <- ifelse(length(args) >= 4 && nzchar(args[4]), as.numeric(args[4]), 5)
+minsize <- ifelse(length(args) >= 5 && nzchar(args[5]), as.integer(args[5]), 10)
+pdui_out <- args[length(args)]
+suppressMessages({library(InPAS); library(txdbmaker); library(ensembldb); library(RSQLite)
+                  library(future.apply); library(cleanUpdTSeq); library(GenomicRanges)
+                  library(BSgenome.Drerio.UCSC.danRer7)})
+plan(sequential)
+out <- dirname(normalizePath(pdui_out, mustWork = FALSE))
+dir.create(out, showWarnings = FALSE, recursive = TRUE)
+work <- file.path(out, "work"); unlink(work, recursive = TRUE); dir.create(work, recursive = TRUE)
+
+genome <- BSgenome.Drerio.UCSC.danRer7
+txdb <- suppressWarnings(makeTxDbFromGFF(gtf, format = "gtf"))
+dbfile <- suppressWarnings(ensDbFromGtf(gtf, outfile = file.path(work, "anno.sqlite"),
+                                        organism = "Danio_rerio", genomeVersion = "danRer7", version = 1))
+edb <- EnsDb(dbfile)
+
+tags <- c("sample", "control")
+md <- data.frame(tag = tags, condition = tags, bedgraph_file = c(bg1, bg2))
+write.table(md, file.path(work, "metadata.txt"), sep = "\\t", quote = FALSE, row.names = FALSE)
+sqlite_db <- setup_sqlitedb(metadata = file.path(work, "metadata.txt"), outdir = work)
+set_globals(genome = genome, TxDb = txdb, EnsDb = edb, outdir = work,
+            chr2exclude = NULL, lockfile = tempfile())
+
+utr3 <- extract_UTR3Anno(sqlite_db, TxDb = txdb, edb = edb, genome = genome,
+                         outdir = work, chr2exclude = NULL)
+chroms <- names(utr3)
+cat("chromosomes with a 3' UTR annotation:", paste(chroms, collapse = ","), "\\n")
+for (i in seq_along(tags)) {
+  get_ssRleCov(bedgraph = md$bedgraph_file[i], tag = tags[i], genome = genome,
+               sqlite_db = sqlite_db, outdir = work, chr2exclude = NULL)
+}
+data(classifier, package = "cleanUpdTSeq")
+all_pdui <- list()
+for (chrom in chroms) {
+  assemble_allCov(sqlite_db, seqname = chrom, outdir = work, genome = genome)
+  suppressWarnings(run_coverageQC(sqlite_db, TxDb = txdb, edb = edb, genome = genome,
+                                  chr2exclude = NULL,
+                                  which = GRanges(chrom, ranges = IRanges(1, seqlengths(genome)[[chrom]]))))
+  # hugeData must be TRUE here: with FALSE and more than one condition InPAS leaves
+  # depth.weight undefined and stops
+  setup_CPsSearch(sqlite_db, genome = genome, chr.utr3 = utr3[[chrom]], seqname = chrom,
+                  background = "10K", TxDb = txdb, hugeData = TRUE, outdir = work,
+                  silence = TRUE, coverage_threshold = covthr)
+  cps <- search_CPs(seqname = chrom, sqlite_db = sqlite_db, genome = genome, MINSIZE = minsize,
+                    window_size = 100, search_point_START = 50, search_point_END = NA,
+                    cutEnd = 0, filter.last = TRUE, adjust_distal_polyA_end = TRUE,
+                    long_coverage_threshold = 2, PolyA_PWM = NA, classifier = classifier,
+                    classifier_cutoff = 0.8, shift_range = 50, step = 5,
+                    outdir = work, silence = TRUE)
+  cat("cleavage and polyadenylation sites on", chrom, ":", length(cps), "\\n")
+  get_regionCov(chr.utr3 = utr3[[chrom]], sqlite_db, outdir = work, phmm = FALSE)
+}
+eset <- get_UTR3eSet(sqlite_db, normalize = "none", singleSample = FALSE)
+res <- test_dPDUI(eset = eset, method = "singleSample", normalize = "none", sqlite_db = sqlite_db)
+pdui <- as.data.frame(res@PDUI)
+pdui$transcript <- rownames(pdui)
+pdui$difference <- pdui[[tags[1]]] - pdui[[tags[2]]]
+pdui <- pdui[order(-abs(pdui$difference)), c("transcript", tags, "difference")]
+write.table(pdui, pdui_out, sep = "\\t", quote = FALSE, row.names = FALSE)
+# testRes holds list columns, so write the plain numbers only
+tr <- res@testRes
+usage <- data.frame(transcript = rownames(tr),
+                    short_mean = as.numeric(unlist(tr[, "short.mean"])),
+                    long_mean = as.numeric(unlist(tr[, "long.mean"])),
+                    usage_index = as.numeric(unlist(tr[, "PDUI"])),
+                    stringsAsFactors = FALSE)
+write.table(usage, file.path(out, "utr3-usage.tsv"), sep = "\\t", quote = FALSE, row.names = FALSE)
+cat("transcripts with a usage index:", nrow(pdui), "\\n")
+cat("transcripts whose index changes by more than 0.2:", sum(abs(pdui$difference) > 0.2, na.rm = TRUE), "\\n")
+` },
+    license: "GPL (>= 2)",
+    language: "R",
+    homepage: "https://bioconductor.org/packages/geomeTriD",
+    citation: "Ou J., Liu H., Zhu L.J., Park S.M. and Green M.R. (2024) InPAS: identify novel alternative polyadenylation sites from RNA-seq data. R package version 2.18.1, Bioconductor.",
+    popularity: 1,
+  },
+  {
+    id: "regionreport",
+    name: "regionReport",
+    dataTypes: ["RNA"],
+    category: "Reporting",
+    summary: "Turns a differential expression analysis into an HTML report.",
+    description:
+      "The result of a differential expression analysis is a table, and reading a table is not the same as seeing whether the analysis went well. regionReport takes the fitted model and writes a report around it: how the counts are distributed, how the samples sit against each other, how the p-values are spread, the genes that changed the most with their own plots, and the exact versions of everything that was used. The step fits the model with DESeq2 from a count table and a sample sheet, so the report comes from the counts in one go, with the full table of results beside it.",
+    inputs: ["expression-matrix", "tsv", "csv"],
+    outputs: ["html"],
+    extraInputs: [{ label: "Sample sheet with the condition of each sample", formats: ["tsv"] }],
+    install: {
+      conda: "conda install -c conda-forge -c bioconda bioconductor-regionreport bioconductor-deseq2 r-pheatmap r-dt r-sessioninfo",
+      docker: "docker pull quay.io/biocontainers/bioconductor-regionreport:<tag>",
+      source: "https://bioconductor.org/packages/regionReport",
+    },
+    settings: [{ setting: MAX_P, text: "{value}" }, { setting: REPORTED_GENES, text: "{value}" }],
+    command:
+      "Rscript regionreport_deseq2.R {in} {ref} {set.maxP} {set.reportedGenes} {out}",
+    script: { name: "regionreport_deseq2.R", code: `
+#!/usr/bin/env Rscript
+# regionReport: an HTML report of a DESeq2 differential expression analysis.
+# args: <count table> <sample sheet> <adjusted p cutoff> <genes in the report> <output HTML report>
+args <- commandArgs(trailingOnly = TRUE)
+counts_f <- args[1]; samples_f <- args[2]
+alpha <- ifelse(length(args) >= 3 && nzchar(args[3]), as.numeric(args[3]), 0.05)
+nbest <- ifelse(length(args) >= 4 && nzchar(args[4]), as.integer(args[4]), 50)
+report_out <- args[length(args)]
+suppressMessages({library(DESeq2); library(regionReport)})
+out <- dirname(normalizePath(report_out, mustWork = FALSE))
+dir.create(out, showWarnings = FALSE, recursive = TRUE)
+
+cts <- as.matrix(read.table(counts_f, sep = "\\t", header = TRUE, row.names = 1, check.names = FALSE))
+sheet <- read.table(samples_f, sep = "\\t", header = TRUE, stringsAsFactors = FALSE)
+colnames(sheet)[1:2] <- c("sample", "condition")
+rownames(sheet) <- sheet$sample
+sheet <- sheet[colnames(cts), , drop = FALSE]
+sheet$condition <- factor(sheet$condition)
+cat("genes:", nrow(cts), "samples:", ncol(cts), "conditions:",
+    paste(levels(sheet$condition), collapse = ","), "\\n")
+
+dds <- DESeqDataSetFromMatrix(countData = cts, colData = sheet, design = ~ condition)
+dds <- DESeq(dds, quiet = TRUE)
+res <- results(dds, alpha = alpha)
+res <- res[order(res$padj), ]
+write.table(as.data.frame(res), file.path(out, "differential-expression.tsv"),
+            sep = "\\t", quote = FALSE, col.names = NA)
+cat("genes below the cutoff:", sum(res$padj < alpha, na.rm = TRUE), "\\n")
+
+report <- DESeq2Report(dds, project = "Differential expression", intgroup = "condition",
+                       outdir = out, output = "deseq2-report", res = res, nBest = nbest,
+                       nBestFeatures = 0, browse = FALSE, device = "png", theme = NULL)
+made <- file.path(out, "deseq2-report.html")
+if (normalizePath(made, mustWork = FALSE) != normalizePath(report_out, mustWork = FALSE))
+  file.rename(made, report_out)
+cat("report written:", report_out, "\\n")
+` },
+    license: "Artistic-2.0",
+    language: "R",
+    homepage: "https://bioconductor.org/packages/regionReport",
+    citation: "Collado-Torres L., Jaffe A.E. and Leek J.T. (2016) regionReport: interactive reports for region-level and feature-level genomic analyses. F1000Research 4:105.",
+    popularity: 0,
+  },
+  {
+    id: "dmrforpairs",
+    name: "DMRforPairs",
+    dataTypes: ["DNA"],
+    category: "Methylation",
+    summary: "Compares the methylation of two samples without replicates.",
+    description:
+      "Methylation is usually compared between groups, but sometimes there is one sample on each side: a tumour and its normal tissue, two cell lines, a pair of twins. DMRforPairs works at that scale. It gathers the measured positions that sit close enough together to form a region, keeps the regions whose median methylation differs enough between the two samples to be worth testing, and tests those with a rank test over the positions of the region, correcting for the number of regions tested. Give a table with the probe, its chromosome and position, and one column of beta values per sample.",
+    inputs: ["tsv", "csv"],
+    outputs: ["tsv"],
+    install: {
+      conda: "conda install -c conda-forge -c bioconda \"bioconductor-dmrforpairs=1.30.0\"",
+      docker: "docker pull quay.io/biocontainers/bioconductor-dmrforpairs:<tag>",
+      source: "https://bioconductor.org/packages/DMRforPairs",
+    },
+    settings: [{ setting: MIN_REGION_CPGS, text: "{value}" }, { setting: MAX_PROBE_DISTANCE, text: "{value}" }, { setting: MIN_M_DIFFERENCE, text: "{value}" }],
+    command:
+      "Rscript dmrforpairs_regions.R {in} {set.minRegionCpgs} {set.maxProbeDistance} {set.minMDifference} {out}",
+    script: { name: "dmrforpairs_regions.R", code: `
+#!/usr/bin/env Rscript
+# DMRforPairs: differentially methylated regions between samples without replicates.
+# args: <probe table> <minimum probes> <maximum probe distance> <minimum M difference> <output table of regions>
+args <- commandArgs(trailingOnly = TRUE)
+inp <- args[1]
+minn <- ifelse(length(args) >= 2 && nzchar(args[2]), as.integer(args[2]), 4)
+mind <- ifelse(length(args) >= 3 && nzchar(args[3]), as.integer(args[3]), 200)
+mindm <- ifelse(length(args) >= 4 && nzchar(args[4]), as.numeric(args[4]), 1.4)
+dmr_out <- args[length(args)]
+suppressMessages(library(DMRforPairs))
+out <- dirname(normalizePath(dmr_out, mustWork = FALSE))
+dir.create(out, showWarnings = FALSE, recursive = TRUE)
+
+tab <- read.table(inp, sep = "\\t", header = TRUE, stringsAsFactors = FALSE, check.names = FALSE)
+need <- c("probe", "chrom", "position")
+if (!all(need %in% colnames(tab))) stop("the table needs the columns probe, chrom and position")
+known <- c(need, "gene", "gene_class", "island_class")
+samples <- setdiff(colnames(tab), known)
+if (length(samples) < 2) stop("at least two sample columns of beta values are needed")
+cat("probes:", nrow(tab), "samples:", paste(samples, collapse = ","), "\\n")
+
+beta <- as.matrix(tab[, samples, drop = FALSE])
+beta[beta <= 0] <- 1e-4; beta[beta >= 1] <- 1 - 1e-4
+mval <- log2(beta / (1 - beta))
+gene_class <- if ("gene_class" %in% colnames(tab)) tab$gene_class else rep("unknown.gene", nrow(tab))
+island_class <- if ("island_class" %in% colnames(tab)) tab$island_class else rep("unknown.island", nrow(tab))
+gs <- if ("gene" %in% colnames(tab)) tab$gene else rep("", nrow(tab))
+recode <- if (all(gene_class == "unknown.gene") && all(island_class == "unknown.island")) 2 else 1
+
+# the wrapper wants plain vectors here, not one-column data frames
+rownames(mval) <- tab$probe; rownames(beta) <- tab$probe
+res <- DMRforPairs(classes_gene = gene_class, classes_island = island_class,
+                   targetID = tab$probe, chr = tab$chrom,
+                   position = tab$position, m.v = mval,
+                   beta.v = beta, min_n = minn, min_distance = mind,
+                   min_dM = mindm, recode = recode, method = "fdr", gs = gs)
+
+regions <- res$regions$boundaries
+write.table(regions, file.path(out, "regions.tsv"), sep = "\\t", quote = FALSE, row.names = FALSE)
+tested <- res$tested
+write.table(tested, file.path(out, "tested-regions.tsv"), sep = "\\t", quote = FALSE, row.names = FALSE)
+cat("probe dense regions found:", nrow(regions), "\\n")
+cat("regions formally tested:", sum(!is.na(tested$p.value.adjusted)), "\\n")
+sig <- tested[!is.na(tested$p.value.adjusted) & tested$p.value.adjusted < 0.05, ]
+write.table(sig, dmr_out, sep = "\\t", quote = FALSE, row.names = FALSE)
+cat("differentially methylated regions (adjusted p < 0.05):", nrow(sig), "\\n")
+` },
+    license: "GPL (>= 2)",
+    language: "R",
+    homepage: "http://bioconductor.org/packages/release/bioc/html/DMRforPairs.html",
+    citation: "Rijlaarsdam M.A., van der Zwan Y.G., Dorssers L.C.J. and Looijenga L.H.J. (2014) DMRforPairs: identifying differentially methylated regions between unique samples using array based methylation profiles. BMC Bioinformatics 15:141.",
+    popularity: 13,
   },
 ];
