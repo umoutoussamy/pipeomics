@@ -63,6 +63,7 @@ import {
   MASS_TOLERANCE_PPM,
   MAX_CLUSTERS,
   MAX_INDEX_MISMATCH,
+  MAX_ISOFORMS,
   MAX_MITO,
   MAX_P,
   MCMC_GENERATIONS,
@@ -75,6 +76,7 @@ import {
   MIN_CLUSTER_HEIGHT,
   MIN_CONTIG,
   MIN_GENES,
+  MIN_METH_DEPTH,
   minFold,
   minLength,
   minQuality,
@@ -98,6 +100,7 @@ import {
   PATHWAY_TEST,
   PATTERN,
   PERMUTATIONS,
+  PHENOTYPE_FRAMEWORK,
   PHOSPHORYLATION,
   PLOIDY,
   PLOIDY_1_OR_2,
@@ -105,10 +108,12 @@ import {
   POPULATIONS,
   PRECURSOR_TOLERANCE,
   PROFILE_BINS,
+  PROFILE_WINDOW,
   PSITE_OFFSETS,
   QUANT_TOLERANCE,
   RARE_WINDOW,
   READ_LENGTH,
+  READING_FRAMES,
   REARRANGEMENT_DISTANCE,
   REFERENCE_BUILD,
   REGION,
@@ -16617,5 +16622,831 @@ grep -c "BEGIN IONS" "$OUT" | awk '{ print "pseudo spectra: " $1 }'
     homepage: "https://sourceforge.net/projects/diaumpire/",
     citation: "Tsou C.C., Avtonomov D., Larsen B., Tucholska M., Choi H., Gingras A.C. and Nesvizhskii A.I. (2015) DIA-Umpire: comprehensive computational framework for data-independent acquisition proteomics. Nature Methods 12(3):258-264.",
     popularity: 470,
+  },
+  {
+    id: "lea",
+    name: "LEA",
+    dataTypes: ["DNA"],
+    category: "Population genetics",
+    summary: "Says how many ancestral groups the samples hold and the share of each in every individual.",
+    description:
+      "Given the genotypes of a set of individuals, LEA estimates for each one the share of its genome that comes from each ancestral group, by factorising the genotype matrix with a sparse non-negative method that runs in minutes where the older Bayesian programs take hours. The number of groups is not known in advance: the step fits every number up to the one you give, keeps the one whose cross-entropy on masked genotypes is lowest, and writes that choice with the entropy of every number it tried, so you can see how clear the winner is. The package also fits an association model between genotypes and an environmental variable, which this step does not run.",
+    inputs: ["vcf"],
+    outputs: ["tsv"],
+    install: {
+      conda: "conda install -c conda-forge -c bioconda bioconductor-lea",
+      docker: "docker pull quay.io/biocontainers/bioconductor-lea:<tag>",
+      source: "https://bioconductor.org/packages/LEA",
+    },
+    settings: [{ setting: MAX_CLUSTERS, text: "{value}" }],
+    command:
+      "Rscript lea_ancestry.R {in} {set.maxClusters} {out}",
+    script: { name: "lea_ancestry.R", code: `
+# Usage: Rscript lea_ancestry.R <variants.vcf> <largest number of groups> <out.tsv>
+# Fits the ancestry model of LEA (sNMF) for every number of groups from 1 to the given one,
+# keeps the number with the lowest cross-entropy and writes one line per individual.
+suppressMessages(library(LEA))
+args <- commandArgs(trailingOnly = TRUE)
+vcf <- args[1]; kmax <- as.integer(args[2]); out <- args[3]
+dir.create("lea_work", showWarnings = FALSE)
+geno <- file.path("lea_work", "genotypes.geno")
+if (grepl("\\\\.vcf(\\\\.gz)?$", vcf, ignore.case = TRUE)) {
+  vcf2geno(vcf, geno, force = TRUE)
+} else if (grepl("\\\\.ped$", vcf, ignore.case = TRUE)) {
+  ped2geno(vcf, geno, force = TRUE)
+} else {
+  file.copy(vcf, geno, overwrite = TRUE)
+}
+names <- NULL
+if (grepl("\\\\.vcf(\\\\.gz)?$", vcf, ignore.case = TRUE)) {
+  con <- file(vcf, "r")
+  while (length(line <- readLines(con, n = 1)) > 0) {
+    if (startsWith(line, "#CHROM")) {
+      parts <- strsplit(line, "\\t")[[1]]
+      if (length(parts) > 9) names <- parts[10:length(parts)]
+      break
+    }
+  }
+  close(con)
+}
+project <- snmf(geno, K = 1:kmax, entropy = TRUE, repetitions = 1, project = "new", CPU = 1, seed = 1)
+entropy <- sapply(1:kmax, function(k) min(cross.entropy(project, K = k)))
+best <- which.min(entropy)
+q <- as.matrix(Q(project, K = best, run = 1))
+if (is.null(names) || length(names) != nrow(q)) names <- paste0("individual", seq_len(nrow(q)))
+colnames(q) <- paste0("group", seq_len(ncol(q)))
+res <- data.frame(individual = names, group = apply(q, 1, which.max),
+                  round(q, 4), check.names = FALSE)
+header <- c(paste0("# groups tried: 1 to ", kmax),
+            paste0("# cross-entropy: ", paste(sprintf("K=%d:%.4f", 1:kmax, entropy), collapse = " ")),
+            paste0("# groups kept: ", best))
+writeLines(header, out)
+suppressWarnings(write.table(res, out, sep = "\\t", quote = FALSE, row.names = FALSE, append = TRUE))
+cat("groups kept:", best, "individuals:", nrow(q), "\\n")
+` },
+    license: "GPL-3.0-only",
+    language: "R",
+    homepage: "https://bioconductor.org/packages/LEA",
+    citation: "Frichot E. and Francois O. (2015) LEA: an R package for landscape and ecological association studies. Methods in Ecology and Evolution 6(8):925-929.",
+    popularity: 925,
+  },
+  {
+    id: "mogsa",
+    name: "mogsa",
+    dataTypes: ["RNA", "Proteins"],
+    category: "Pathway analysis",
+    summary: "Scores every gene set in every sample from two kinds of measurement at once.",
+    description:
+      "A gene set can move in the expression of one experiment and in the methylation or the protein level of another, and reading each table on its own hides that agreement. mogsa puts the tables on a common scale, finds the directions of variation they share with a multiple factor analysis, and projects each gene set onto them, which gives one score per gene set and per sample instead of one p-value per gene set for the whole experiment. The scores are signed and centred, so a set is read by comparing samples, not by the sign alone. Give two tables with the same sample names in their headers and the same kind of gene identifier in their first column.",
+    inputs: ["expression-matrix", "tsv", "csv"],
+    outputs: ["tsv"],
+    extraInputs: [{ label: "Second table, same samples", formats: ["expression-matrix", "tsv", "csv"] }, { label: "Gene sets", formats: ["gmt"] }],
+    install: {
+      conda: "conda install -c conda-forge -c bioconda bioconductor-mogsa",
+      docker: "docker pull quay.io/biocontainers/bioconductor-mogsa:<tag>",
+      source: "https://bioconductor.org/packages/mogsa",
+    },
+    settings: [{ setting: COMPONENTS, text: "{value}" }],
+    command:
+      "Rscript mogsa_sets.R {in} {ref} {annot} {set.components} {out}",
+    script: { name: "mogsa_sets.R", code: `
+# Usage: Rscript mogsa_sets.R <block1.tsv> <block2.tsv> <sets.gmt> <components> <out.tsv>
+# Scores every gene set in every sample across two omics blocks, with the multiple factor
+# analysis of mogsa, then reports how far apart the samples are for each set.
+suppressMessages(library(mogsa))
+args <- commandArgs(trailingOnly = TRUE)
+first <- args[1]; second <- args[2]; gmt <- args[3]
+nf <- as.integer(args[4]); out <- args[5]
+read_block <- function(path) {
+  m <- as.matrix(read.delim(path, row.names = 1, check.names = FALSE))
+  m[, order(colnames(m)), drop = FALSE]
+}
+blocks <- list(first = read_block(first), second = read_block(second))
+shared <- Reduce(intersect, lapply(blocks, colnames))
+if (length(shared) < 3) stop("the two tables share fewer than three samples")
+blocks <- lapply(blocks, function(m) m[, shared, drop = FALSE])
+lines <- strsplit(readLines(gmt), "\\t")
+lines <- lines[sapply(lines, length) > 2]
+sets <- setNames(lapply(lines, function(x) x[-c(1, 2)]), sapply(lines, \`[\`, 1))
+sup <- prepSupMoa(blocks, geneSets = sets)
+res <- mogsa(x = blocks, sup = sup, nf = nf, proc.row = "center_ssq1",
+             w.data = "inertia", statis = TRUE)
+score <- getmgsa(res, "score")
+tab <- data.frame(gene_set = rownames(score), round(score, 5), check.names = FALSE)
+tab$spread <- round(apply(score, 1, function(r) max(r) - min(r)), 5)
+tab <- tab[order(-tab$spread), ]
+write.table(tab, out, sep = "\\t", quote = FALSE, row.names = FALSE)
+cat("gene sets scored:", nrow(score), "samples:", ncol(score), "\\n")
+` },
+    license: "GPL-2",
+    language: "R",
+    homepage: "https://bioconductor.org/packages/mogsa",
+    citation: "Meng C., Basunia A., Peters B., Gholami A.M., Kuster B. and Culhane A.C. (2019) MOGSA: integrative single sample gene-set analysis of multiple omics data. Molecular and Cellular Proteomics 18(8 suppl 1):S153-S168.",
+    popularity: 162,
+  },
+  {
+    id: "phenstat",
+    name: "PhenStat",
+    dataTypes: ["DNA"],
+    category: "Phenotype statistics",
+    summary: "Tests whether a knockout changes a measured phenotype, batch and sex accounted for.",
+    description:
+      "A mouse clinic measures the same phenotypes on every line and compares a handful of mutants with controls gathered over months, so the batch of the measurement and the sex of the animal move the numbers as much as the genotype can. PhenStat fits the model the large phenotyping consortia settled on: it starts from genotype, sex, their interaction and the batch as a random effect, drops the terms the data do not support, and reports the genotype effect of the model it kept. It needs at least two animals of each genotype in each sex, and silently drops a sex that has none. The step tests every numeric column of the table and writes the model it kept for each one.",
+    inputs: ["csv", "tsv"],
+    outputs: ["tsv"],
+    install: {
+      conda: "conda install -c conda-forge -c bioconda bioconductor-phenstat",
+      docker: "docker pull quay.io/biocontainers/bioconductor-phenstat:<tag>",
+      source: "https://bioconductor.org/packages/PhenStat",
+    },
+    settings: [{ setting: PHENOTYPE_FRAMEWORK, text: "{value}" }],
+    command:
+      "Rscript phenstat_test.R {in} {set.phenotypeFramework} {out}",
+    script: { name: "phenstat_test.R", code: `
+# Usage: Rscript phenstat_test.R <phenotypes.csv> <framework> <out.tsv>
+# Tests every numeric column of the table for an effect of the genotype, with the framework asked
+# for (mixed model, reference ranges or Fisher), and writes one line per phenotype.
+suppressMessages(library(PhenStat))
+args <- commandArgs(trailingOnly = TRUE)
+path <- args[1]; framework <- toupper(args[2]); out <- args[3]
+sep <- if (grepl("\\\\.csv$", path, ignore.case = TRUE)) "," else "\\t"
+tab <- read.delim(path, sep = sep, check.names = FALSE)
+names(tab) <- make.names(names(tab))
+if (!"Genotype" %in% names(tab)) stop("the table needs a Genotype column")
+levels_geno <- unique(as.character(tab$Genotype))
+reference <- if ("WT" %in% levels_geno) "WT" else levels_geno[1]
+test <- setdiff(levels_geno, reference)[1]
+batch_col <- intersect(c("Assay.Date", "Batch", "batch"), names(tab))
+args_list <- list(dataset = tab, testGenotype = test, refGenotype = reference)
+if (length(batch_col)) args_list$dataset.colname.batch <- batch_col[1]
+pl <- do.call(PhenList, args_list)
+skip <- c("Genotype", "Sex", batch_col, "Weight")
+numeric_cols <- names(tab)[sapply(tab, is.numeric)]
+numeric_cols <- setdiff(numeric_cols, skip)
+rows <- list()
+for (v in numeric_cols) {
+  res <- try(testDataset(pl, depVariable = v, method = framework), silent = TRUE)
+  if (inherits(res, "try-error")) {
+    rows[[v]] <- data.frame(phenotype = v, model = NA, p_value = NA, effect = NA,
+                            standard_error = NA, note = "the framework could not fit this phenotype")
+    next
+  }
+  stats <- res@analysisResults
+  pval <- tryCatch(stats$model.output.genotype.nulltest.pVal, error = function(e) NA)
+  est <- tryCatch(stats$model.output.summary[["genotype_estimate"]], error = function(e) NA)
+  se <- tryCatch(stats$model.output.summary[["genotype_estimate_SE"]], error = function(e) NA)
+  if (is.null(pval)) pval <- NA
+  rows[[v]] <- data.frame(phenotype = v,
+                          model = gsub("\\\\s+", " ", paste(deparse(res@analysisResults$model.formula.genotype), collapse = " ")),
+                          p_value = signif(as.numeric(pval), 4),
+                          effect = signif(as.numeric(est), 4),
+                          standard_error = signif(as.numeric(se), 4),
+                          note = "")
+}
+tab_out <- do.call(rbind, rows)
+tab_out <- tab_out[order(tab_out$p_value), ]
+write.table(tab_out, out, sep = "\\t", quote = FALSE, row.names = FALSE, na = "NA")
+cat("phenotypes tested:", nrow(tab_out), "\\n")
+` },
+    license: "Apache-2.0",
+    language: "R",
+    homepage: "http://bioconductor.org/packages/release/bioc/html/PhenStat.html",
+    citation: "Kurbatova N., Mason J.C., Morgan H., Meehan T.F. and Karp N.A. (2015) PhenStat: a tool kit for standardized analysis of high throughput phenotypic data. PLoS ONE 10(7):e0131274.",
+    popularity: 31,
+  },
+  {
+    id: "msqrob",
+    name: "MSqRob",
+    dataTypes: ["Proteins"],
+    category: "Differential expression",
+    summary: "Compares protein amounts between two conditions from the peptide intensities.",
+    description:
+      "Summing the peptides of a protein into one number throws away what the peptides disagree about, and a single badly behaved peptide then moves the protein. MSqRob keeps the peptides: it fits, for every protein, a model whose terms are the condition and the peptide, with the condition shrunk by a ridge penalty and the variance borrowed across proteins, and tests the difference between the two conditions on that model. A protein whose condition term shrinks to zero gets no estimate, which is the model's way of saying it saw no difference. Give a sample sheet with two conditions and a peptide table holding one intensity column per sample.",
+    inputs: ["peptide-table", "tsv", "csv"],
+    outputs: ["tsv"],
+    comparesSamples: true,
+    ungrouped: true,
+    extraInputs: [{ label: "Peptide intensities, one column per sample", formats: ["peptide-table", "tsv", "csv"] }],
+    install: {
+      conda: "conda install -c conda-forge -c bioconda r-msqrob",
+      docker: "docker pull quay.io/biocontainers/r-msqrob:<tag>",
+      source: "https://github.com/statOmics/MSqRob",
+    },
+    settings: [{ setting: NORMALISATION, text: "{value}" }],
+    command:
+      "Rscript msqrob_test.R {in} {ref} {set.normalisation} {out}",
+    script: { name: "msqrob_test.R", code: `
+# Usage: Rscript msqrob_test.R <samples.tsv> <peptides.tsv> <normalisation> <out.tsv>
+# samples.tsv holds one line per sample with the columns sample and condition.
+# peptides.tsv holds one line per peptide with a Sequence column, a protein column and one
+# intensity column per sample. Fits the ridge model of MSqRob per protein and tests the
+# difference between the two conditions.
+suppressMessages({library(MSqRob); library(MSnbase)})
+args <- commandArgs(trailingOnly = TRUE)
+sheet_path <- args[1]; pep_path <- args[2]; normalisation <- args[3]; out <- args[4]
+sheet <- read.delim(sheet_path, check.names = FALSE)
+names(sheet) <- tolower(names(sheet))
+if (!all(c("sample", "condition") %in% names(sheet))) stop("the sample sheet needs sample and condition")
+conditions <- unique(as.character(sheet$condition))
+if (length(conditions) != 2) stop("this step compares exactly two conditions")
+pep <- read.delim(pep_path, check.names = FALSE)
+seq_col <- grep("^(sequence|peptide|modified.?sequence)$", names(pep), ignore.case = TRUE)[1]
+prot_col <- grep("^(proteins?|accession|protein.?group|leading.?razor.?protein)$", names(pep), ignore.case = TRUE)[1]
+if (is.na(seq_col) || is.na(prot_col)) stop("the peptide table needs a sequence column and a protein column")
+cols <- sapply(as.character(sheet$sample), function(s) {
+  hit <- which(names(pep) == s)
+  if (!length(hit)) hit <- which(names(pep) == paste("Intensity", s))
+  if (!length(hit)) hit <- grep(paste0("(^|[ .])", s, "$"), names(pep))
+  if (!length(hit)) stop(paste("no intensity column for sample", s))
+  hit[1]
+})
+set <- readMSnSet2(pep, ecol = as.integer(cols))
+sampleNames(set) <- as.character(sheet$sample)
+ann <- data.frame(run = factor(as.character(sheet$sample)),
+                  condition = factor(as.character(sheet$condition), levels = conditions))
+rownames(ann) <- as.character(sheet$sample)
+pData(set) <- ann
+fData(set)$Sequence <- as.character(pep[[seq_col]])
+fData(set)$Proteins <- factor(as.character(pep[[prot_col]]))
+set <- preprocess_MaxQuant(set, accession = "Proteins", exp_annotation = ann,
+                           logtransform = TRUE, base = 2, normalisation = normalisation,
+                           smallestUniqueGroups = FALSE,
+                           useful_properties = c("Proteins", "Sequence"),
+                           filter = NULL, minIdentified = 2)
+pd <- MSnSet2protdata(set, accession = "Proteins")
+model <- fit.model(protdata = pd, response = "quant_value", fixed = "condition", random = "Sequence")
+contrast <- makeContrast(contrasts = paste0("condition", conditions[2], "-condition", conditions[1]),
+                         levels = paste0("condition", conditions))
+res <- test.contrast_adjust(model, contrast, method = "fdr", simplify = TRUE)
+res <- data.frame(protein = rownames(res), log2_fold_change = signif(res$estimate, 5),
+                  standard_error = signif(res$se, 5), p_value = signif(res$pval, 5),
+                  q_value = signif(res$qval, 5), row.names = NULL)
+res$note <- ifelse(is.na(res$log2_fold_change),
+                   "the condition term shrank to zero, no difference measurable", "")
+res <- res[order(res$p_value, na.last = TRUE), ]
+write.table(res, out, sep = "\\t", quote = FALSE, row.names = FALSE, na = "NA")
+cat("proteins:", nrow(res), " tested:", sum(!is.na(res$p_value)),
+    " under 5 per cent FDR:", sum(res$q_value < 0.05, na.rm = TRUE), "\\n")
+` },
+    license: "GPL-2.0-or-later",
+    language: "R",
+    homepage: "https://github.com/ludgergoeminne/MSqRob",
+    citation: "Goeminne L.J.E., Gevaert K. and Clement L. (2016) Peptide-level robust ridge regression improves estimation, sensitivity, and specificity in data-dependent quantitative label-free shotgun proteomics. Molecular and Cellular Proteomics 15(2):657-668.",
+    popularity: 34,
+  },
+  {
+    id: "peptide-shaker",
+    name: "PeptideShaker",
+    dataTypes: ["Proteins"],
+    category: "Peptide identification",
+    summary: "Validates the matches of a search and groups them into peptides and proteins.",
+    description:
+      "A search engine returns a score for every spectrum, and turning those scores into a list you can publish means setting a threshold, counting the errors with reversed sequences and deciding which proteins the shared peptides belong to. PeptideShaker does that part: it reads the output of the search, fits the score distribution of the correct and the incorrect matches, validates each spectrum, peptide and protein group at the error rate asked for, and writes the three tables. This step runs the X!Tandem search of SearchGUI first, because PeptideShaker needs a search to validate, and adds the reversed copy of each protein itself.",
+    inputs: ["mzml", "mgf"],
+    outputs: ["identified-spectra"],
+    extraInputs: [{ label: "Proteins of the species", formats: ["fasta"] }],
+    install: {
+      conda: "conda install -c conda-forge -c bioconda peptide-shaker searchgui",
+      docker: "docker pull quay.io/biocontainers/peptide-shaker:<tag>",
+      source: "https://github.com/compomics/peptide-shaker",
+    },
+    settings: [{ setting: PRECURSOR_TOLERANCE, text: "{value}" }, { setting: FRAGMENT_TOLERANCE, text: "{value}" }, { setting: MISSED_CLEAVAGES, text: "{value}" }, { setting: ENZYME, text: "{value}" }],
+    command:
+      "bash peptideshaker_run.sh {in} {ref} {set.precursorTolerance} {set.fragmentTolerance} {set.missedCleavages} {set.enzyme} {out}",
+    script: { name: "peptideshaker_run.sh", code: `
+#!/bin/bash
+# Usage: bash peptideshaker_run.sh <spectra.mzML|mgf> <proteins.fasta> <precursor ppm> <fragment ppm> <missed cleavages> <enzyme> <out.tsv>
+# Runs the X!Tandem search of SearchGUI on the spectra, then validates the matches with
+# PeptideShaker and writes its table of validated spectrum matches.
+set -euo pipefail
+spectra=$1; fasta=$2; precursor=$3; fragment_ppm=$4; missed=$5; enzyme=$6; out=$7
+# X!Tandem wants the fragment tolerance in daltons: take it at m/z 500, as SearchGUI does
+fragment=$(python3 -c "print(max(0.01, 2 * $fragment_ppm * 500 / 1e6))")
+work=$(mktemp -d "\${TMPDIR:-/tmp}/peptideshaker.XXXXXX")
+sg=$(ls "\${CONDA_PREFIX:-}"/share/searchgui-*/SearchGUI-*.jar 2>/dev/null | head -1)
+ps=$(ls "\${CONDA_PREFIX:-}"/share/peptide-shaker-*/PeptideShaker-*.jar 2>/dev/null | head -1)
+if [ -z "$sg" ] || [ -z "$ps" ]; then echo "SearchGUI or PeptideShaker jar not found in the environment" >&2; exit 1; fi
+# the database needs its reversed copy: PeptideShaker counts the errors with it
+python3 - "$fasta" "$work/database.fasta" <<'PY'
+import sys
+source, target = sys.argv[1], sys.argv[2]
+entries, name = [], None
+for line in open(source):
+    line = line.strip()
+    if line.startswith(">"):
+        name = line[1:].split()[0]
+        entries.append([name, []])
+    elif line and entries:
+        entries[-1][1].append(line)
+with open(target, "w") as handle:
+    for name, parts in entries:
+        handle.write(">%s\\n%s\\n" % (name, "".join(parts)))
+    for name, parts in entries:
+        handle.write(">DECOY_%s\\n%s\\n" % (name, "".join(parts)[::-1]))
+PY
+case "$enzyme" in
+  trypsin) enzyme_name="Trypsin" ;;
+  lysc) enzyme_name="Lys-C" ;;
+  gluc) enzyme_name="Glu-C" ;;
+  chymotrypsin) enzyme_name="Chymotrypsin" ;;
+  *) enzyme_name="Trypsin" ;;
+esac
+java -cp "$sg" eu.isas.searchgui.cmd.IdentificationParametersCLI \\
+  -out "$work/params.par" -prec_tol "$precursor" -prec_ppm 1 -frag_tol "$fragment" -frag_ppm 0 \\
+  -enzyme "$enzyme_name" -mc "$missed" -fasta_decoy_tag DECOY_ \\
+  -fixed_mods "Carbamidomethylation of C" -variable_mods "Oxidation of M" > "$work/params.log" 2>&1
+mkdir -p "$work/search"
+java -cp "$sg" eu.isas.searchgui.cmd.SearchCLI -spectrum_files "$(readlink -f "$spectra")" \\
+  -fasta_file "$work/database.fasta" -output_folder "$work/search" -id_params "$work/params.par" \\
+  -xtandem 1 -comet 0 -msgf 0 -omssa 0 -ms_amanda 0 -myrimatch 0 -andromeda 0 \\
+  -meta_morpheus 0 -sage 0 -threads "\${THREADS:-1}" > "$work/search.log" 2>&1
+java -cp "$ps" eu.isas.peptideshaker.cmd.PeptideShakerCLI -reference pipeline \\
+  -identification_files "$work/search/searchgui_out.zip" -spectrum_files "$(readlink -f "$spectra")" \\
+  -fasta_file "$work/database.fasta" -id_params "$work/params.par" \\
+  -out "$work/project.psdb" -threads "\${THREADS:-1}" > "$work/shaker.log" 2>&1
+mkdir -p "$work/reports"
+java -cp "$ps" eu.isas.peptideshaker.cmd.ReportCLI -in "$work/project.psdb" \\
+  -out_reports "$work/reports" -reports 3,6,9 > "$work/reports.log" 2>&1
+python3 - "$work/reports" "$out" <<'PY'
+import csv, glob, os, re, sys
+folder, target = sys.argv[1], sys.argv[2]
+psm = glob.glob(os.path.join(folder, "*_Default_PSM_Report.txt"))
+protein = glob.glob(os.path.join(folder, "*_Default_Protein_Report.txt"))
+if not psm:
+    sys.exit("PeptideShaker wrote no spectrum report")
+rows = list(csv.DictReader(open(psm[0]), delimiter="\\t"))
+groups = {}
+if protein:
+    for row in csv.DictReader(open(protein[0]), delimiter="\\t"):
+        groups[row["Main Accession"]] = row["Validation"]
+with open(target, "w", newline="") as handle:
+    out = csv.writer(handle, delimiter="\\t", lineterminator="\\n")
+    out.writerow(["spectrum", "scan", "peptide", "modifications", "protein",
+                  "charge", "mz", "mass_error_ppm", "confidence", "validation",
+                  "protein_validation"])
+    for row in rows:
+        title = row.get("Spectrum Title", "")
+        found = re.search(r"scan[=:](\\d+)", title) or re.search(r"(\\d+)\\s*$", title)
+        accession = row.get("Protein(s)", "").split(",")[0]
+        out.writerow([title, found.group(1) if found else row.get("Spectrum Scan Number", ""),
+                      row.get("Sequence", ""), row.get("Variable Modifications", ""),
+                      row.get("Protein(s)", ""), row.get("Measured Charge", ""),
+                      row.get("m/z", ""), row.get("Precursor m/z Error [ppm]", ""),
+                      row.get("Confidence [%]", ""), row.get("Validation", ""),
+                      groups.get(accession, "")])
+print("spectrum matches written:", len(rows))
+PY
+rm -rf "$work"
+` },
+    license: "Apache-2.0",
+    language: "Java",
+    homepage: "https://compomics.github.io/projects/peptide-shaker.html",
+    citation: "Vaudel M., Burkhart J.M., Zahedi R.P., Oveland E., Berven F.S., Sickmann A., Martens L. and Barsnes H. (2015) PeptideShaker enables reanalysis of MS-derived proteomics data sets. Nature Biotechnology 33(1):22-24.",
+    popularity: 1400,
+  },
+  {
+    id: "proteoqc",
+    name: "proteoQC",
+    dataTypes: ["Proteins"],
+    category: "Quality control",
+    summary: "Searches every run of an experiment and reports what the quality of each one looks like.",
+    description:
+      "Before comparing runs it is worth knowing whether they are comparable: how many spectra were identified in each, how the mass errors sit, how long the peptides are, how often the enzyme missed a cut and how much the replicates share. proteoQC runs the same X!Tandem search on every run of the experiment and gathers those figures into one report, with the charge states, the mass deviations and the overlap between runs drawn side by side. It needs at least two runs, because its report stage compares them; with a single one it stops while drawing. The report is for reading, so this step ends a branch of a pipeline.",
+    inputs: ["mzml", "mzxml"],
+    outputs: ["html"],
+    reportOnly: true,
+    comparesSamples: true,
+    ungrouped: true,
+    extraInputs: [{ label: "Proteins of the species", formats: ["fasta"] }],
+    install: {
+      conda: "conda install -c conda-forge -c bioconda bioconductor-proteoqc",
+      docker: "docker pull quay.io/biocontainers/bioconductor-proteoqc:<tag>",
+      source: "https://bioconductor.org/packages/proteoQC",
+    },
+    settings: [{ setting: PRECURSOR_TOLERANCE, text: "{value}" }, { setting: FRAGMENT_TOLERANCE, text: "{value}" }, { setting: MISSED_CLEAVAGES, text: "{value}" }],
+    command:
+      "Rscript proteoqc_report.R {in} {ref} {set.precursorTolerance} {set.fragmentTolerance} {set.missedCleavages} {out}",
+    script: { name: "proteoqc_report.R", code: `
+# Usage: Rscript proteoqc_report.R <samples.tsv> <proteins.fasta> <precursor ppm> <fragment ppm> <missed cleavages> <out.html>
+# samples.tsv holds one line per sample with the columns sample, condition and file (its spectra).
+# Searches every run with X!Tandem and writes the quality report of proteoQC.
+suppressMessages(library(proteoQC))
+args <- commandArgs(trailingOnly = TRUE)
+sheet_path <- args[1]; fasta <- args[2]
+precursor <- as.numeric(args[3])
+# proteoQC passes the fragment tolerance to X!Tandem, which wants daltons: take it at m/z 500
+fragment <- max(0.01, 2 * as.numeric(args[4]) * 500 / 1e6)
+missed <- as.integer(args[5]); out <- args[6]
+sheet <- read.delim(sheet_path, check.names = FALSE)
+names(sheet) <- tolower(names(sheet))
+if (!all(c("sample", "file") %in% names(sheet))) stop("the sample sheet needs the columns sample and file")
+files <- normalizePath(as.character(sheet$file), mustWork = TRUE)
+unique_files <- unique(files)
+if (length(unique_files) < 2)
+  stop("proteoQC needs at least two runs: with one its report stage has nothing to compare")
+design <- data.frame(file = unique_files,
+                     sample = seq_along(unique_files),
+                     bioRep = 1, techRep = 1, fraction = 1)
+write.table(design, "proteoqc_design.txt", sep = "\\t", row.names = FALSE, quote = FALSE)
+res <- msQCpipe(spectralist = "proteoqc_design.txt", fasta = normalizePath(fasta),
+                outdir = "proteoqc_out", mode = "identification", miss = missed, enzyme = 1,
+                fixmod = 1, varmod = 2, tol = precursor, tolu = "ppm",
+                itol = fragment, itolu = "Daltons", threshold = 0.01,
+                cpu = as.integer(Sys.getenv("THREADS", "1")), refine = TRUE, ntt = 1)
+report <- list.files("proteoqc_out", pattern = "\\\\.html$", full.names = TRUE)
+if (!length(report)) stop("proteoQC wrote no report")
+file.copy(report[1], out, overwrite = TRUE)
+summaries <- list.files(file.path("proteoqc_out", "result"), pattern = "peptideSummary.txt$", full.names = TRUE)
+for (path in summaries) {
+  tab <- read.delim(path)
+  cat(basename(path), ": spectra", nrow(tab), " peptides", length(unique(tab$peptide)),
+      " proteins", length(unique(tab$protein)), "\\n")
+}
+` },
+    license: "LGPL-2",
+    language: "R",
+    homepage: "http://bioconductor.org/packages/release/bioc/html/proteoQC.html",
+    citation: "Bittremieux W., Walzer M., Tenzer S., Zhu W., Salek R.M., Eisenacher M. and Tabb D.L. (2017) Computational quality control tools for mass spectrometry proteomics. Proteomics 17(3-4):1600159.",
+    popularity: 36,
+  },
+  {
+    id: "pga",
+    name: "PGA",
+    dataTypes: ["Proteins", "RNA"],
+    category: "Proteogenomics",
+    summary: "Turns assembled transcripts into the protein database a search engine needs.",
+    description:
+      "A peptide that comes from a variant, a new splice or an unannotated transcript cannot be found in a reference protein database, because the sequence is not in it. PGA builds the database from the sample's own transcripts instead: it reads the assembly, keeps in each frame the longest stretch between two stop codons, and writes those sequences with the reversed copy of each one so the search engine can count its errors. The stretch runs from the stop codon before the gene, so an entry usually carries a few residues ahead of the real start, which costs nothing to a search. Give the transcripts of a de novo assembly, such as the output of Trinity. The version installed here is 1.12.1: the newer build of the package imports functions that the current data.table no longer exports, so it does not load.",
+    inputs: ["fasta"],
+    outputs: ["fasta"],
+    install: {
+      conda: "conda install -c conda-forge -c bioconda bioconductor-pga=1.12.1 \"r-data.table=1.11.8\"",
+      docker: "docker pull quay.io/biocontainers/bioconductor-pga:<tag>",
+      source: "https://bioconductor.org/packages/PGA",
+    },
+    settings: [{ setting: READING_FRAMES, text: "{value}" }],
+    command:
+      "Rscript pga_database.R {in} {set.readingFrames} {out}",
+    script: { name: "pga_database.R", code: `
+# Usage: Rscript pga_database.R <transcripts.fasta> <frames> <out.fasta>
+# Turns assembled transcripts into a protein database for a search engine: PGA keeps, in every
+# frame, the longest stretch between two stop codons, and adds the reversed copy of each entry
+# so that the search engine can count its errors.
+suppressMessages(library(PGA))
+args <- commandArgs(trailingOnly = TRUE)
+transcripts <- args[1]; frames <- args[2]; out <- args[3]
+createProDB4DenovoRNASeq(infa = normalizePath(transcripts),
+                         bool_use_3frame = identical(frames, "three"),
+                         bool_get_longest = !identical(frames, "three"),
+                         make_decoy = TRUE, decoy_tag = "#REV#",
+                         outmtab = "pga_transcripts.tab",
+                         outfa = "pga_novel.fasta", outfile_name = "pga")
+built <- list.files(pattern = "_txFinder\\\\.fasta$")
+if (!length(built)) stop("PGA wrote no protein database")
+file.copy(built[1], out, overwrite = TRUE)
+lines <- readLines(out)
+heads <- grep("^>", lines, value = TRUE)
+cat("entries:", length(heads), " of which reversed:", sum(grepl("#REV#", heads)), "\\n")
+` },
+    license: "GPL-2",
+    language: "R",
+    homepage: "http://bioconductor.org/packages/release/bioc/html/PGA.html",
+    citation: "Wen B., Xu S., Zhou R., Zhang B., Wang X., Liu X., Xu X. and Liu S. (2016) PGA: an R/Bioconductor package for identification of novel peptides using a customized database derived from RNA-Seq. BMC Bioinformatics 17:244.",
+    popularity: 29,
+  },
+  {
+    id: "methylextract",
+    name: "MethylExtract",
+    dataTypes: ["DNA"],
+    category: "Methylation",
+    summary: "Reads the methylation of every cytosine from bisulfite alignments.",
+    description:
+      "After a bisulfite experiment the methylation of a cytosine is the share of reads that still carry a C there rather than a T, and getting it right means counting the two strands apart, since the two cytosines of a CG pair are measured by different reads. MethylExtract walks the alignments once, counts both strands at every cytosine of the chosen context and reports the count and the coverage for each, leaving out the positions too thinly covered to say anything. It also checks each read for the conversion itself and drops a read whose non-CG cytosines stayed unconverted, which is the sign of an incomplete treatment.",
+    inputs: ["bam", "sam"],
+    outputs: ["tsv"],
+    extraInputs: [{ label: "Reference genome", formats: ["fasta"] }],
+    install: {
+      conda: "conda install -c conda-forge -c bioconda methylextract samtools",
+      docker: "docker pull quay.io/biocontainers/methylextract:<tag>",
+      source: "http://bioinfo2.ugr.es/MethylExtract/",
+    },
+    settings: [{ setting: METHYLATION_CONTEXT, text: "{value}" }, { setting: MIN_METH_DEPTH, text: "{value}" }],
+    command:
+      "bash methylextract_run.sh {in} {ref} {set.methylationContext} {set.minMethDepth} {out}",
+    script: { name: "methylextract_run.sh", code: `
+#!/bin/bash
+# Usage: bash methylextract_run.sh <alignments.bam|sam> <genome.fasta> <context> <minimum depth> <out.tsv>
+# Reads the methylation of every cytosine of the chosen context from bisulfite alignments.
+set -euo pipefail
+alignments=$1; genome=$2; context=$3; depth=$4; out=$5
+work=$(mktemp -d "\${TMPDIR:-/tmp}/methylextract.XXXXXX")
+mkdir -p "$work/in" "$work/out"
+case "$alignments" in
+  *.bam|*.cram) samtools view -h -o "$work/in/reads.sam" "$alignments" ;;
+  *) cp "$alignments" "$work/in/reads.sam" ;;
+esac
+cp "$genome" "$work/genome.fa"
+perl "$(command -v MethylExtract.pl)" seq="$work/genome.fa" inDir="$work/in" \\
+  flagW=0,99,163 flagC=16,83,147 outDir="$work/out" context="$context" \\
+  minDepthMeth="$depth" p="\${THREADS:-1}" > "$work/log.txt" 2>&1
+table="$work/out/$context.output"
+if [ ! -s "$table" ]; then echo "MethylExtract wrote no $context table" >&2; tail -5 "$work/log.txt" >&2; exit 1; fi
+python3 - "$table" "$out" "$context" <<'PY'
+import csv, sys
+source, target, context = sys.argv[1], sys.argv[2], sys.argv[3]
+header, rows = None, []
+for line in open(source):
+    if line.startswith("#"):
+        header = line.lstrip("#").rstrip("\\n").split("\\t")
+        continue
+    rows.append(dict(zip(header, line.rstrip("\\n").split("\\t"))))
+with open(target, "w", newline="") as handle:
+    out = csv.writer(handle, delimiter="\\t", lineterminator="\\n")
+    out.writerow(["chromosome", "position", "context", "strand",
+                  "methylated_reads", "coverage", "methylation"])
+    written = 0
+    for row in rows:
+        for strand, meth, cov in (("+", "Watson METH", "Watson COVERAGE"),
+                                  ("-", "Crick METH", "Crick COVERAGE")):
+            value, total = row.get(meth, "."), row.get(cov, ".")
+            if value in (".", "", None) or total in (".", "", None):
+                continue
+            value, total = int(value), int(total)
+            if total == 0:
+                continue
+            out.writerow([row["CHROM"], row["POS"], row.get("CONTEXT", context), strand,
+                          value, total, "%.4f" % (value / total)])
+            written += 1
+print("cytosines written:", written)
+PY
+rm -rf "$work"
+` },
+    license: "GNU General Public License v3 (GPLv3)",
+    language: "Perl",
+    homepage: "http://bioinfo2.ugr.es/MethylExtract/",
+    citation: "Barturen G., Rueda A., Oliver J.L. and Hackenberg M. (2013) MethylExtract: high-quality methylation maps and SNV calling from whole genome bisulfite sequencing data. F1000Research 2:217.",
+    popularity: 32,
+  },
+  {
+    id: "flipflop",
+    name: "FlipFlop",
+    dataTypes: ["RNA"],
+    category: "Transcriptome assembly",
+    summary: "Builds the isoforms of each locus from spliced alignments and measures each one.",
+    description:
+      "The reads of a gene cover its exons and cross its junctions, and several sets of isoforms can explain the same coverage, so the question is which set explains it with the fewest transcripts. FlipFlop states that as a flow through the graph of the exons and solves it with a penalty that keeps the number of isoforms down, which lets it find the structures and their abundances in one pass instead of assembling first and quantifying afterwards. It reports each isoform with its share of the locus, so a splice that changes between conditions can be read from the shares. Give alignments to the genome, with the gaps of the junctions in them.",
+    inputs: ["bam", "sam"],
+    outputs: ["gtf"],
+    install: {
+      conda: "conda install -c conda-forge -c bioconda bioconductor-flipflop libgfortran=3 samtools",
+      docker: "docker pull quay.io/biocontainers/bioconductor-flipflop:<tag>",
+      source: "https://bioconductor.org/packages/flipflop",
+    },
+    settings: [{ setting: MAX_ISOFORMS, text: "{value}" }],
+    command:
+      "bash flipflop_run.sh {in} {set.maxIsoforms} {out}",
+    script: { name: "flipflop_run.sh", code: `
+#!/bin/bash
+# Usage: bash flipflop_run.sh <alignments.bam|sam> <maximum isoforms> <out.gtf>
+# Builds the isoforms of every locus from spliced alignments and gives each one its abundance.
+set -euo pipefail
+alignments=$1; maxiso=$2; out=$3
+work=$(mktemp -d "\${TMPDIR:-/tmp}/flipflop.XXXXXX")
+case "$alignments" in
+  *.bam|*.cram) samtools view -h -o "$work/reads.sam" "$alignments" ;;
+  *) cp "$alignments" "$work/reads.sam" ;;
+esac
+cat > "$work/run.R" <<'RS'
+suppressMessages(library(flipflop))
+args <- commandArgs(trailingOnly = TRUE)
+res <- flipflop(data.file = args[1], out.file = args[2], output.type = "gtf",
+                minReadNum = 20, minFragNum = 10, max_isoforms = as.integer(args[3]),
+                mc.cores = as.integer(Sys.getenv("THREADS", "1")), verbose = 0)
+cat("loci:", length(res$transcripts), "\\n")
+RS
+Rscript "$work/run.R" "$work/reads.sam" "$work/isoforms.gtf" "$maxiso"
+if [ ! -s "$work/isoforms.gtf" ]; then echo "FlipFlop wrote no isoform" >&2; exit 1; fi
+mv "$work/isoforms.gtf" "$out"
+rm -rf "$work"
+` },
+    license: "GPL-3",
+    language: "R",
+    homepage: "http://bioconductor.org/packages/release/bioc/html/flipflop.html",
+    citation: "Bernard E., Jacob L., Mairal J. and Vert J.P. (2014) Efficient RNA isoform identification and quantification from RNA-Seq data with network flows. Bioinformatics 30(17):2447-2455.",
+    popularity: 35,
+  },
+  {
+    id: "seqplots",
+    name: "SeqPlots",
+    dataTypes: ["DNA"],
+    category: "Visualisation",
+    summary: "Draws the average profile of a track around a set of features, and one line per feature.",
+    description:
+      "Whether a mark sits on the features you have in mind is answered by two pictures: the average of the signal around them, and the same signal with one line per feature, which shows whether the average comes from all of them or from a few. SeqPlots draws both from a coverage track and a list of positions, turning each feature the right way round when the list carries a strand, and takes the chromosome lengths from the genome you give. The pictures are for reading, so this step ends a branch of a pipeline.",
+    inputs: ["bigwig", "bedgraph", "wig"],
+    outputs: ["pdf"],
+    reportOnly: true,
+    extraInputs: [{ label: "Features to centre on", formats: ["bed"] }, { label: "Reference genome", formats: ["fasta"] }],
+    install: {
+      conda: "conda install -c conda-forge -c bioconda bioconductor-seqplots",
+      docker: "docker pull quay.io/biocontainers/bioconductor-seqplots:<tag>",
+      source: "https://bioconductor.org/packages/seqplots",
+    },
+    settings: [{ setting: PROFILE_WINDOW, text: "{value}" }, { setting: PROFILE_BINS, text: "{value}" }],
+    command:
+      "Rscript seqplots_profile.R {in} {ref} {annot} {set.profileWindow} {set.profileBins} {out}",
+    script: { name: "seqplots_profile.R", code: `
+# Usage: Rscript seqplots_profile.R <coverage.bigwig|bedgraph> <features.bed> <genome.fasta> <bases either side> <bins> <out.pdf>
+# Draws the average profile of the track around the features, and the heat map of every feature.
+suppressMessages({library(seqplots); library(rtracklayer); library(GenomicRanges); library(Biostrings)})
+args <- commandArgs(trailingOnly = TRUE)
+track <- args[1]; features <- args[2]; genome <- args[3]
+window <- as.integer(args[4]); bins <- as.integer(args[5]); out <- args[6]
+dir.create("seqplots_work/genomes", recursive = TRUE, showWarnings = FALSE)
+reference <- file.path("seqplots_work", "genomes", "genome.fa")
+file.copy(genome, reference, overwrite = TRUE)
+Sys.setenv(root = normalizePath("seqplots_work"))
+lengths <- width(readDNAStringSet(reference))
+names(lengths) <- sub(" .*", "", names(readDNAStringSet(reference)))
+if (grepl("\\\\.(bw|bigwig)$", track, ignore.case = TRUE)) {
+  bigwig <- normalizePath(track)
+} else {
+  cov <- import(track, format = if (grepl("\\\\.bedgraph$|\\\\.bg$", track, ignore.case = TRUE)) "bedGraph" else "wig")
+  common <- intersect(names(lengths), as.character(seqlevels(cov)))
+  cov <- cov[as.character(seqnames(cov)) %in% common]
+  seqlevels(cov) <- common
+  seqlengths(cov) <- lengths[common]
+  bigwig <- file.path("seqplots_work", "coverage.bw")
+  export(cov, bigwig, format = "BigWig")
+}
+array <- getPlotSetArray(tracks = bigwig, features = normalizePath(features),
+                         refgenome = "genome.fa", bin = as.integer(max(1, round(2 * window / bins))),
+                         xmin = window, xmax = window, type = "pf", stat = "mean")
+pdf(out, width = 8, height = 10)
+plotAverage(array, main = "average profile around the features", legend = TRUE)
+plotHeatmap(array, main = "one line per feature")
+invisible(dev.off())
+values <- array$data[[1]][[1]]
+positions <- values$all_ind
+cat("features:", nrow(values$heatmap), " bins:", length(values$means),
+    " mean at the anchor:", round(values$means[which.min(abs(positions))], 3),
+    " mean at the edge:", round(values$means[1], 3), "\\n")
+` },
+    license: "GPL-3",
+    language: "R",
+    homepage: "http://bioconductor.org/packages/release/bioc/html/seqplots.html",
+    citation: "Stempor P. and Ahringer J. (2016) SeqPlots: interactive software for exploratory data analyses, pattern discovery and visualization in genomics. Wellcome Open Research 1:14.",
+    popularity: 46,
+  },
+  {
+    id: "immunebuilder",
+    name: "ImmuneBuilder",
+    dataTypes: ["Structure", "Proteins"],
+    category: "Structure prediction",
+    summary: "Predicts the structure of the variable domains of an antibody from its two sequences.",
+    description:
+      "An antibody is built on a frame that barely changes between antibodies, with six loops on top that carry the binding, so its structure can be predicted in seconds rather than hours: ImmuneBuilder learns the geometry of the frame and of five of the loops once, and only the third loop of the heavy chain, the variable one, is really predicted each time. It gives one model per antibody with an estimate of its own error along the chain, which is where the doubtful parts show. This step models the variable domains of every antibody in the file, each one needing both a heavy and a light chain; a single domain, such as a nanobody, needs another model of the same family.",
+    inputs: ["fasta"],
+    outputs: ["pdb"],
+    install: {
+      conda: "conda install -c conda-forge -c bioconda immunebuilder",
+      docker: "docker pull quay.io/biocontainers/immunebuilder:<tag>",
+      source: "https://github.com/oxpig/ImmuneBuilder",
+    },
+    settings: [{ setting: NUMBERING_SCHEME, text: "{value}" }],
+    command:
+      "python3 immunebuilder_predict.py {in} {set.numberingScheme} {out}",
+    script: { name: "immunebuilder_predict.py", code: `
+# Usage: python3 immunebuilder_predict.py <antibodies.fasta> <numbering scheme> <out.pdb>
+# Predicts the structure of the variable domains of every antibody in the file. Each antibody
+# needs two sequences, the heavy chain and the light chain, named <antibody>_H and <antibody>_L
+# (H and L alone when the file holds a single antibody). The models are written one after the
+# other in a single PDB file, each as its own MODEL.
+import os
+import re
+import sys
+import tempfile
+
+fasta, scheme, out = sys.argv[1], sys.argv[2], sys.argv[3]
+
+records, name = [], None
+with open(fasta) as handle:
+    for line in handle:
+        line = line.strip()
+        if line.startswith(">"):
+            name = line[1:].split()[0]
+            records.append([name, []])
+        elif line and records:
+            records[-1][1].append(line.replace("-", "").upper())
+if not records:
+    sys.exit("the file holds no sequence")
+
+groups = {}
+for name, parts in records:
+    sequence = "".join(parts)
+    match = re.match(r"^(?:(?P<label>.+)[_|:])?(?P<chain>[HhLl](?:eavy|ight)?)$", name)
+    if match:
+        label = match.group("label") or "antibody"
+        chain = match.group("chain")[0].upper()
+    elif len(records) == 2:
+        label = "antibody"
+        chain = "H" if records[0][0] == name else "L"
+    else:
+        sys.exit("cannot tell the chain of %s: name the sequences <antibody>_H and <antibody>_L" % name)
+    groups.setdefault(label, {})[chain] = sequence
+
+ready = {k: v for k, v in groups.items() if set(v) == {"H", "L"}}
+if not ready:
+    sys.exit("no antibody with both a heavy and a light chain; this step does not model a single domain")
+
+from ImmuneBuilder import ABodyBuilder2
+
+predictor = ABodyBuilder2(numbering_scheme=scheme)
+written = 0
+with open(out, "w") as target:
+    target.write("REMARK  variable domains predicted by ImmuneBuilder (ABodyBuilder2)\\n")
+    for label in sorted(ready):
+        antibody = predictor.predict({"H": ready[label]["H"], "L": ready[label]["L"]})
+        with tempfile.NamedTemporaryFile(suffix=".pdb", delete=False) as handle:
+            path = handle.name
+        antibody.save(path)
+        written += 1
+        error = float(antibody.error_estimates.mean())
+        target.write("MODEL     %4d\\n" % written)
+        target.write("REMARK  antibody %s, mean predicted error %.3f angstrom\\n" % (label, error))
+        for line in open(path):
+            if line.startswith(("ATOM", "TER")):
+                target.write(line)
+        target.write("ENDMDL\\n")
+        os.unlink(path)
+        print("antibody %s: heavy %d residues, light %d residues, mean predicted error %.3f A"
+              % (label, len(ready[label]["H"]), len(ready[label]["L"]), error))
+    target.write("END\\n")
+skipped = sorted(set(groups) - set(ready))
+if skipped:
+    print("skipped, only one chain given:", ", ".join(skipped))
+print("models written:", written)
+` },
+    license: "BSD-3-Clause",
+    language: "Python",
+    homepage: "http://opig.stats.ox.ac.uk/webapps/newsabdab/sabpred",
+    citation: "Abanades B., Wong W.K., Boyles F., Georges G., Bujotzek A. and Deane C.M. (2023) ImmuneBuilder: deep-learning models for predicting the structures of immune proteins. Communications Biology 6:575.",
+    popularity: 66,
+  },
+  {
+    id: "mirtop",
+    name: "miRTop",
+    dataTypes: ["RNA"],
+    category: "Small RNA",
+    summary: "Names the isomiRs of a small RNA run and writes them in the mirGFF3 format.",
+    description:
+      "The reads of a miRNA are not all the same length: their ends move by a base or two and bases are sometimes added at the 3' end, and every program reports those variants in its own words, which makes two runs analysed by two programs impossible to compare. miRTop reads the alignments on the precursors, names each read against its mature miRNA and the way it departs from it, and writes the mirGFF3 format that the community agreed on, keeping the count of every variant. A read whose added base matches the next base of the precursor is reported as a longer template, not as an addition, which is the correct reading and not an error.",
+    inputs: ["bam", "sam"],
+    outputs: ["mirgff3"],
+    extraInputs: [{ label: "Precursor sequences", formats: ["fasta"] }, { label: "Annotation of the matures", formats: ["gff3"] }],
+    install: {
+      conda: "conda install -c conda-forge -c bioconda mirtop \"setuptools<81\" samtools",
+      docker: "docker pull quay.io/biocontainers/mirtop:<tag>",
+      source: "https://github.com/miRTop/mirtop",
+    },
+    command:
+      "bash mirtop_isomirs.sh {in} {ref} {annot} {out}",
+    script: { name: "mirtop_isomirs.sh", code: `
+#!/bin/bash
+# Usage: bash mirtop_isomirs.sh <alignments.bam|sam> <precursors.fasta> <annotation.gff3> <out.gff>
+# Turns alignments on the miRNA precursors into the mirGFF3 table of isomiRs: each read is named
+# against its mature miRNA and the way it departs from it (trimmed, extended or changed).
+set -euo pipefail
+alignments=$1; hairpin=$2; annotation=$3; out=$4
+work=$(mktemp -d "\${TMPDIR:-/tmp}/mirtop.XXXXXX")
+case "$alignments" in
+  *.bam) cp "$alignments" "$work/reads.bam" ;;
+  *) samtools view -b -o "$work/reads.bam" "$alignments" ;;
+esac
+species=$(python3 - "$annotation" <<'PY'
+import re, sys
+names = set()
+for line in open(sys.argv[1]):
+    if line.startswith("#"):
+        continue
+    found = re.search(r"Name=([a-z]{3})-", line)
+    if found:
+        names.add(found.group(1))
+print(sorted(names)[0] if names else "hsa")
+PY
+)
+mirtop gff --format BAM --sps "$species" --hairpin "$hairpin" --gtf "$annotation" \\
+  -o "$work/out" "$work/reads.bam" > "$work/log.txt" 2>&1 || { tail -10 "$work/log.txt" >&2; exit 1; }
+table="$work/out/mirtop.gff"
+if [ ! -s "$table" ]; then echo "mirtop wrote no table" >&2; tail -10 "$work/log.txt" >&2; exit 1; fi
+cp "$table" "$out"
+awk '!/^#/ {kind[$3]++} END {for (k in kind) printf "%s: %d\\n", k, kind[k]}' "$out"
+rm -rf "$work"
+` },
+    license: "MIT",
+    language: "Python",
+    homepage: "http://mirtop.github.io",
+    citation: "Desvignes T., Loher P., Eilbeck K., Ma J., Urgese G., Fromm B., Sydes J., Aparicio-Puerta E., Barrera V., Espin R., Thibord F., Ma X., Rozowsky J., Hackenberg M., Mandoiu I., Nesme J., Nunez-Iglesias J., Pantano L., et al. (2020) Unification of miRNA and isomiR research: the mirGFF3 format and the mirtop API. Bioinformatics 36(3):698-703.",
+    popularity: 34,
   },
 ];
