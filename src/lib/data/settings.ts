@@ -1725,3 +1725,145 @@ export const ANNOTATION_BUILD: Setting = {
   ],
   default: "hg19",
 };
+
+export const LOCUS_TAG: Setting = {
+  id: "locusTag",
+  kind: "text",
+  label: "Locus tag prefix",
+  help: "The prefix of the identifier given to each gene found, as in ECO_00010. A submission to a public database needs the prefix that was registered with it; for your own work any short word of letters and digits will do.",
+  pattern: "[A-Za-z][A-Za-z0-9_]{1,19}",
+  format: "2 to 20 letters, digits or underscores, starting with a letter, such as ECO",
+  required: true,
+  default: "LOCUS",
+};
+
+export const TELOMERE_CLADE: Setting = {
+  id: "telomereClade",
+  kind: "choice",
+  label: "Telomeric repeat searched",
+  help: "Which repeat sits at the chromosome ends. Plants carry TTTAGGG and animals TTAGGG; with the last choice the tool looks for whatever short repeat is most common at the ends, which suits fungi, protists and anything unexpected.",
+  options: [
+    { value: "plant", label: "Plant, TTTAGGG" },
+    { value: "animal", label: "Animal, TTAGGG" },
+    { value: "other", label: "Found in the sequence" },
+  ],
+  default: "other",
+};
+
+export const MIN_TELOMERE_REPEATS: Setting = {
+  id: "minTelomereRepeats",
+  kind: "number",
+  label: "Repeats needed at an end",
+  help: "How many copies of the repeat have to sit at the end of a sequence before it counts as a telomere. A hundred is the published default and keeps a stray match from passing; lower it for a draft assembly whose ends are clipped.",
+  min: 10,
+  max: 2000,
+  default: "100",
+};
+
+export const CIRCOS_TRACK: Setting = {
+  id: "circosTrack",
+  kind: "choice",
+  label: "How the values are drawn",
+  help: "The shape of the ring that carries the values. Points suit scattered measurements, a line a continuous signal, bars a count per bin, and the heat map shows the whole ring at a glance when the numbers are too dense to separate.",
+  options: [
+    { value: "point", label: "Points" },
+    { value: "line", label: "Line" },
+    { value: "b", label: "Bars" },
+    { value: "heatmap", label: "Heat map" },
+  ],
+  default: "point",
+};
+
+export const GP_ITERATIONS: Setting = {
+  id: "gpIterations",
+  kind: "number",
+  label: "Fitting steps per profile",
+  help: "How many steps the optimiser takes while fitting the Gaussian process of each profile. A hundred is enough for a dozen time points; more costs time and changes little.",
+  min: 10,
+  max: 1000,
+  default: "100",
+};
+
+export const NETWORK_GENES: Setting = {
+  id: "networkGenes",
+  kind: "number",
+  label: "Genes put in the network",
+  help: "The genes that changed the most are taken as the regulators of the network, this many of them. The work grows with the square of the number, so a few hundred is quick and a few thousand takes minutes.",
+  min: 20,
+  max: 10000,
+  default: "500",
+};
+
+export const COMPARISON_WINDOW: Setting = {
+  id: "comparisonWindow",
+  kind: "number",
+  label: "Window compared, in bases",
+  help: "The two profiles are compared window by window, each this wide. A few thousand bases hold one peak and its surroundings, which is what the metrics are made for.",
+  min: 200,
+  max: 100000,
+  default: "5000",
+};
+
+export const MS_LEVEL: Setting = {
+  id: "msLevel",
+  kind: "choice",
+  label: "Spectra measured",
+  help: "Which spectra the metrics are computed on. MS1 describes the survey scans and the chromatography; MS2 describes the fragment spectra, which is what an identification run is judged on.",
+  options: [
+    { value: "1", label: "MS1, the survey scans" },
+    { value: "2", label: "MS2, the fragment spectra" },
+  ],
+  default: "2",
+};
+
+export const SCORE_COLUMN: Setting = {
+  id: "scoreColumn",
+  kind: "text",
+  label: "Column holding the score",
+  help: "The name of the column of the identification table that carries the match score, written as the search engine spells it, such as mvh for MyriMatch or xcorr for Comet. It is copied into the alignment as the quality of the match.",
+  pattern: "[A-Za-z_][A-Za-z0-9_.]{0,39}",
+  format: "the name of a column, such as mvh",
+  required: true,
+  default: "mvh",
+};
+
+export const MIN_UTR_COVERAGE: Setting = {
+  id: "minUtrCoverage",
+  kind: "number",
+  label: "Reads needed over a 3' UTR",
+  help: "A 3' UTR covered less deeply than this is left out, because its drop in coverage says nothing about where the transcript ends. Five is a reasonable floor for a whole transcriptome.",
+  min: 1,
+  max: 200,
+  default: "5",
+};
+
+export const REPORTED_GENES: Setting = {
+  id: "reportedGenes",
+  kind: "number",
+  label: "Genes listed in the report",
+  help: "How many of the best ranked genes are written out in full, with their numbers and their picture. The complete table is written beside the report whatever this says.",
+  min: 5,
+  max: 500,
+  default: "50",
+};
+
+export const MAX_PROBE_DISTANCE: Setting = {
+  id: "maxProbeDistance",
+  kind: "number",
+  label: "Largest gap inside a region",
+  help: "Two neighbouring measured positions belong to the same region when no more than this many bases separate them. Two hundred follows the published default, where methylation stops being shared beyond that distance.",
+  min: 20,
+  max: 10000,
+  default: "200",
+};
+
+export const MIN_M_DIFFERENCE: Setting = {
+  id: "minMDifference",
+  kind: "number",
+  label: "Smallest difference tested",
+  help: "A region is only tested when the median methylation of the two samples differs by at least this much on the M scale, where 1.4 is about twenty points of percentage near the middle of the range. It keeps the testing on the regions that could matter.",
+  min: 0.1,
+  max: 10,
+  decimals: true,
+  default: "1.4",
+};
