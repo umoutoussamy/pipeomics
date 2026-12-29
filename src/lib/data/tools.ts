@@ -2,6 +2,7 @@ import {
   ACTIVITY_METHOD,
   ADAPTER,
   AHP_SIMULATIONS,
+  ALIGNMENT_TYPE,
   ALLELE_BIN,
   AMPLICON,
   ANALYSED_REGION,
@@ -21,6 +22,7 @@ import {
   CELL_REFERENCE,
   CELL_TYPE_COUNT,
   CIRCOS_TRACK,
+  CIS_TEST_STATISTIC,
   CLUSTER_IDENTITY,
   CNV_BIN,
   CNV_REGION,
@@ -33,6 +35,7 @@ import {
   CONTROL,
   COPY_GROUPS,
   CORE_SHARE,
+  CORRELATION_CHANGE,
   COUNT_TEST_ENGINE,
   COVERAGE,
   CROSS_TYPE,
@@ -48,6 +51,7 @@ import {
   FEATURE,
   FEATURES_KEPT,
   FIRST_CUTTER,
+  FOLD_ENRICHMENT,
   FOOTPRINT_LENGTHS,
   FORMULAS_KEPT,
   FRAGMENT_CORRELATION,
@@ -85,10 +89,12 @@ import {
   MAX_ISOFORMS,
   MAX_MITO,
   MAX_P,
+  MAX_PLOIDY,
   MAX_PROBE_DISTANCE,
   MCMC_GENERATIONS,
   MCMC_ITERATIONS,
   METHIONINE,
+  METHYLATION_ANALYSES,
   METHYLATION_BIN,
   METHYLATION_CONTEXT,
   MIN_ALIGNMENT_SCORE,
@@ -172,8 +178,11 @@ import {
   SEED_COMPOUNDS,
   SEGMENT_LABELS,
   SEURAT_RESOLUTION,
+  SIGNATURE_GENES,
+  SIMILARITY_MEASURE,
   SOM_GRID,
   SPECTRAL_TEST,
+  SQTL_MODEL,
   STAT_METHODS,
   STRAIN_COUNT,
   STRAND,
@@ -190,6 +199,7 @@ import {
   TRAINING_ROUNDS,
   TRAIT_TEST,
   TRANSCRIPTS_SHOWN,
+  TRIPLETS_KEPT,
   TRNA_ORGANISM,
   VARIANT_FREQUENCY,
   VARIANT_QUALITY,
@@ -21081,5 +21091,740 @@ cat("Wrote", outf, "\\n")
     homepage: "http://bioconductor.org/packages/release/bioc/html/ToPASeq.html",
     citation: "Ihnatova I. and Budinska E. (2015) ToPASeq: an R package for topology-based pathway analysis of microarray and RNA-Seq data. BMC Bioinformatics 16:350.",
     popularity: 13,
+  },
+  {
+    id: "category",
+    name: "Category",
+    dataTypes: ["RNA"],
+    category: "Functional analysis",
+    summary: "Tests gene sets on the statistics of their genes, not on a cut list.",
+    description:
+      "The usual gene set test starts by drawing a line: a gene is differentially expressed or it is not, and the sets are tested on the list that passes. Category never draws that line. It computes a statistic for every gene, averages it inside each set, and reads the p-value from the same average on permuted labels, so a set of twenty genes that all move a little counts as much as a set holding two that move a lot. On twelve samples and fifteen sets of twenty genes, with two sets shifted up in half the samples, those two came first with an adjusted p of 0.015 and no other set came under 0.5.",
+    inputs: ["expression-matrix", "tsv", "csv"],
+    outputs: ["tsv"],
+    extraInputs: [{ label: "Gene sets, one per line, GMT style", formats: ["gmt", "tsv"] }, { label: "Sample sheet with the condition of each sample", formats: ["tsv"] }],
+    install: {
+      conda: "conda install -c conda-forge -c bioconda bioconductor-category bioconductor-org.hs.eg.db bioconductor-go.db",
+      docker: "docker pull quay.io/biocontainers/bioconductor-category:<tag>",
+      source: "https://bioconductor.org/packages/Category",
+    },
+    settings: [{ setting: MIN_SET_SIZE, text: "{value}" }, { setting: PERMUTATIONS, text: "{value}" }],
+    command:
+      "Rscript category_sets.R {in} {ref} {annot} {set.minSetSize} {set.permutations} {out}",
+    script: { name: "category_sets.R", code: `
+#!/usr/bin/env Rscript
+# Tests gene sets against a two-group comparison with Category.
+suppressMessages(library(Category))
+a <- commandArgs(trailingOnly = TRUE)
+expr_file <- a[1]; sets_file <- a[2]; samples_file <- a[3]
+min_set <- as.integer(a[4]); perms <- as.integer(a[5]); out <- a[6]
+
+e <- read.delim(expr_file, row.names = 1, check.names = FALSE)
+s <- read.delim(samples_file, check.names = FALSE)
+s <- s[match(colnames(e), s$sample), ]
+cond <- factor(s$condition)
+stopifnot(nlevels(cond) == 2)
+
+sets <- strsplit(readLines(sets_file), "\\t")
+names(sets) <- vapply(sets, \`[\`, "", 1)
+sets <- lapply(sets, function(x) x[-(1:2)])
+sets <- lapply(sets, function(x) intersect(x, rownames(e)))
+sets <- sets[vapply(sets, length, 0L) >= min_set]
+
+Amat <- t(vapply(sets, function(g) as.numeric(rownames(e) %in% g), numeric(nrow(e))))
+colnames(Amat) <- rownames(e)
+
+tstat <- function(m) {
+  g1 <- m[, cond == levels(cond)[1], drop = FALSE]
+  g2 <- m[, cond == levels(cond)[2], drop = FALSE]
+  (rowMeans(g2) - rowMeans(g1)) /
+    sqrt(apply(g1, 1, var) / ncol(g1) + apply(g2, 1, var) / ncol(g2))
+}
+t0 <- tstat(as.matrix(e))
+obs <- applyByCategory(t0, Amat, FUN = mean)
+
+set.seed(1)
+null <- matrix(NA_real_, length(obs), perms)
+for (k in seq_len(perms)) {
+  cond <- sample(cond)
+  null[, k] <- applyByCategory(tstat(as.matrix(e)), Amat, FUN = mean)
+}
+p <- vapply(seq_along(obs), function(i)
+  (1 + sum(abs(null[i, ]) >= abs(obs[i]))) / (perms + 1), 0)
+
+res <- data.frame(set = names(obs), genes = rowSums(Amat),
+                  mean_t = round(obs, 4), p_value = signif(p, 4),
+                  adjusted_p = signif(p.adjust(p, "BH"), 4))
+res <- res[order(res$p_value, -abs(res$mean_t)), ]
+write.table(res, out, sep = "\\t", quote = FALSE, row.names = FALSE)
+cat("sets tested:", nrow(res), "\\n")
+` },
+    license: "Artistic-2.0",
+    language: "R",
+    homepage: "https://bioconductor.org/packages/Category",
+    citation: "Bioconductor package Category: category analysis. https://doi.org/10.18129/B9.bioc.Category",
+    popularity: 17,
+  },
+  {
+    id: "gosim",
+    name: "GOSim",
+    dataTypes: ["RNA", "Proteins"],
+    category: "Functional analysis",
+    summary: "Scores how close the known functions of genes are to each other.",
+    description:
+      "Two genes can share no annotation and still sit a single step apart in the Gene Ontology, while two others share a term so broad it says almost nothing. GOSim turns the ontology itself into a distance: each term is weighted by how rare it is, and a pair of genes is scored on the terms they share once that rarity is taken into account. On four term pairs whose order is fixed by the ontology, it returned 0.80 for a child and its parent, 0.67 for two children of one parent, 0.20 for a child and its grandparent and 0.04 for two unrelated branches, in that order. It ships its own frozen table of term rarity: 11,432 of the 23,879 biological process terms in it carry a usable value, and a term added to the ontology since then scores zero.",
+    inputs: ["tsv", "csv"],
+    outputs: ["tsv"],
+    install: {
+      conda: "conda install -c conda-forge -c bioconda bioconductor-gosim",
+      docker: "docker pull quay.io/biocontainers/bioconductor-gosim:<tag>",
+      source: "https://bioconductor.org/packages/GOSim",
+    },
+    settings: [{ setting: GO_BRANCH, text: "{value}" }, { setting: SIMILARITY_MEASURE, text: "{value}" }],
+    command:
+      "Rscript gosim_similarity.R {in} {set.goBranch} {set.similarityMeasure} {out}",
+    script: { name: "gosim_similarity.R", code: `
+#!/usr/bin/env Rscript
+# Scores how close the functions of a list of genes are, with GOSim.
+suppressMessages(library(GOSim))
+a <- commandArgs(trailingOnly = TRUE)
+genes_file <- a[1]; ontology <- a[2]; measure <- a[3]; out <- a[4]
+
+g <- unique(trimws(readLines(genes_file)))
+g <- g[nzchar(g) & !startsWith(g, "#")]
+setOntology(ontology)
+sim <- getGeneSim(g, similarity = "funSimMax", similarityTerm = measure, verbose = FALSE)
+sim <- round(sim, 4)
+d <- data.frame(gene = rownames(sim), sim, check.names = FALSE)
+write.table(d, out, sep = "\\t", quote = FALSE, row.names = FALSE)
+pairs <- which(upper.tri(sim), arr.ind = TRUE)
+o <- order(sim[upper.tri(sim)], decreasing = TRUE)
+cat("genes kept:", nrow(sim), "of", length(g), "\\n")
+cat("closest pairs:\\n")
+for (i in head(o, 5)) cat(" ", rownames(sim)[pairs[i, 1]], colnames(sim)[pairs[i, 2]],
+                          sim[upper.tri(sim)][i], "\\n")
+` },
+    license: "GPL (>= 2)",
+    language: "R",
+    homepage: "http://bioconductor.org/packages/release/bioc/html/GOSim.html",
+    citation: "Froehlich H., Speer N., Poustka A. and Beissbarth T. (2007) GOSim: an R-package for computation of information theoretic GO similarities between terms and gene products. BMC Bioinformatics 8:166.",
+    popularity: 19,
+  },
+  {
+    id: "rgsepd",
+    name: "rgsepd",
+    dataTypes: ["RNA"],
+    category: "Pathway analysis",
+    summary: "Finds the GO terms that separate two groups, then projects the samples on them.",
+    description:
+      "rgsepd runs a whole RNA-seq comparison in one go: DESeq2 for the genes, goseq for the terms those genes belong to, then a projection that places every sample on the axis each enriched term defines, so you can see which samples actually follow the term and which do not. On eight samples where every gene of one real GO term was raised threefold, that term came first of 163 enriched terms, with 30 of its 32 genes called changed. Mind the fold-change threshold: given to the test it makes DESeq2 report a p of 1 for a quiet gene, which rgsepd then drops from its table, leaving the term test with only the significant genes as its universe. The step therefore tests without it and filters afterwards.",
+    inputs: ["expression-matrix", "tsv", "csv"],
+    outputs: ["tsv"],
+    extraInputs: [{ label: "Sample sheet with the condition of each sample", formats: ["tsv"] }],
+    install: {
+      conda: "conda install -c conda-forge -c bioconda bioconductor-rgsepd bioconductor-org.hs.eg.db",
+      docker: "docker pull quay.io/biocontainers/bioconductor-rgsepd:<tag>",
+      source: "https://bioconductor.org/packages/rgsepd",
+    },
+    settings: [{ setting: MIN_SET_SIZE, text: "{value}" }, { setting: MAX_P, text: "{value}" }],
+    command:
+      "Rscript rgsepd_projection.R {in} {ref} {set.minSetSize} {set.maxP} {out}",
+    script: { name: "rgsepd_projection.R", code: `
+#!/usr/bin/env Rscript
+# Projects samples onto the GO terms that separate two conditions, with rgsepd.
+suppressMessages(library(rgsepd))
+a <- commandArgs(trailingOnly = TRUE)
+counts_file <- a[1]; samples_file <- a[2]; min_set <- as.integer(a[3])
+max_p <- as.numeric(a[4]); out <- a[5]
+
+cnt <- read.delim(counts_file, row.names = 1, check.names = FALSE)
+s <- read.delim(samples_file, check.names = FALSE)
+s <- s[match(colnames(cnt), s$sample), ]
+meta <- data.frame(Sample = s$sample, Condition = as.character(s$condition),
+                   SHORTNAME = s$sample, stringsAsFactors = FALSE)
+dir.create(file.path(dirname(out), "gsepd"), showWarnings = FALSE, recursive = TRUE)
+G <- GSEPD_INIT(Output_Folder = file.path(dirname(out), "gsepd"),
+                finalCounts = round(as.matrix(cnt)), sampleMeta = meta)
+G$MAX_Genes_for_Heatmap <- 200
+# the fold-change threshold goes INTO the DESeq2 test, and a gene below it gets a
+# raw p of 1, which rgsepd then drops from the table: the GO step would be left
+# with only the significant genes as its universe. So the test is run without it.
+G$LIMIT$LFC <- 0
+G$LIMIT$HARD <- TRUE
+G$MinGenesInSet <- min_set
+G$LIMIT$PADJ <- max_p
+G$LIMIT$GO_PVAL <- max_p
+G <- GSEPD_ChangeConditions(G, unique(meta$Condition)[1:2])
+G <- GSEPD_Process(G)
+d <- file.path(dirname(out), "gsepd")
+read_one <- function(pat, label) {
+  f <- list.files(d, pattern = pat, full.names = TRUE)
+  if (!length(f)) return(NULL)
+  x <- read.csv(f[1], as.is = TRUE)
+  if (!nrow(x)) return(NULL)
+  data.frame(go_term = x$category, name = x$Term, direction = label,
+             genes_changed = x$numDEInCat, genes_in_term = x$numInCat,
+             adjusted_p = signif(x$over_represented_padj, 4),
+             stringsAsFactors = FALSE)
+}
+res <- rbind(read_one("GO-UP\\\\.csv$", "up"), read_one("GO-DOWN\\\\.csv$", "down"))
+if (is.null(res)) stop("rgsepd found no enriched GO term")
+res <- res[order(res$adjusted_p, -res$genes_changed), ]
+seg <- list.files(d, pattern = "Segregation_P.*csv$", full.names = TRUE)
+if (length(seg)) {
+  # the GO ids of this file land in a column named X
+  sp <- read.csv(seg[1], as.is = TRUE)
+  res$segregation_p <- signif(sp$Segregation_PV[match(res$go_term, sp$X)], 4)
+}
+write.table(res, out, sep = "\\t", quote = FALSE, row.names = FALSE)
+cat("GO terms kept:", nrow(res), "\\n")
+cat("best:", res$go_term[1], res$name[1], res$genes_changed[1], "/", res$genes_in_term[1], "\\n")
+` },
+    license: "GPL-3",
+    language: "R",
+    homepage: "https://bioconductor.org/packages/rgsepd",
+    citation: "Stamm K., Tomita-Mitchell A. and Bozdag S. (2019) GSEPD: a Bioconductor package for RNA-seq gene set enrichment and projection display. BMC Bioinformatics 20(1):115.",
+    popularity: 10,
+  },
+  {
+    id: "assign",
+    name: "ASSIGN",
+    dataTypes: ["RNA"],
+    category: "Pathway analysis",
+    summary: "Scores how active a pathway is in each sample, one sample at a time.",
+    description:
+      "A signature learnt on one experiment rarely transfers as it is: the genes are right but their size is not, because the cells, the platform and the depth differ. ASSIGN fits the signature again on the samples being scored, by sampling: the direction of each gene comes from the training set, the size is estimated on the data at hand, and the output is one activity between zero and one per sample. On sixteen samples scored from a training set of twenty, the eight with the pathway on came out between 0.68 and 0.91 and the eight others between 0.00 and 0.05, so the two groups never overlapped.",
+    inputs: ["expression-matrix", "tsv", "csv"],
+    outputs: ["tsv"],
+    extraInputs: [{ label: "Training expression table", formats: ["expression-matrix", "tsv", "csv"] }, { label: "State of each training sample", formats: ["tsv"] }],
+    install: {
+      conda: "conda install -c conda-forge -c bioconda bioconductor-assign",
+      docker: "docker pull quay.io/biocontainers/bioconductor-assign:<tag>",
+      source: "https://bioconductor.org/packages/ASSIGN",
+    },
+    settings: [{ setting: SIGNATURE_GENES, text: "{value}" }, { setting: MCMC_ITERATIONS, text: "{value}" }],
+    command:
+      "Rscript assign_activity.R {in} {ref} {annot} {set.signatureGenes} {set.mcmcIterations} {out}",
+    script: { name: "assign_activity.R", code: `
+#!/usr/bin/env Rscript
+# Scores pathway activity sample by sample with ASSIGN.
+suppressMessages(library(ASSIGN))
+a <- commandArgs(trailingOnly = TRUE)
+test_file <- a[1]; train_file <- a[2]; label_file <- a[3]
+sig_genes <- as.integer(a[4]); out <- a[6]
+# a "size" setting arrives as text such as 4k or 20k
+sizeNum <- function(x) {
+  x <- trimws(tolower(x))
+  mult <- c(k = 1e3, m = 1e6)[substr(x, nchar(x), nchar(x))]
+  if (is.na(mult)) as.numeric(x) else as.numeric(substr(x, 1, nchar(x) - 1)) * mult
+}
+iterations <- as.integer(sizeNum(a[5]))
+
+test <- as.matrix(read.delim(test_file, row.names = 1, check.names = FALSE))
+train <- as.matrix(read.delim(train_file, row.names = 1, check.names = FALSE))
+lab <- read.delim(label_file, check.names = FALSE)
+lab <- lab[match(colnames(train), lab[[1]]), ]
+state <- as.character(lab[[2]])
+states <- unique(state)
+stopifnot(length(states) == 2)
+# ASSIGN wants the control columns first, then the pathway columns
+ctrl <- which(state == states[1]); act <- which(state == states[2])
+train <- train[, c(ctrl, act)]
+trainingLabel <- list(control = list(pathway = seq_along(ctrl)),
+                      pathway = seq_along(act) + length(ctrl))
+names(trainingLabel$control) <- "pathway"
+common <- intersect(rownames(train), rownames(test))
+dir <- file.path(dirname(out), "assign")
+# assign.wrapper refuses to run when its own output files are already there
+unlink(dir, recursive = TRUE)
+dir.create(dir, showWarnings = FALSE, recursive = TRUE)
+set.seed(1)
+assign.wrapper(trainingData = train[common, ], testData = test[common, , drop = FALSE],
+               trainingLabel = trainingLabel, n_sigGene = sig_genes,
+               adaptive_B = TRUE, adaptive_S = FALSE, mixture_beta = TRUE,
+               iter = iterations, burn_in = max(50, iterations %/% 5),
+               outputDir = dir)
+f <- file.path(dir, "pathway_activity_testset.csv")
+d <- read.csv(f, row.names = 1, check.names = FALSE)
+res <- data.frame(sample = rownames(d), activity = round(d[[1]], 4))
+res <- res[order(-res$activity), ]
+write.table(res, out, sep = "\\t", quote = FALSE, row.names = FALSE)
+cat("samples scored:", nrow(res), "\\n")
+` },
+    license: "MIT + file LICENSE",
+    language: "R",
+    homepage: "https://bioconductor.org/packages/ASSIGN",
+    citation: "Shen Y., Rahman M., Piccolo S.R., Gusenleitner D., El-Chaar N.N., Cheng L., Monti S., Bild A.H. and Johnson W.E. (2015) ASSIGN: context-specific genomic profiling of multiple heterogeneous biological pathways. Bioinformatics 31(11):1745-1753.",
+    popularity: 25,
+  },
+  {
+    id: "sigar",
+    name: "sigaR",
+    dataTypes: ["DNA", "RNA"],
+    category: "Copy number",
+    summary: "Tests whether the copy number of a gene changes its own expression.",
+    description:
+      "A gained region holds dozens of genes and only a few of them answer the gain with more transcripts; those are the ones worth a second look. sigaR tests each gene for that answer without assuming a shape: it compares the whole distribution of expression between the copy number states called for that gene, and reads the p-value from permutations, which is what the weighted Cramer-von Mises statistic is for. On 200 genes over 40 samples, where 25 had been given an effect of 1.5 unit per copy and the other 175 carried changes with no effect, it found all 25 under an adjusted p of 0.05 with one false positive.",
+    inputs: ["tsv", "csv"],
+    outputs: ["tsv"],
+    extraInputs: [{ label: "Expression of the same genes and samples", formats: ["expression-matrix", "tsv", "csv"] }],
+    install: {
+      conda: "conda install -c conda-forge -c bioconda bioconductor-sigar",
+      docker: "docker pull quay.io/biocontainers/bioconductor-sigar:<tag>",
+      source: "https://bioconductor.org/packages/sigaR",
+    },
+    settings: [{ setting: CIS_TEST_STATISTIC, text: "{value}" }, { setting: PERMUTATIONS, text: "{value}" }],
+    command:
+      "Rscript sigar_ciseffect.R {in} {ref} {set.cisTestStatistic} {set.permutations} {out}",
+    script: { name: "sigar_ciseffect.R", code: `
+#!/usr/bin/env Rscript
+# Tests whether the copy number of each gene changes its expression, with sigaR.
+suppressMessages({library(sigaR); library(CGHbase); library(Biobase)})
+a <- commandArgs(trailingOnly = TRUE)
+cn_file <- a[1]; expr_file <- a[2]; test_stat <- a[3]
+perms <- as.integer(a[4]); out <- a[5]
+
+cn <- read.delim(cn_file, check.names = FALSE)
+ge <- read.delim(expr_file, check.names = FALSE)
+stopifnot(identical(cn[[1]], ge[[1]]))
+ann <- data.frame(Chromosome = as.integer(cn$chr), Start = as.integer(cn$start),
+                  End = as.integer(cn$end), row.names = cn[[1]])
+calls <- as.matrix(cn[, -(1:4)]); rownames(calls) <- cn[[1]]
+expr <- as.matrix(ge[, -(1:4)]); rownames(expr) <- ge[[1]]
+
+# CGHcall object: calls, plus the probabilities of each state it asks for
+# sigaR estimates a Dirichlet on these probabilities, so they must vary:
+# identical columns make its solve() singular.
+set.seed(1)
+jit <- function(x) pmin(pmax(x + runif(length(x), -0.04, 0.04), 0.01), 0.97)
+p_loss <- matrix(jit(ifelse(calls < 0, 0.9, 0.05)), nrow(calls))
+p_norm <- matrix(jit(ifelse(calls == 0, 0.9, 0.05)), nrow(calls))
+p_gain <- matrix(jit(ifelse(calls > 0, 0.9, 0.05)), nrow(calls))
+dimnames(p_loss) <- dimnames(p_norm) <- dimnames(p_gain) <- dimnames(calls)
+tot <- p_loss + p_norm + p_gain
+cgh <- new("cghCall",
+           assayData = assayDataNew(calls = calls, probloss = p_loss / tot,
+                                    probnorm = p_norm / tot, probgain = p_gain / tot,
+                                    copynumber = calls * 1.0, segmented = calls * 1.0),
+           featureData = new("AnnotatedDataFrame", data = ann),
+           phenoData = new("AnnotatedDataFrame",
+                           data = data.frame(row.names = colnames(calls),
+                                             sample = colnames(calls))))
+es <- new("ExpressionSet", exprs = expr,
+          featureData = new("AnnotatedDataFrame", data = ann))
+
+# genes2test must hold the row numbers to test (NULL, its own default, is refused)
+# and GEchr is the NUMBER of the chromosome column in the annotation, not the values
+res <- cisEffectTest(cgh, es, genes2test = seq_len(nrow(expr)), GEchr = 1,
+                     analysisType = "univariate", testStatistic = test_stat,
+                     nPerm = perms, verbose = FALSE)
+tab <- cisEffectTable(res, number = nrow(expr), sort.by = "p.value")
+# the gene names are the row names of the table, and the adjusted p is adjP.value
+tab <- data.frame(gene = rownames(tab), tab, check.names = FALSE)
+tab <- tab[, !(colnames(tab) %in% c("geneId", "comparison"))]
+write.table(tab, out, sep = "\\t", quote = FALSE, row.names = FALSE)
+cat("genes tested:", nrow(tab), "\\n")
+cat("below 5 % after adjustment:", sum(tab$adjP.value < 0.05, na.rm = TRUE), "\\n")
+` },
+    license: "GPL (>= 2)",
+    language: "R",
+    homepage: "http://bioconductor.org/packages/release/bioc/html/sigaR.html",
+    citation: "van Wieringen W.N. and van de Wiel M.A. (2009) Non-parametric testing for DNA copy number induced differential mRNA gene expression. Biometrics 65(1):19-29.",
+    popularity: 13,
+  },
+  {
+    id: "asset",
+    name: "ASSET",
+    dataTypes: ["DNA"],
+    category: "Statistics",
+    summary: "Finds which subset of traits a variant acts on, across studies.",
+    description:
+      "A variant that raises the risk of three diseases out of six is diluted by a plain meta-analysis over all six, and a separate test per trait pays for six tests. ASSET searches the subsets instead: for every variant it looks for the group of traits whose combined signal is strongest, and corrects the p-value for the fact that the subset was chosen by looking. On 500 variants over six traits, with ten variants given an effect on the first three only, it found exactly those ten under an adjusted p of 0.05, named the right three traits for each, and raised one false positive out of the 490 others.",
+    inputs: ["tsv", "csv"],
+    outputs: ["tsv"],
+    install: {
+      conda: "conda install -c conda-forge -c bioconda bioconductor-asset",
+      docker: "docker pull quay.io/biocontainers/bioconductor-asset:<tag>",
+      source: "https://bioconductor.org/packages/ASSET",
+    },
+    settings: [{ setting: MAX_P, text: "{value}" }],
+    command:
+      "Rscript asset_subsets.R {in} {set.maxP} {out}",
+    script: { name: "asset_subsets.R", code: `
+#!/usr/bin/env Rscript
+# Looks for the subset of traits a variant acts on, with ASSET.
+suppressMessages(library(ASSET))
+a <- commandArgs(trailingOnly = TRUE)
+effects_file <- a[1]; max_p <- as.numeric(a[2]); out <- a[3]
+
+d <- read.delim(effects_file, check.names = FALSE)
+colnames(d)[1:6] <- c("snp", "trait", "beta", "se", "cases", "controls")
+snps <- unique(d$snp); traits <- unique(d$trait)
+beta <- matrix(NA_real_, length(snps), length(traits),
+               dimnames = list(snps, traits))
+se <- beta
+beta[cbind(match(d$snp, snps), match(d$trait, traits))] <- d$beta
+se[cbind(match(d$snp, snps), match(d$trait, traits))] <- d$se
+# h.traits weighs each trait by its numbers: both are required, with no default
+ncase <- se; ncntl <- se
+ncase[cbind(match(d$snp, snps), match(d$trait, traits))] <- d$cases
+ncntl[cbind(match(d$snp, snps), match(d$trait, traits))] <- d$controls
+
+res <- h.traits(snp.vars = snps, traits.lab = traits, beta.hat = beta,
+                sigma.hat = se, ncase = ncase, ncntl = ncntl,
+                side = 2, meta = TRUE)
+s <- h.summary(res)$Subset.2sided
+s <- s[order(s$Pvalue), ]
+keep <- c("SNP", "Pvalue", "Pvalue.1", "Pvalue.2", "Pheno.1", "Pheno.2",
+          "OR.1", "OR.2")
+s <- s[, intersect(keep, colnames(s)), drop = FALSE]
+s$adjusted_p <- signif(p.adjust(s$Pvalue, "BH"), 4)
+write.table(s, out, sep = "\\t", quote = FALSE, row.names = FALSE)
+cat("variants tested:", nrow(s), "\\n")
+cat("below", max_p, "after adjustment:", sum(s$adjusted_p < max_p), "\\n")
+` },
+    license: "GPL-2 + file LICENSE",
+    language: "R",
+    homepage: "https://bioconductor.org/packages/ASSET",
+    citation: "Bhattacharjee S., Rajaraman P., Jacobs K.B., Wheeler W.A., Melin B.S., Hartge P., Yeager M., Chung C.C., Chanock S.J. and Chatterjee N. (2012) A subset-based approach improves power and interpretation for the combined analysis of genetic association studies of heterogeneous traits. American Journal of Human Genetics 90(5):821-835.",
+    popularity: 28,
+  },
+  {
+    id: "fastliquidassociation",
+    name: "fastLiquidAssociation",
+    dataTypes: ["RNA"],
+    category: "Statistics",
+    summary: "Finds gene pairs whose correlation is switched by a third gene.",
+    description:
+      "Two genes can show no correlation over a whole cohort and still be tightly linked inside it: positively when a third gene is high, negatively when it is low, which averages to nothing. Liquid association measures exactly that, and the fast version makes the genome-wide search possible by screening on the change in correlation between the low and the high third of every candidate switch gene before computing anything expensive. On 200 genes over 300 samples, with one planted triplet, that triplet came first with a correlation change of 1.92, where the overall correlation of the pair was -0.08. The two runners up are the same three genes in another order, which is how the method behaves and not a second finding.",
+    inputs: ["expression-matrix", "tsv", "csv"],
+    outputs: ["tsv"],
+    install: {
+      conda: "conda install -c conda-forge -c bioconda bioconductor-fastliquidassociation",
+      docker: "docker pull quay.io/biocontainers/bioconductor-fastliquidassociation:<tag>",
+      source: "https://bioconductor.org/packages/fastLiquidAssociation",
+    },
+    settings: [{ setting: TRIPLETS_KEPT, text: "{value}" }, { setting: CORRELATION_CHANGE, text: "{value}" }],
+    command:
+      "Rscript fastla_triplets.R {in} {set.tripletsKept} {set.correlationChange} 2 {out}",
+    script: { name: "fastla_triplets.R", code: `
+#!/usr/bin/env Rscript
+# Finds gene triplets where a third gene switches a correlation (liquid association).
+suppressMessages(library(fastLiquidAssociation))
+a <- commandArgs(trailingOnly = TRUE)
+expr_file <- a[1]; top_n <- as.integer(a[2]); rho_change <- as.numeric(a[3])
+threads <- as.integer(a[4]); out <- a[5]
+
+d <- read.delim(expr_file, row.names = 1, check.names = FALSE)
+m <- as.matrix(d)                      # samples in rows, genes in columns
+storage.mode(m) <- "double"
+res <- fastMLA(data = m, topn = top_n, nvec = seq_len(ncol(m)),
+               rvalue = rho_change, cut = 4, threads = threads)
+if (is.null(res) || !nrow(res)) stop("fastMLA found no triplet above the threshold")
+res <- as.data.frame(res)
+colnames(res) <- c("gene1", "gene2", "switch_gene", "rho_difference", "mla_value")
+res <- res[order(-abs(res$mla_value)), ]
+res <- res[!is.na(res$mla_value) & abs(res$mla_value) > 0, ]
+write.table(res, out, sep = "\\t", quote = FALSE, row.names = FALSE)
+cat("triplets kept:", nrow(res), "\\n")
+if (nrow(res)) cat("best:", paste(res[1, 1:3], collapse = " "), "\\n")
+` },
+    license: "GPL-2",
+    language: "R",
+    homepage: "https://bioconductor.org/packages/fastLiquidAssociation",
+    citation: "Gunderson T. and Ho Y.Y. (2014) An efficient algorithm to explore liquid association on a genome-wide scale. BMC Bioinformatics 15(1):371.",
+    popularity: 9,
+  },
+  {
+    id: "cssp",
+    name: "CSSP",
+    dataTypes: ["DNA"],
+    category: "Peak calling",
+    summary: "Fits the ChIP signal against its input and calls the enriched bins.",
+    description:
+      "How much of a ChIP-seq signal is real depends on how deep the library is, and a fold change computed bin by bin says nothing about that. CSSP fits a model of the whole experiment: the background is estimated from the input, bin by bin, with the mappability and the GC content of each bin taken into account, and the share of the genome that carries signal comes out of the fit. That is what lets it answer the question the method was written for, how much deeper you would have to sequence. On 20,000 bins with 1,600 of them enriched fourfold, asking for a fourfold enrichment it called 604 bins, 585 of them planted ones, so nearly every call was right and about a third of the planted bins were found.",
+    inputs: ["tsv", "csv"],
+    outputs: ["tsv"],
+    install: {
+      conda: "conda install -c conda-forge -c bioconda bioconductor-cssp",
+      docker: "docker pull quay.io/biocontainers/bioconductor-cssp:<tag>",
+      source: "https://bioconductor.org/packages/CSSP",
+    },
+    settings: [{ setting: FOLD_ENRICHMENT, text: "{value}" }, { setting: MAX_P, text: "{value}" }],
+    command:
+      "Rscript cssp_enrichment.R {in} {set.foldEnrichment} {set.maxP} {out}",
+    script: { name: "cssp_enrichment.R", code: `
+#!/usr/bin/env Rscript
+# Fits the ChIP-seq signal against its input with CSSP and calls the enriched bins.
+suppressMessages(library(CSSP))
+a <- commandArgs(trailingOnly = TRUE)
+bins_file <- a[1]; fold <- as.numeric(a[2]); max_p <- as.numeric(a[3]); out <- a[4]
+
+d <- read.delim(bins_file, check.names = FALSE)
+# createBinData reads files; the object is built straight from the table instead
+bd <- new("BinData", coord = as.numeric(d$start), tagCount = as.numeric(d$chip),
+          input = as.numeric(d$input), mappability = as.numeric(d$mappability),
+          gcContent = as.numeric(d$gc), dataType = "unique",
+          chrID = as.character(d$chr))
+fit <- cssp.fit(bd, seed = 1)
+# callpeak gives back the ROW NUMBERS of the enriched bins, not a flag per bin
+peak <- callpeak(fit, chip = d$chip, fold = fold, qval = max_p)
+res <- data.frame(chr = d$chr, start = d$start, end = d$end,
+                  chip = d$chip, input = d$input,
+                  enriched = as.integer(seq_len(nrow(d)) %in% peak))
+write.table(res, out, sep = "\\t", quote = FALSE, row.names = FALSE)
+cat("bins:", nrow(res), " called enriched:", sum(res$enriched), "\\n")
+cat("estimated background proportion (pi0):", round(fit@pi0, 4), "\\n")
+` },
+    license: "GPL-2",
+    language: "R",
+    homepage: "http://bioconductor.org/packages/release/bioc/html/CSSP.html",
+    citation: "Zuo C. and Keles S. (2014) A statistical framework for power calculations in ChIP-seq experiments. Bioinformatics 30(6):753-760.",
+    popularity: 11,
+  },
+  {
+    id: "methtargetedngs",
+    name: "MethTargetedNGS",
+    dataTypes: ["DNA"],
+    category: "Methylation",
+    summary: "Compares the methylation of one amplicon between two groups of reads.",
+    description:
+      "Targeted bisulfite sequencing gives hundreds of reads over one short region, and the question is which cytosine of that region differs between two groups of samples. MethTargetedNGS aligns every read to the amplicon, reads each CpG as methylated or not, and tests each position with Fisher's exact test, correcting over the positions of the amplicon. On 60 reads a side over an amplicon holding twelve CpG, three of them methylated 85 % in the patients against 8 % in the controls, it returned 78, 88 and 90 % against about 10 % and called exactly those three significant. What it returns per position is already the FDR-adjusted p on a minus log ten scale, not a raw p.",
+    inputs: ["fasta"],
+    outputs: ["tsv"],
+    extraInputs: [{ label: "Reads of the control group", formats: ["fasta"] }, { label: "Reference sequence of the amplicon", formats: ["fasta"] }],
+    install: {
+      conda: "conda install -c conda-forge -c bioconda bioconductor-methtargetedngs",
+      docker: "docker pull quay.io/biocontainers/bioconductor-methtargetedngs:<tag>",
+      source: "https://bioconductor.org/packages/MethTargetedNGS",
+    },
+    settings: [{ setting: ALIGNMENT_TYPE, text: "{value}" }, { setting: MAX_P, text: "{value}" }],
+    command:
+      "Rscript methtargeted_compare.R {in} {ref} {annot} {set.alignmentType} {set.maxP} {out}",
+    script: { name: "methtargeted_compare.R", code: `
+#!/usr/bin/env Rscript
+# Compares the methylation of an amplicon between two groups with MethTargetedNGS.
+suppressMessages(library(MethTargetedNGS))
+a <- commandArgs(trailingOnly = TRUE)
+case_file <- a[1]; control_file <- a[2]; reference_file <- a[3]
+align_type <- a[4]; max_p <- as.numeric(a[5]); out <- a[6]
+
+# ref_seq is the PATH of the reference fasta, not the sequence itself
+pdf(NULL)
+mcase <- methAlign(case_file, reference_file, align_type = align_type)
+mctrl <- methAlign(control_file, reference_file, align_type = align_type)
+ft <- fishertest_cpg(mctrl, mcase, plot = FALSE)
+# methAlign gives a reads x CpG letter matrix and methAvg one percentage per CpG
+pct_case <- methAvg(mcase, plot = FALSE)
+pct_ctrl <- methAvg(mctrl, plot = FALSE)
+invisible(dev.off())
+
+# fishertest_cpg already returns -log10 of the FDR-adjusted p, not a raw p
+res <- data.frame(cpg = seq_along(ft),
+                  methylation_control = round(pct_ctrl, 2),
+                  methylation_case = round(pct_case, 2),
+                  minus_log10_fdr = as.numeric(ft))
+res$adjusted_p <- signif(10^(-res$minus_log10_fdr), 4)
+write.table(res, out, sep = "\\t", quote = FALSE, row.names = FALSE)
+cat("CpG compared:", nrow(res), "\\n")
+cat("average methylation over the amplicon, control:", round(mean(pct_ctrl), 2),
+    "% case:", round(mean(pct_case), 2), "%\\n")
+cat("CpG below", max_p, "after adjustment:", sum(res$adjusted_p < max_p, na.rm = TRUE), "\\n")
+cat("they are CpG number:", paste(res$cpg[res$adjusted_p < max_p], collapse = " "), "\\n")
+` },
+    license: "Artistic-2.0",
+    language: "R",
+    homepage: "https://bioconductor.org/packages/MethTargetedNGS",
+    citation: "Bioconductor package MethTargetedNGS: perform methylation analysis on next generation sequencing data. https://doi.org/10.18129/B9.bioc.MethTargetedNGS",
+    popularity: 8,
+  },
+  {
+    id: "bubbletree",
+    name: "BubbleTree",
+    dataTypes: ["DNA"],
+    category: "Copy number",
+    summary: "Reads the purity and the ploidy of a tumour off its own variants.",
+    description:
+      "A tumour sample is a mixture, and every copy number call made on it is wrong by the share of normal cells it holds. BubbleTree recovers that share from the data itself: the fraction of reads carrying the minor allele at heterozygous positions, plotted against the segment mean, falls on a grid whose shape is set by the purity and the number of copies, and the fit picks the point of that grid the segments sit on. On a sample simulated at 60 % purity with one copy lost on two chromosomes of ten, it returned a purity of 0.6 and a ploidy of 2.0 exactly, and marked those two chromosomes, and only those, as carrying a single copy in 60 % of the cells.",
+    inputs: ["tsv", "csv"],
+    outputs: ["tsv"],
+    extraInputs: [{ label: "Copy number segments", formats: ["tsv", "csv"] }],
+    install: {
+      conda: "conda install -c conda-forge -c bioconda bioconductor-bubbletree",
+      docker: "docker pull quay.io/biocontainers/bioconductor-bubbletree:<tag>",
+      source: "https://bioconductor.org/packages/BubbleTree",
+    },
+    settings: [{ setting: MAX_PLOIDY, text: "{value}" }],
+    command:
+      "Rscript bubbletree_purity.R {in} {ref} {set.maxPloidy} -0.1 {out}",
+    script: { name: "bubbletree_purity.R", code: `
+#!/usr/bin/env Rscript
+# Estimates the purity and the ploidy of a tumour with BubbleTree.
+suppressMessages({library(BubbleTree); library(GenomicRanges)})
+a <- commandArgs(trailingOnly = TRUE)
+snv_file <- a[1]; seg_file <- a[2]; max_ploidy <- as.numeric(a[3])
+kurtosis <- as.numeric(a[4]); out <- a[5]
+
+snv <- read.delim(snv_file, check.names = FALSE)
+seg <- read.delim(seg_file, check.names = FALSE)
+frac <- if ("fraction" %in% colnames(snv)) snv$fraction else snv$alt / snv$depth
+snp.gr <- GRanges(seqnames = snv$chr,
+                  ranges = IRanges(start = snv$position, width = 1),
+                  freq = as.numeric(frac))
+cnv.gr <- GRanges(seqnames = seg$chr,
+                  ranges = IRanges(start = seg$start, end = seg$end),
+                  num.mark = as.numeric(seg$num.mark),
+                  seg.mean = as.numeric(seg$seg.mean))
+
+rbd <- makeRBD(new("RBD", unimodal.kurtosis = kurtosis), snp.gr, cnv.gr)
+pred <- btpredict(new("BTreePredictor", rbd = rbd, max.ploidy = max_ploidy,
+                      prev.grid = seq(0.2, 1, by = 0.01)))
+d <- pred@result$dist
+# the table names the two allele counts x and y, and p is the share of cells
+res <- data.frame(chr = as.character(d$seqnames), start = d$start, end = d$end,
+                  segment_mean = round(d$lrr, 4), fraction = round(d$hds, 4),
+                  copies_allele1 = d$x, copies_allele2 = d$y,
+                  share_of_cells = round(d$p, 4))
+write.table(res, out, sep = "\\t", quote = FALSE, row.names = FALSE)
+cat("segments:", nrow(res), "\\n")
+cat("purity and ploidy:", info(pred), "\\n")
+` },
+    license: "LGPL (>= 3)",
+    language: "R",
+    homepage: "https://bioconductor.org/packages/BubbleTree",
+    citation: "Zhu W., Kuziora M., Creasy T., Lai Z., Morehouse C., Guo X., Sebastian Y., Shen D., Huang J., Dong J.Z., Shaw M., Streicher K., Ranade K., Higgs B.W., Yao Y. and Hostetter G. (2016) BubbleTree: an intuitive visualization to elucidate tumoral aneuploidy and clonality in somatic mosaicism using next generation sequencing data. Nucleic Acids Research 44(4):e38.",
+    popularity: 21,
+  },
+  {
+    id: "ivas",
+    name: "IVAS",
+    dataTypes: ["RNA", "DNA"],
+    category: "Splicing",
+    summary: "Finds the variants that change how often an exon is kept.",
+    description:
+      "A variant near a splice site can shift the share of transcripts that keep an exon without changing the amount of the gene at all, which a test on gene level expression cannot see. IVAS regresses the inclusion ratio of each exon on the genotype of every nearby variant, either as a ratio or as counts of kept and skipped reads, and labels a hit as a real difference only when the ratio itself moves by more than a tenth. On 120 samples, four exons and six variants, with one variant raising the inclusion of one exon by 0.22 per allele, that pair came first by a wide margin, with a p of 1.3e-72; a second pair passed the adjusted threshold at p 0.001 and was labelled as too small a difference, which is the label to read before the p-value.",
+    inputs: ["tsv", "csv"],
+    outputs: ["tsv"],
+    extraInputs: [{ label: "Genotypes, one row per variant", formats: ["tsv", "csv"] }, { label: "Position of each variant", formats: ["tsv", "csv"] }],
+    install: {
+      conda: "conda install -c conda-forge -c bioconda bioconductor-ivas",
+      docker: "docker pull quay.io/biocontainers/bioconductor-ivas:<tag>",
+      source: "https://bioconductor.org/packages/IVAS",
+    },
+    settings: [{ setting: SQTL_MODEL, text: "{value}" }, { setting: MAX_P, text: "{value}" }],
+    command:
+      "Rscript ivas_sqtl.R {in} {ref} {annot} {set.sqtlModel} {set.maxP} {out}",
+    script: { name: "ivas_sqtl.R", code: `
+#!/usr/bin/env Rscript
+# Looks for the variants that change how often an exon is kept, with IVAS.
+suppressMessages(library(IVAS))
+a <- commandArgs(trailingOnly = TRUE)
+ratio_file <- a[1]; geno_file <- a[2]; locus_file <- a[3]
+method <- a[4]; max_p <- as.numeric(a[5]); out <- a[6]
+
+ratio <- read.delim(ratio_file, row.names = 1, check.names = FALSE)
+geno <- as.matrix(read.delim(geno_file, row.names = 1, check.names = FALSE))
+loc <- read.delim(locus_file, check.names = FALSE)
+samples <- intersect(colnames(ratio), colnames(geno))
+ratio <- ratio[, samples, drop = FALSE]; geno <- geno[, samples, drop = FALSE]
+overlap <- data.frame(snp = loc$SNP, locus = loc$locus, stringsAsFactors = FALSE)
+
+res <- do.call(rbind, lapply(rownames(ratio), function(ex) {
+  # CalSigSNP takes ONE exon at a time, as a one-row matrix named by sample
+  rm1 <- rbind(as.matrix(ratio[ex, , drop = FALSE]))
+  colnames(rm1) <- samples
+  r <- CalSigSNP(ratio.mat = rm1, snp.mat = geno, overlapsnp = overlap,
+                 each.snplocus = loc, chr = as.character(loc$CHR[1]),
+                 each.gene = ex, GroupSam = NULL, method = method)
+  if (is.null(r) || !length(r)) return(NULL)
+  r <- as.data.frame(r, stringsAsFactors = FALSE)
+  r$exon <- ex
+  r
+}))
+if (is.null(res)) stop("IVAS returned no result")
+pcol <- grep("^p", colnames(res), ignore.case = TRUE, value = TRUE)[1]
+res[[pcol]] <- as.numeric(res[[pcol]])
+res$adjusted_p <- signif(p.adjust(res[[pcol]], "BH"), 4)
+res <- res[order(res[[pcol]]), ]
+write.table(res, out, sep = "\\t", quote = FALSE, row.names = FALSE)
+cat("tests:", nrow(res), "\\n")
+cat("below", max_p, "after adjustment:", sum(res$adjusted_p < max_p, na.rm = TRUE), "\\n")
+` },
+    license: "GPL-2",
+    language: "R",
+    homepage: "https://bioconductor.org/packages/IVAS",
+    citation: "Han S., Jung H., Lee K., Kim H. and Kim S. (2017) Genome wide discovery of genetic variants affecting alternative splicing patterns in human using bioinformatics method. Genes & Genomics 39(4):453-459.",
+    popularity: 12,
+  },
+  {
+    id: "meal",
+    name: "MEAL",
+    dataTypes: ["DNA", "RNA"],
+    category: "Methylation",
+    summary: "Tests every methylation probe, and its spread, between two groups.",
+    description:
+      "MEAL runs the methylation comparisons a study needs from one object and one call: the difference in average methylation at each probe, and, if asked, the difference in spread, which is the signal when only part of the cells change. Results come back as one set, so the probe table, the annotation and the plots stay in step. On 1,000 probes over 24 samples, with a region of twelve probes raised by 0.30 in the cases, nine of those twelve came out in the top eleven and eight passed an adjusted p of 0.05, against one false positive. The region finders of this version are deprecated: runBumphunter now returns a message instead of a result, so the step stays at probe level.",
+    inputs: ["tsv", "csv"],
+    outputs: ["tsv"],
+    extraInputs: [{ label: "Sample sheet with the condition of each sample", formats: ["tsv"] }],
+    install: {
+      conda: "conda install -c conda-forge -c bioconda bioconductor-meal",
+      docker: "docker pull quay.io/biocontainers/bioconductor-meal:<tag>",
+      source: "https://bioconductor.org/packages/MEAL",
+    },
+    settings: [{ setting: METHYLATION_ANALYSES, text: "{value}" }, { setting: MAX_P, text: "{value}" }],
+    command:
+      "Rscript meal_dmr.R {in} {ref} {set.methylationAnalyses} {set.maxP} {out}",
+    script: { name: "meal_dmr.R", code: `
+#!/usr/bin/env Rscript
+# Looks for probes and regions whose methylation differs between two groups, with MEAL.
+suppressMessages({library(MEAL); library(minfi); library(GenomicRanges)})
+a <- commandArgs(trailingOnly = TRUE)
+meth_file <- a[1]; samples_file <- a[2]; analyses <- a[3]
+max_p <- as.numeric(a[4]); out <- a[5]
+
+d <- read.delim(meth_file, check.names = FALSE)
+s <- read.delim(samples_file, check.names = FALSE)
+vals <- as.matrix(d[, -(1:3)])
+rownames(vals) <- d[[1]]
+s <- s[match(colnames(vals), s$sample), ]
+gr <- GRanges(seqnames = d$chr, ranges = IRanges(start = d$pos, width = 1),
+              names = d[[1]])
+names(gr) <- d[[1]]
+set <- GenomicRatioSet(gr = gr, Beta = vals,
+                       colData = DataFrame(condition = factor(s$condition),
+                                           row.names = colnames(vals)),
+                       annotation = c(array = "IlluminaHumanMethylation450k",
+                                      annotation = "ilmn12.hg19"))
+res <- runPipeline(set = set, variable_names = "condition",
+                   analyses = strsplit(analyses, ",")[[1]], verbose = FALSE,
+                   warnings = FALSE)
+probes <- getProbeResults(res, rid = "DiffMean", fNames = NULL)
+probes <- data.frame(probe = rownames(probes), chr = as.character(seqnames(gr))[
+                       match(rownames(probes), names(gr))],
+                     position = start(gr)[match(rownames(probes), names(gr))],
+                     difference = round(probes$logFC, 4),
+                     p_value = signif(probes$P.Value, 4),
+                     adjusted_p = signif(probes$adj.P.Val, 4),
+                     stringsAsFactors = FALSE)
+probes <- probes[order(probes$p_value), ]
+write.table(probes, out, sep = "\\t", quote = FALSE, row.names = FALSE)
+cat("probes tested:", nrow(probes), "\\n")
+cat("below", max_p, "after adjustment:", sum(probes$adjusted_p < max_p, na.rm = TRUE), "\\n")
+if ("DiffVar" %in% strsplit(analyses, ",")[[1]]) {
+  v <- try(getProbeResults(res, rid = "DiffVar", fNames = NULL), silent = TRUE)
+  if (!inherits(v, "try-error") && !is.null(v) && nrow(v)) {
+    vf <- paste0(sub("\\\\.[^.]*$", "", out), "-variability.tsv")
+    write.table(data.frame(probe = rownames(v), v), vf, sep = "\\t",
+                quote = FALSE, row.names = FALSE)
+    cat("probes with a variability test:", nrow(v), "\\n")
+  }
+}
+` },
+    license: "Artistic-2.0",
+    language: "R",
+    homepage: "https://bioconductor.org/packages/MEAL",
+    citation: "Bioconductor package MEAL: perform methylation analysis. https://doi.org/10.18129/B9.bioc.MEAL",
+    popularity: 16,
   },
 ];

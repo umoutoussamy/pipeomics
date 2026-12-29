@@ -690,6 +690,19 @@ export const PIPELINE_READY: Record<string, { testedOn: string; version: string 
   calibracurve: { testedOn: "2026-12-29", version: "1.0.0" },
   gcmap: { testedOn: "2026-12-29", version: "1.48.0" },
   topaseq: { testedOn: "2026-12-29", version: "1.20.0" },
+  // lot 28 of the complete catalogue records, tried on 2026-12-29
+  category: { testedOn: "2026-12-29", version: "2.72.0" },
+  gosim: { testedOn: "2026-12-29", version: "1.40.0" },
+  rgsepd: { testedOn: "2026-12-29", version: "1.38.0" },
+  assign: { testedOn: "2026-12-29", version: "1.42.0" },
+  sigar: { testedOn: "2026-12-29", version: "1.35.0" },
+  asset: { testedOn: "2026-12-29", version: "2.24.0" },
+  fastliquidassociation: { testedOn: "2026-12-29", version: "1.42.0" },
+  cssp: { testedOn: "2026-12-29", version: "1.37.0" },
+  methtargetedngs: { testedOn: "2026-12-29", version: "1.42.0" },
+  bubbletree: { testedOn: "2026-12-29", version: "2.36.0" },
+  ivas: { testedOn: "2026-12-29", version: "2.30.0" },
+  meal: { testedOn: "2026-12-29", version: "1.28.0" },
 };
 
 export function isPipelineReady(id: string): boolean {

@@ -2225,3 +2225,117 @@ export const PATHWAY_TOPOLOGY_METHOD: Setting = {
   help: "Each method uses the shape of the pathway differently. TAPPA scores every sample from the expression of connected genes, PRS weighs a changed gene by how many genes lie downstream of it, TopologyGSA compares means and covariance structures, and DEGraph tests in a basis built from the graph itself.",
   default: "TAPPA",
 };
+
+export const SIMILARITY_MEASURE: Setting = {
+  id: "similarityMeasure",
+  kind: "choice",
+  label: "How two terms are compared",
+  help: "Lin and Jiang-Conrath both scale the information the two terms share by the information each carries, so they stay between 0 and 1. Resnik only counts what they share, so a pair deep in the ontology scores high whatever the terms themselves are.",
+  options: [
+    { value: "Lin", label: "Lin" },
+    { value: "Resnik", label: "Resnik" },
+    { value: "JiangConrath", label: "Jiang-Conrath" },
+  ],
+  default: "Lin",
+};
+
+export const SIGNATURE_GENES: Setting = {
+  id: "signatureGenes",
+  kind: "number",
+  label: "Genes kept in the signature",
+  help: "How many of the genes that separate the two training groups are used to score the other samples, strongest first. A few dozen is the usual choice: a longer list adds genes whose behaviour is close to noise.",
+  min: 5,
+  max: 2000,
+  default: "50",
+};
+
+export const CIS_TEST_STATISTIC: Setting = {
+  id: "cisTestStatistic",
+  kind: "choice",
+  label: "Statistic used on each gene",
+  help: "The weighted Cramer-von Mises statistic compares the whole distribution of expression between copy number states, so it also catches a change in spread. The Wilcoxon-Mann-Whitney one only compares the middle, which is steadier on few samples.",
+  options: [
+    { value: "wcvm", label: "Weighted Cramer-von Mises" },
+    { value: "wmw", label: "Wilcoxon-Mann-Whitney" },
+  ],
+  default: "wcvm",
+};
+
+export const TRIPLETS_KEPT: Setting = {
+  id: "tripletsKept",
+  kind: "number",
+  label: "Triplets written out",
+  help: "Only this many triplets are kept, the strongest first. The search looks at every pair for every third gene, so the list has to be cut somewhere.",
+  min: 5,
+  max: 5000,
+  default: "50",
+};
+
+export const CORRELATION_CHANGE: Setting = {
+  id: "correlationChange",
+  kind: "number",
+  label: "Change in correlation required",
+  help: "A pair is only examined when its correlation moves by at least this much between the low and the high third of the third gene. Correlations run from -1 to 1, so 0.5 is already a clear change and keeps the search short.",
+  min: 0.1,
+  max: 2,
+  decimals: true,
+  default: "0.5",
+};
+
+export const FOLD_ENRICHMENT: Setting = {
+  id: "foldEnrichment",
+  kind: "number",
+  label: "Enrichment a bin must reach",
+  help: "A bin is called only if its signal is at least this many times what the fitted background predicts there. Four is strict and keeps nearly every call right; two finds more and lets more noise through.",
+  min: 1,
+  max: 100,
+  decimals: true,
+  default: "4",
+};
+
+export const ALIGNMENT_TYPE: Setting = {
+  id: "alignmentType",
+  kind: "choice",
+  label: "How reads are aligned to the amplicon",
+  help: "A local alignment matches the best stretch of each read, which suits reads that run past the amplicon or stop early. A global one forces the whole read to line up end to end, and an overlap alignment only pins the ends that meet.",
+  options: [
+    { value: "local", label: "Local" },
+    { value: "global", label: "Global" },
+    { value: "overlap", label: "Overlap" },
+  ],
+  default: "local",
+};
+
+export const MAX_PLOIDY: Setting = {
+  id: "maxPloidy",
+  kind: "number",
+  label: "Largest number of copies considered",
+  help: "The search tries every whole number of copies up to this one for each segment. Six covers nearly every tumour; raising it makes the fit slower and lets an odd segment pull the whole estimate.",
+  min: 2,
+  max: 12,
+  default: "6",
+};
+
+export const SQTL_MODEL: Setting = {
+  id: "sqtlModel",
+  kind: "choice",
+  label: "Model fitted on each exon",
+  help: "The linear model takes the share of reads that keep the exon as it is, which is the usual choice. The binomial model counts kept and skipped reads instead, which suits an exon measured on few reads.",
+  options: [
+    { value: "lm", label: "Linear" },
+    { value: "glm", label: "Binomial" },
+  ],
+  default: "lm",
+};
+
+export const METHYLATION_ANALYSES: Setting = {
+  id: "methylationAnalyses",
+  kind: "choice",
+  label: "What is compared at each probe",
+  help: "The average methylation is what almost every study reports. Adding the spread also tests whether one group varies more than the other, which is the signal in a mixed tissue or an early tumour.",
+  options: [
+    { value: "DiffMean", label: "The average only" },
+    { value: "DiffMean,DiffVar", label: "The average and the spread" },
+  ],
+  default: "DiffMean",
+};
