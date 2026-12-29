@@ -599,6 +599,19 @@ export const PIPELINE_READY: Record<string, { testedOn: string; version: string 
   roleswitch: { testedOn: "2026-12-29", version: "1.25.0" },
   psea: { testedOn: "2026-12-29", version: "1.36.0" },
   fourcseq: { testedOn: "2026-12-29", version: "1.24.0" },
+  // Lot 21 of the complete records, tested on 2026-12-29
+  scenic: { testedOn: "2026-12-29", version: "0.12.1" },
+  profia: { testedOn: "2026-12-29", version: "1.23.0" },
+  kmerfinder: { testedOn: "2026-12-29", version: "3.0.2" },
+  demuxlet: { testedOn: "2026-12-29", version: "1.0" },
+  ngsutils: { testedOn: "2026-12-29", version: "0.5.9" },
+  mhcflurry: { testedOn: "2026-12-29", version: "2.5.45" },
+  revoluzer: { testedOn: "2026-12-29", version: "0.1.8" },
+  graphprot: { testedOn: "2026-12-29", version: "1.1.7" },
+  clonotyper: { testedOn: "2026-12-29", version: "1.32.1" },
+  ribotaper: { testedOn: "2026-12-29", version: "1.3.1" },
+  junctionseq: { testedOn: "2026-12-29", version: "1.17.0" },
+  "dia-umpire": { testedOn: "2026-12-29", version: "2.1.6" },
 };
 
 export function isPipelineReady(id: string): boolean {
