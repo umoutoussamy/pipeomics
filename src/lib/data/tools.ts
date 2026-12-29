@@ -3,6 +3,7 @@ import {
   ADAPTER,
   AMPLICON,
   ANALYSED_REGION,
+  ANNOTATION_BUILD,
   ASCORE,
   ASSEMBLY_KMER,
   AUGUSTUS_SPECIES,
@@ -76,7 +77,9 @@ import {
   MIN_CLUSTER_HEIGHT,
   MIN_CONTIG,
   MIN_GENES,
+  MIN_JUNCTION_READS,
   MIN_METH_DEPTH,
+  MIN_REGION_CPGS,
   minFold,
   minLength,
   minQuality,
@@ -99,17 +102,20 @@ import {
   PATHWAY_GENES,
   PATHWAY_TEST,
   PATTERN,
+  PEAK_SD,
   PERMUTATIONS,
   PHENOTYPE_FRAMEWORK,
   PHOSPHORYLATION,
   PLOIDY,
   PLOIDY_1_OR_2,
+  PLOT_COLUMNS,
   POPULATION_TYPE,
   POPULATIONS,
   PRECURSOR_TOLERANCE,
   PROFILE_BINS,
   PROFILE_WINDOW,
   PSITE_OFFSETS,
+  QTL_MODEL,
   QUANT_TOLERANCE,
   RARE_WINDOW,
   READ_LENGTH,
@@ -123,6 +129,7 @@ import {
   SAMPLING_PROBABILITY,
   SECOND_CUTTER,
   SEED_COMPOUNDS,
+  SEGMENT_LABELS,
   SEURAT_RESOLUTION,
   SOM_GRID,
   SPECTRAL_TEST,
@@ -133,10 +140,12 @@ import {
   SUBMITTED_SPECIES,
   SUBMITTED_STRAIN,
   TARGET_COMPOUNDS,
+  TARGET_DB,
   TAXONOMIC_DIVISION,
   TMT_KIT,
   TRAINING_ROUNDS,
   TRAIT_TEST,
+  TRANSCRIPTS_SHOWN,
   TRNA_ORGANISM,
   VARIANT_FREQUENCY,
   VARIANT_QUALITY,
@@ -17448,5 +17457,588 @@ rm -rf "$work"
     homepage: "http://mirtop.github.io",
     citation: "Desvignes T., Loher P., Eilbeck K., Ma J., Urgese G., Fromm B., Sydes J., Aparicio-Puerta E., Barrera V., Espin R., Thibord F., Ma X., Rozowsky J., Hackenberg M., Mandoiu I., Nesme J., Nunez-Iglesias J., Pantano L., et al. (2020) Unification of miRNA and isomiR research: the mirGFF3 format and the mirtop API. Bioinformatics 36(3):698-703.",
     popularity: 34,
+  },
+  {
+    id: "segway",
+    name: "Segway",
+    dataTypes: ["DNA"],
+    category: "Chromatin segmentation",
+    summary: "Cuts the genome into labelled segments from one or more signal tracks.",
+    description:
+      "Given a track of signal along the genome, Segway asks which places behave the same way and gives each behaviour a label, without being told in advance what the labels mean. It fits a dynamic Bayesian network that reads the signal at its own resolution and keeps the position in mind, so a label covers a stretch rather than a single point, and it copes with the parts of the genome where a track has no value at all. What each label stands for is for you to read afterwards, by looking at where it falls. The step trains the model on the track you give and then labels the whole sequence with it.",
+    inputs: ["bedgraph", "wig"],
+    outputs: ["bed"],
+    extraInputs: [{ label: "Reference genome", formats: ["fasta"] }],
+    install: {
+      conda: "conda install -c conda-forge -c bioconda segway \"hdf5=1.10\" \"numpy<1.24\" \"path<16\"",
+      docker: "docker pull quay.io/biocontainers/segway:<tag>",
+      source: "https://segway.hoffmanlab.org/",
+    },
+    settings: [{ setting: SEGMENT_LABELS, text: "{value}" }],
+    command:
+      "bash segway_segment.sh {in} {ref} {set.segmentLabels} {out}",
+    script: { name: "segway_segment.sh", code: `
+#!/bin/bash
+# Segway: segments a genome from one or more signal tracks.
+# $1 signal (bedGraph or wig)  $2 reference FASTA  $3 number of labels  $4 output BED
+set -euo pipefail
+IN="$1"; REF="$2"; LABELS="$3"; OUT="$4"
+WORK="$(mktemp -d segway_XXXX -p .)"
+genomedata-load -s "$REF" -t signal="$IN" "$WORK/archive"
+segway train --num-labels="$LABELS" --max-train-rounds=8 --resolution=200 \\
+  "$WORK/archive" "$WORK/traindir"
+segway annotate "$WORK/archive" "$WORK/traindir" "$WORK/anndir"
+zcat "$WORK/anndir/segway.bed.gz" | grep -v '^track' | sort -k1,1 -k2,2n > "$OUT"
+echo "Segway wrote $(grep -c '' "$OUT") segments with $LABELS labels."
+` },
+    license: "GPL-2.0-or-later",
+    language: "Python",
+    homepage: "http://segway.hoffmanlab.org/",
+    citation: "Hoffman M.M., Buske O.J., Wang J., Weng Z., Bilmes J.A. and Noble W.S. (2012) Unsupervised pattern discovery in human chromatin structure through genomic segmentation. Nature Methods 9(5):473-476.",
+    popularity: 600,
+  },
+  {
+    id: "f-seq",
+    name: "F-seq",
+    dataTypes: ["DNA"],
+    category: "Peak calling",
+    summary: "Calls the regions where aligned reads pile up, from a BED of reads.",
+    description:
+      "A pile of reads is a list of positions, and turning it into regions means deciding how far the signal of one read reaches and how high a pile has to be before it counts. F-seq spreads each read over a smooth kernel, which gives a continuous density instead of a histogram with arbitrary bins, and calls a region where the density rises a chosen number of standard deviations above what the same reads scattered at random would give. It was written for DNase-seq and open chromatin, where the regions are short and close together, and it reads plain BED, so it works on any aligned reads turned into intervals.",
+    inputs: ["bed"],
+    outputs: ["bed"],
+    install: {
+      conda: "conda install -c conda-forge -c bioconda fseq",
+      docker: "docker pull quay.io/biocontainers/fseq:<tag>",
+      source: "https://github.com/aboyle/F-seq",
+    },
+    settings: [{ setting: PEAK_SD, text: "{value}" }, { setting: FRAGMENT_LENGTH, text: "{value}" }],
+    command:
+      "bash fseq_peaks.sh {in} {set.peakSd} {set.fragment} {out}",
+    script: { name: "fseq_peaks.sh", code: `
+#!/bin/bash
+# F-Seq: calls peaks from a BED of aligned reads.
+# $1 reads BED  $2 threshold in standard deviations  $3 fragment size  $4 output BED
+set -euo pipefail
+IN="$1"; SD="$2"; FRAG="$3"; OUT="$4"
+WORK="$(mktemp -d fseq_XXXX -p .)"
+mkdir -p "$WORK/in" "$WORK/out"
+cp "$IN" "$WORK/in/reads.bed"
+fseq -Xmx4g -of npf -t "$SD" -f "$FRAG" -o "$WORK/out" "$WORK/in/reads.bed"
+cat "$WORK/out"/*.npf | sort -k1,1 -k2,2n > "$OUT"
+echo "F-Seq wrote $(grep -c '' "$OUT") peaks at $SD standard deviations."
+` },
+    license: "GPL-3.0",
+    language: "Java",
+    homepage: "https://github.com/aboyle/F-seq",
+    citation: "Boyle A.P., Guinney J., Crawford G.E. and Furey T.S. (2008) F-Seq: a feature density estimator for high-throughput sequence tags. Bioinformatics 24(21):2537-2538.",
+    popularity: 280,
+  },
+  {
+    id: "gtrellis",
+    name: "gtrellis",
+    dataTypes: ["DNA", "RNA"],
+    category: "Visualisation",
+    summary: "Draws a value or a set of regions along every sequence of the genome.",
+    description:
+      "A genome-wide picture has to fit a long axis on a short page, and gtrellis does it by giving each chromosome its own panel and laying the panels out in rows and columns, so the whole genome is read at once without a circle. The step draws the fourth column of the file as points when the file carries one, which suits a coverage or a score, and draws the intervals as marks when it does not, which suits a list of regions. The picture is for reading, so this step ends a branch of a pipeline.",
+    inputs: ["bedgraph", "bed"],
+    outputs: ["png"],
+    reportOnly: true,
+    install: {
+      conda: "conda install -c conda-forge -c bioconda bioconductor-gtrellis",
+      docker: "docker pull quay.io/biocontainers/bioconductor-gtrellis:<tag>",
+      source: "https://bioconductor.org/packages/gtrellis",
+    },
+    settings: [{ setting: PLOT_COLUMNS, text: "{value}" }],
+    command:
+      "Rscript gtrellis_plot.R {in} {set.plotColumns} {out}",
+    script: { name: "gtrellis_plot.R", code: `
+# gtrellis: draws a genome-wide trellis plot of a signal or a set of regions.
+# args: input (bedGraph or BED), columns, output PNG
+args <- commandArgs(trailingOnly = TRUE)
+suppressPackageStartupMessages(library(gtrellis))
+tab <- read.table(args[1], sep = "\\t", comment.char = "#")
+cols <- max(1, as.integer(args[2]))
+names(tab)[1:3] <- c("chr", "start", "end")
+has_value <- ncol(tab) >= 4 && is.numeric(tab[[4]])
+if (has_value) names(tab)[4] <- "value"
+chroms <- do.call(rbind, lapply(split(tab, tab$chr), function(d)
+  data.frame(chr = d$chr[1], start = 0, end = max(d$end))))
+chroms <- chroms[order(chroms$chr), ]
+png(args[length(args)], width = 1500, height = 300 + 220 * ceiling(nrow(chroms) / cols), res = 110)
+if (has_value) {
+  gtrellis_layout(data = chroms, n_track = 1, ncol = cols, byrow = TRUE,
+                  track_ylim = range(tab$value), track_axis = TRUE,
+                  add_name_track = TRUE, add_ideogram_track = FALSE,
+                  xpadding = c(0.01, 0.01))
+  add_points_track(tab, tab$value, size = unit(0.6, "mm"), gp = gpar(col = "#1b9e77"))
+} else {
+  gtrellis_layout(data = chroms, n_track = 1, ncol = cols, byrow = TRUE,
+                  track_ylim = c(0, 1), track_axis = FALSE,
+                  add_name_track = TRUE, add_ideogram_track = FALSE)
+  add_rect_track(tab, h1 = 0, h2 = 1, gp = gpar(fill = "#d95f02", col = NA))
+}
+invisible(dev.off())
+cat("gtrellis drew", nrow(tab), "rows over", nrow(chroms), "sequences\\n")
+` },
+    license: "MIT + file LICENSE",
+    language: "R",
+    homepage: "https://bioconductor.org/packages/gtrellis",
+    citation: "Gu Z., Eils R. and Schlesner M. (2016) gtrellis: an R/Bioconductor package for making genome-level Trellis graphics. BMC Bioinformatics 17:169.",
+    popularity: 96,
+  },
+  {
+    id: "sictools",
+    name: "SICtools",
+    dataTypes: ["DNA"],
+    category: "Variant calling",
+    summary: "Finds the positions where two alignment files of related samples differ.",
+    description:
+      "A tumour and its matched normal, or two strains of the same background, differ at a handful of positions among millions that agree, and calling the variants of each file separately then subtracting them misses the positions where both files are uncertain. SICtools compares the two files position by position instead: it counts the bases of each file at every position of the region and tests whether the two counts could come from the same place, with Fisher's test and the distance between the two base compositions. A control sample is required, since the whole method is the comparison of two files.",
+    inputs: ["bam"],
+    outputs: ["tsv"],
+    extraInputs: [{ label: "Reference genome", formats: ["fasta"] }],
+    install: {
+      conda: "conda install -c conda-forge -c bioconda bioconductor-sictools",
+      docker: "docker pull quay.io/biocontainers/bioconductor-sictools:<tag>",
+      source: "https://bioconductor.org/packages/SICtools",
+    },
+    settings: [{ setting: CONTROL, text: " {control}" }, { setting: MAX_P, text: "{value}" }],
+    command:
+      "Rscript sictools_diff.R {in} {ref}{set.control} {set.maxP} {out}",
+    script: { name: "sictools_diff.R", code: `
+# SICtools: finds the positions where two alignment files differ.
+# args: sample BAM, reference FASTA, control BAM, p-value cutoff, output TSV
+args <- commandArgs(trailingOnly = TRUE)
+suppressPackageStartupMessages(library(SICtools))
+bam1 <- args[1]; ref <- args[2]; bam2 <- args[3]
+pcut <- as.numeric(args[4]); out <- args[length(args)]
+suppressPackageStartupMessages(library(Rsamtools))
+if (!file.exists(paste0(ref, ".fai"))) indexFa(ref)
+for (b in c(bam1, bam2))
+  if (!file.exists(paste0(b, ".bai"))) indexBam(b)
+fai <- read.table(paste0(ref, ".fai"), sep = "\\t")
+res <- do.call(rbind, lapply(seq_len(nrow(fai)), function(i) {
+  r <- snpDiff(bam1 = bam1, bam2 = bam2, refFsa = ref,
+               regChr = as.character(fai[i, 1]), regStart = 1, regEnd = fai[i, 2],
+               minBaseQuality = 13, minMapQuality = 20, nCores = 2,
+               pValueCutOff = pcut, baseDistCutOff = 0.1)
+  if (is.null(r) || nrow(r) == 0) NULL else r
+}))
+if (is.null(res)) res <- data.frame()
+write.table(res, out, sep = "\\t", quote = FALSE, row.names = FALSE)
+cat("SICtools wrote", nrow(res), "differing positions\\n")
+` },
+    license: "GPL (>=2)",
+    language: "R",
+    homepage: "https://bioconductor.org/packages/SICtools",
+    citation: "Xing X. and Wei W. (2016) SICtools: find SNV/Indel differences between two bam files with near relationship. R package version 1.x, Bioconductor.",
+    popularity: 20,
+  },
+  {
+    id: "ramr",
+    name: "ramr",
+    dataTypes: ["DNA"],
+    category: "Methylation",
+    summary: "Finds the regions whose methylation is aberrant in one or two samples only.",
+    description:
+      "A differentially methylated region separates two groups; an epimutation is the opposite, a stretch where one sample out of a hundred has left the others, and a test built for groups will not see it. ramr fits, at every measured cytosine, the distribution that the whole cohort follows, flags the samples that fall outside it, and joins the neighbouring flags of the same sample into a region, so a rare event is reported with the sample it belongs to. Give one table of methylation values with one column per sample, and expect the method to need a cohort: with a handful of samples there is no distribution to depart from.",
+    inputs: ["tsv", "csv"],
+    outputs: ["tsv"],
+    install: {
+      conda: "conda install -c conda-forge -c bioconda bioconductor-ramr",
+      docker: "docker pull quay.io/biocontainers/bioconductor-ramr:<tag>",
+      source: "https://bioconductor.org/packages/ramr",
+    },
+    settings: [{ setting: MIN_REGION_CPGS, text: "{value}" }, { setting: MAX_P, text: "{value}" }],
+    command:
+      "Rscript ramr_amr.R {in} {set.minRegionCpgs} {set.maxP} {out}",
+    script: { name: "ramr_amr.R", code: `
+# ramr: finds rare aberrant methylation in a table of beta values.
+# args: beta table (chrom, start, end, one column per sample), CpGs per region,
+#       p-value cutoff, output TSV
+args <- commandArgs(trailingOnly = TRUE)
+suppressPackageStartupMessages({library(ramr); library(GenomicRanges)})
+tab <- read.delim(args[1], check.names = FALSE)
+mincpg <- as.integer(args[2]); pcut <- as.numeric(args[3])
+out <- args[length(args)]
+stopifnot(ncol(tab) > 4)
+gr <- GRanges(as.character(tab[[1]]), IRanges(tab[[2]] + 1, tab[[3]]))
+mcols(gr) <- as.matrix(tab[, -(1:3), drop = FALSE])
+amr <- getAMR(gr, compute = "beta+binom", combine = "threshold",
+              combine.threshold = pcut, combine.window = 300,
+              combine.min.cpgs = mincpg, ncores = 2, verbose = FALSE)
+d <- as.data.frame(amr)
+d <- d[, !vapply(d, is.list, logical(1)), drop = FALSE]
+write.table(d, out, sep = "\\t", quote = FALSE, row.names = FALSE)
+cat("ramr wrote", nrow(d), "aberrantly methylated regions\\n")
+` },
+    license: "Artistic-2.0",
+    language: "R",
+    homepage: "https://bioconductor.org/packages/ramr",
+    citation: "Nikolaienko O., Lonning P.E. and Knappskog S. (2021) ramr: an R/Bioconductor package for detection of rare aberrantly methylated regions. Bioinformatics 38(1):133-140.",
+    popularity: 14,
+  },
+  {
+    id: "selex",
+    name: "SELEX",
+    dataTypes: ["DNA", "Proteins"],
+    category: "Motif discovery",
+    summary: "Measures how strongly a protein binds every short sequence, from SELEX-seq rounds.",
+    description:
+      "In a SELEX experiment a pool of random sequences is passed over a protein and the bound part is sequenced, so a sequence that binds well is seen more often than chance. Chance is the hard part: a random pool is not uniform, and the bias of the pool has to be measured before any enrichment means anything. The package fits that bias as a Markov model on the reads of round zero, then reports for every k-mer of the later round how far its count departs from what the model expects, which is a relative affinity. The step reads the fixed parts of the reads off the files themselves, so the barcodes need not be typed in.",
+    inputs: ["fastq"],
+    outputs: ["tsv"],
+    extraInputs: [{ label: "Reads of round 0", formats: ["fastq"] }],
+    install: {
+      conda: "conda install -c conda-forge -c bioconda bioconductor-selex",
+      docker: "docker pull quay.io/biocontainers/bioconductor-selex:<tag>",
+      source: "https://bioconductor.org/packages/SELEX",
+    },
+    settings: [{ setting: MOTIF_WIDTH, text: "{value}" }],
+    command:
+      "Rscript selex_motif.R {in} {ref} {set.motifWidth} {out}",
+    script: { name: "selex_motif.R", code: `
+# SELEX: builds the binding model of a SELEX-seq experiment.
+# args: reads of the last round (FASTQ), reads of round 0 (FASTQ), k, output TSV
+args <- commandArgs(trailingOnly = TRUE)
+suppressPackageStartupMessages(library(SELEX))
+last <- normalizePath(args[1]); zero <- normalizePath(args[2])
+k <- as.integer(args[3]); out <- args[length(args)]
+work <- file.path(getwd(), "selex_work")
+dir.create(work, showWarnings = FALSE)
+selex.config(workingDir = work, maxThreadNumber = 2)
+# the barcodes are read off the reads themselves: the part every read shares
+common <- function(path) {
+  con <- gzfile(path, "rt"); on.exit(close(con))
+  seqs <- character(0)
+  repeat {
+    block <- readLines(con, n = 4000)
+    if (length(block) == 0) break
+    seqs <- c(seqs, block[seq(2, length(block), by = 4)])
+    if (length(seqs) >= 2000) break
+  }
+  seqs <- seqs[nchar(seqs) == nchar(seqs[1])]
+  m <- do.call(rbind, strsplit(seqs, ""))
+  same <- apply(m, 2, function(x) length(unique(x)) == 1)
+  n <- ncol(m)
+  left <- 0; while (left < n && same[left + 1]) left <- left + 1
+  right <- 0; while (right < n - left && same[n - right]) right <- right + 1
+  list(left = paste(m[1, seq_len(left)], collapse = ""),
+       right = if (right > 0) paste(m[1, (n - right + 1):n], collapse = "") else "",
+       var = n - left - right)
+}
+bc <- common(zero)
+cat("barcodes:", bc$left, bc$right, " variable region:", bc$var, "\\n")
+selex.defineSample(seqName = "round0", seqFile = zero, sampleName = "R0", round = 0,
+                   varLength = bc$var, leftBarcode = bc$left, rightBarcode = bc$right)
+selex.defineSample(seqName = "roundN", seqFile = last, sampleName = "RN", round = 1,
+                   varLength = bc$var, leftBarcode = bc$left, rightBarcode = bc$right)
+r0 <- selex.sample(seqName = "round0", sampleName = "R0", round = 0)
+rn <- selex.sample(seqName = "roundN", sampleName = "RN", round = 1)
+mm <- selex.mm(sample = r0, order = NA, Kmax = min(6, bc$var - 1))
+aff <- selex.affinities(sample = rn, k = k, markovModel = mm)
+aff <- aff[order(-aff$Affinity), ]
+write.table(aff, out, sep = "\\t", quote = FALSE, row.names = FALSE)
+cat("SELEX wrote", nrow(aff), "k-mers of length", k,
+    "- best:", as.character(aff$Kmer[1]), "\\n")
+` },
+    license: "GPL (>=2)",
+    language: "R",
+    homepage: "https://bioconductor.org/packages/SELEX",
+    citation: "Riley T.R., Slattery M., Abe N., Rastogi C., Liu D., Mann R.S. and Bussemaker H.J. (2014) SELEX-seq: a method for characterizing the complete repertoire of binding site preferences for transcription factor complexes. Methods in Molecular Biology 1196:255-278.",
+    popularity: 130,
+  },
+  {
+    id: "tadbit",
+    name: "TADbit",
+    dataTypes: ["DNA"],
+    category: "Chromatin structure",
+    summary: "Finds the topological domains of a Hi-C contact matrix.",
+    description:
+      "A Hi-C map is blocky: inside a domain everything touches everything, and across a boundary the contacts drop. TADbit finds those boundaries by breaking the matrix into the set of consecutive blocks that explains the counts best, with a model that expects contacts to fall with distance, and it scores each domain by how clearly its boundaries stand out. The width of the bins is not written in the matrix, so it has to be given here, and it has to be the width the map was built with. The step reports the domains in bins and in bases.",
+    inputs: ["hic-matrix", "tsv"],
+    outputs: ["tsv"],
+    install: {
+      conda: "conda install -c conda-forge -c bioconda tadbit \"scipy<1.12\"",
+      docker: "docker pull quay.io/biocontainers/tadbit:<tag>",
+      source: "https://github.com/3DGenomes/TADbit",
+    },
+    settings: [{ setting: BIN_RESOLUTION, text: "{value}" }],
+    command:
+      "python3 tadbit_tads.py {in} {set.binResolution} {out}",
+    script: { name: "tadbit_tads.py", code: `
+#!/usr/bin/env python3
+"""TADbit: finds the topological domains of a contact matrix.
+args: matrix (tab separated), bin width, output TSV"""
+import sys
+from pytadbit import Chromosome
+
+def size(text):
+    t = str(text).strip().lower().replace(" ", "")
+    mult = 1
+    if t.endswith("k"): mult, t = 1000, t[:-1]
+    elif t.endswith("m"): mult, t = 1000000, t[:-1]
+    elif t.endswith("g"): mult, t = 1000000000, t[:-1]
+    return int(float(t) * mult)
+
+matrix, res, out = sys.argv[1], size(sys.argv[2]), sys.argv[3]
+c = Chromosome(name="sample")
+c.add_experiment("sample", hic_data=matrix, resolution=res)
+c.find_tad(["sample"], n_cpus=2)
+exp = c.experiments["sample"]
+with open(out, "w") as f:
+    f.write("tad\\tstart_bin\\tend_bin\\tstart\\tend\\tscore\\n")
+    for k in sorted(exp.tads, key=lambda x: exp.tads[x]["start"]):
+        t = exp.tads[k]
+        f.write("%s\\t%d\\t%d\\t%d\\t%d\\t%s\\n" % (k, int(t["start"]) + 1, int(t["end"]) + 1,
+                int(t["start"]) * res, (int(t["end"]) + 1) * res, t.get("score")))
+print("TADbit wrote %d domains at %d bp bins" % (len(exp.tads), res))
+` },
+    license: "GPL-3.0",
+    language: "Python",
+    homepage: "http://3dgenomes.github.io/TADbit/",
+    citation: "Serra F., Bau D., Goodstadt M., Castillo D., Filion G.J. and Marti-Renom M.A. (2017) Automatic analysis and 3D-modelling of Hi-C data using TADbit reveals structural features of the fly chromatin colors. PLoS Computational Biology 13(7):e1005665.",
+    popularity: 330,
+  },
+  {
+    id: "splicesites",
+    name: "spliceSites",
+    dataTypes: ["RNA"],
+    category: "Splicing",
+    summary: "Gathers the gaps of spliced alignments into junctions and names the gene of each.",
+    description:
+      "A read that crosses a junction is aligned with a gap, and the junctions of a run are therefore already in the alignment file: what is missing is the counting and the names. spliceSites walks the alignments once, gathers the gaps that share their two ends into one site with the number of reads that crossed it and the number of distinct starting positions among them, and matches each site against the junctions of an annotation, so a known junction gets its gene and a new one stands out by having none. The second number matters: a junction crossed by many reads that all start at the same base is usually one duplicate seen many times.",
+    inputs: ["bam", "sam"],
+    outputs: ["tsv"],
+    extraInputs: [{ label: "Annotation of the genome", formats: ["gtf"] }],
+    install: {
+      conda: "conda install -c conda-forge -c bioconda bioconductor-splicesites",
+      docker: "docker pull quay.io/biocontainers/bioconductor-splicesites:<tag>",
+      source: "https://bioconductor.org/packages/spliceSites",
+    },
+    settings: [{ setting: MIN_JUNCTION_READS, text: "{value}" }],
+    command:
+      "Rscript splicesites_gaps.R {in} {annot} {set.minJunctionReads} {out}",
+    script: { name: "splicesites_gaps.R", code: `
+# spliceSites: gathers the alignment gaps of an RNA-seq run into splice sites.
+# args: alignments (BAM), annotation (GTF), reads needed on a junction, output TSV
+args <- commandArgs(trailingOnly = TRUE)
+suppressPackageStartupMessages({library(spliceSites); library(refGenome)})
+bam <- args[1]; gtf <- args[2]
+minreads <- as.integer(args[3]); out <- args[length(args)]
+if (!file.exists(paste0(bam, ".bai")))
+  suppressPackageStartupMessages(Rsamtools::indexBam(bam))
+ga <- readMergedBamGaps(bam)
+if (file.exists(gtf)) {
+  ens <- ensemblGenome()
+  basedir(ens) <- dirname(normalizePath(gtf))
+  read.gtf(ens, basename(gtf))
+  annotation(ga) <- annotate(ga, getSpliceTable(ens))
+}
+d <- as.data.frame(ga)
+d <- d[d$nAligns >= minreads, , drop = FALSE]
+d$intron_start <- d$lend + 1
+d$intron_end <- d$rstart - 1
+write.table(d, out, sep = "\\t", quote = FALSE, row.names = FALSE)
+cat("spliceSites wrote", nrow(d), "splice sites with at least", minreads, "reads\\n")
+` },
+    license: "GPL-2",
+    language: "R",
+    homepage: "http://bioconductor.org/packages/release/bioc/html/spliceSites.html",
+    citation: "Kaisers W. (2017) spliceSites: a Bioconductor package for exploration of alignment gap positions from RNA-seq data. R package version 1.31.0, Bioconductor.",
+    popularity: 10,
+  },
+  {
+    id: "wiggleplotr",
+    name: "wiggleplotr",
+    dataTypes: ["RNA"],
+    category: "Visualisation",
+    summary: "Draws the read coverage over a transcript with its introns shortened.",
+    description:
+      "Drawn to scale, a gene is mostly intron, and the exons where the reads sit are squeezed into a few pixels. wiggleplotr shortens every intron to a fixed length and draws the coverage over the exons on that scale, with the structure of the transcripts underneath, so the parts that matter take the width they deserve. The step keeps the transcripts carrying the most reads, which is how a gene of interest shows up without naming it. The picture is for reading, so this step ends a branch of a pipeline.",
+    inputs: ["bigwig"],
+    outputs: ["png"],
+    reportOnly: true,
+    extraInputs: [{ label: "Annotation of the genome", formats: ["gtf"] }],
+    install: {
+      conda: "conda install -c conda-forge -c bioconda bioconductor-wiggleplotr",
+      docker: "docker pull quay.io/biocontainers/bioconductor-wiggleplotr:<tag>",
+      source: "https://bioconductor.org/packages/wiggleplotr",
+    },
+    settings: [{ setting: TRANSCRIPTS_SHOWN, text: "{value}" }],
+    command:
+      "Rscript wiggleplotr_coverage.R {in} {annot} {set.transcriptsShown} {out}",
+    script: { name: "wiggleplotr_coverage.R", code: `
+# wiggleplotr: draws the read coverage over the transcripts that carry most of it.
+# args: coverage (bigWig), annotation (GTF), transcripts drawn, output PNG
+args <- commandArgs(trailingOnly = TRUE)
+suppressPackageStartupMessages({library(wiggleplotr); library(rtracklayer)
+                                library(GenomicRanges)})
+bw <- normalizePath(args[1]); gtf <- args[2]
+nshow <- as.integer(args[3]); out <- args[length(args)]
+gff <- import(gtf)
+ex <- gff[gff$type == "exon"]
+exons <- split(ex, ex$transcript_id)
+cov <- import(bw, format = "BigWig")
+score_of <- function(g) {
+  h <- findOverlaps(cov, reduce(g))
+  if (length(h) == 0) return(0)
+  sum(width(cov)[queryHits(h)] * cov$score[queryHits(h)])
+}
+sc <- vapply(as.list(exons), score_of, numeric(1))
+keep <- names(sort(sc, decreasing = TRUE))[seq_len(min(nshow, length(sc)))]
+sel <- exons[keep]
+track <- data.frame(sample_id = "sample", condition = factor("sample"),
+                    scaling_factor = 1, bigWig = bw, track_id = "sample",
+                    colour_group = "sample", stringsAsFactors = FALSE)
+p <- plotCoverage(exons = sel, track_data = track, rescale_introns = TRUE,
+                  heights = c(0.7, 0.3), plot_fraction = 1, mean_only = TRUE)
+png(out, width = 1400, height = 300 + 90 * length(sel), res = 110)
+print(p)
+invisible(dev.off())
+cat("wiggleplotr drew", length(sel), "transcripts:", paste(keep, collapse = ", "), "\\n")
+` },
+    license: "Apache License 2.0",
+    language: "R",
+    homepage: "https://bioconductor.org/packages/wiggleplotr",
+    citation: "Alasoo K. (2017) wiggleplotr: make read coverage plots from BigWig files. R package, Bioconductor.",
+    popularity: 12,
+  },
+  {
+    id: "rcas",
+    name: "RCAS",
+    dataTypes: ["RNA"],
+    category: "Reporting",
+    summary: "Reports where a set of transcriptome regions falls in the annotation.",
+    description:
+      "A CLIP experiment, or any method that returns places on the transcriptome, leaves a list of regions whose first question is always the same: which part of a transcript do they sit in. RCAS answers it in one report: how many regions fall in a 5' or 3' untranslated region, in a coding part, in an intron or outside any gene, which genes carry the most of them, and how the regions sit around the ends of transcripts and around the exon boundaries. The report is for reading, so this step ends a branch of a pipeline. The gene function and motif parts of the report are not run here, because they need packages and a sequence this step does not load.",
+    inputs: ["bed"],
+    outputs: ["html"],
+    reportOnly: true,
+    extraInputs: [{ label: "Annotation of the genome", formats: ["gtf"] }],
+    install: {
+      conda: "conda install -c conda-forge -c bioconda bioconductor-rcas r-biocmanager",
+      docker: "docker pull quay.io/biocontainers/bioconductor-rcas:<tag>",
+      source: "https://bioconductor.org/packages/RCAS",
+    },
+    settings: [{ setting: ANNOTATION_BUILD, text: "{value}" }],
+    command:
+      "Rscript rcas_report.R {in} {annot} {set.annotationBuild} {out}",
+    script: { name: "rcas_report.R", code: `
+# RCAS: reports where a set of transcriptome regions falls in the annotation.
+# args: regions (BED), annotation (GTF), genome build, output HTML
+args <- commandArgs(trailingOnly = TRUE)
+suppressPackageStartupMessages(library(RCAS))
+bed <- normalizePath(args[1]); gtf <- normalizePath(args[2])
+build <- args[3]; out <- args[length(args)]
+dir <- dirname(normalizePath(out, mustWork = FALSE))
+# importGtf keeps a .rds copy beside the GTF and reuses it, even for another file
+unlink(paste0(gtf, ".granges.rds"))
+runReport(queryFilePath = bed, gffFilePath = gtf, annotationSummary = TRUE,
+          goAnalysis = FALSE, motifAnalysis = FALSE, genomeVersion = build,
+          outDir = dir, printProcessedTables = TRUE, quiet = TRUE,
+          selfContained = TRUE)
+made <- file.path(dir, paste0(basename(bed), ".RCAS.report.html"))
+if (made != out) file.rename(made, out)
+cat("RCAS wrote the report of", basename(bed), "on", build, "\\n")
+` },
+    license: "Artistic-2.0",
+    language: "R",
+    homepage: "https://bioconductor.org/packages/RCAS",
+    citation: "Uyar B., Yusuf D., Wurmus R., Rajewsky N., Ohler U. and Akalin A. (2017) RCAS: an RNA centric annotation system for transcriptome-wide regions of interest. Nucleic Acids Research 45(10):e97.",
+    popularity: 60,
+  },
+  {
+    id: "doqtl",
+    name: "DOQTL",
+    dataTypes: ["DNA"],
+    category: "QTL mapping",
+    summary: "Maps a trait on the founder haplotypes of a multi-parent outbred population.",
+    description:
+      "In a cross of eight founder strains kept outbred for many generations, an individual carries a fine mosaic of the founders, so a marker is not an allele to be counted but a set of shares. DOQTL maps on those shares: at every marker it fits the trait against the eight founder probabilities, with sex as a covariate and the kinship between the animals as a random effect, which is what keeps a relationship between two animals from passing for a locus. It reports the strength of the association at every marker, as a LOD score and as the share of the variance explained. Give the haplotype probabilities, the marker map and a table of phenotypes with a sex column.",
+    inputs: ["genotype-probs", "tsv"],
+    outputs: ["tsv"],
+    extraInputs: [{ label: "Marker map", formats: ["tsv", "csv"] }, { label: "Phenotypes, with a sex column", formats: ["tsv", "csv"] }],
+    install: {
+      conda: "conda install -c conda-forge -c bioconda bioconductor-doqtl",
+      docker: "docker pull quay.io/biocontainers/bioconductor-doqtl:<tag>",
+      source: "https://bioconductor.org/packages/DOQTL",
+    },
+    settings: [{ setting: QTL_MODEL, text: "{value}" }],
+    command:
+      "Rscript doqtl_scan.R {in} {ref} {annot} {set.qtlModel} {out}",
+    script: { name: "doqtl_scan.R", code: `
+# DOQTL: maps a trait on the founder haplotypes of an outbred population.
+# args: haplotype probabilities (TSV), marker map (TSV), phenotypes (TSV),
+#       model, output TSV
+args <- commandArgs(trailingOnly = TRUE)
+suppressPackageStartupMessages(library(DOQTL))
+pr <- read.delim(args[1]); snps <- read.delim(args[2]); ph <- read.delim(args[3])
+model <- args[4]; out <- args[length(args)]
+founders <- setdiff(names(pr), c("sample", "marker"))
+samples <- unique(pr$sample); markers <- unique(pr$marker)
+probs <- array(0, dim = c(length(samples), length(founders), length(markers)),
+               dimnames = list(samples, founders, markers))
+idx <- cbind(match(pr$sample, samples), 0, match(pr$marker, markers))
+m <- as.matrix(pr[, founders])
+for (j in seq_along(founders)) { idx[, 2] <- j; probs[idx] <- m[, j] }
+trait <- setdiff(names(ph), c("sample", "sex"))[1]
+pheno <- data.frame(sex = ph$sex, value = ph[[trait]], row.names = ph$sample)
+covar <- data.frame(sex = as.numeric(ph$sex %in% c("M", "male", "Male")),
+                    row.names = ph$sample)
+K <- kinship.probs(probs, snps = snps, bychr = FALSE)
+res <- scanone(pheno = pheno, pheno.col = "value", probs = probs, K = K,
+               addcovar = covar, snps = snps, model = model)
+lod <- res$lod$A
+write.table(lod, out, sep = "\\t", quote = FALSE, row.names = FALSE)
+cat("DOQTL scanned", nrow(lod), "markers for", trait,
+    "- highest LOD", sprintf("%.2f", max(lod$lod)),
+    "at", as.character(lod$SNP_ID[which.max(lod$lod)]), "\\n")
+` },
+    license: "GPL-3",
+    language: "R",
+    homepage: "http://bioconductor.org/packages/release/bioc/html/DOQTL.html",
+    citation: "Gatti D.M., Svenson K.L., Shabalin A., Wu L.Y., Valdar W., Simecek P., Goodwin N., Cheng R., Pomp D., Palmer A., Chesler E.J., Broman K.W. and Churchill G.A. (2014) Quantitative trait locus mapping methods for diversity outbred mice. G3 4(9):1623-1633.",
+    popularity: 250,
+  },
+  {
+    id: "rmir",
+    name: "RmiR",
+    dataTypes: ["RNA"],
+    category: "Small RNA",
+    summary: "Pairs the measured miRNAs with their predicted targets among the measured genes.",
+    description:
+      "A miRNA lowers the genes it targets, so the two measurements are read together or not at all: the question is which of the genes that went down are targets of the miRNAs that went up. RmiR does the joining, against the prediction databases shipped with it, and returns one line per miRNA and target with both values side by side, which leaves the comparison to you rather than hiding it in a score. The databases differ widely in what they contain, so the choice between them changes the answer; TarBase holds only pairs shown by an experiment. The genes are given by their Entrez identifiers, and human data only.",
+    inputs: ["tsv", "csv", "expression-matrix"],
+    outputs: ["tsv"],
+    extraInputs: [{ label: "miRNA levels", formats: ["tsv", "csv"] }],
+    install: {
+      conda: "conda install -c conda-forge -c bioconda bioconductor-rmir bioconductor-org.hs.eg.db",
+      docker: "docker pull quay.io/biocontainers/bioconductor-rmir:<tag>",
+      source: "https://bioconductor.org/packages/RmiR",
+    },
+    settings: [{ setting: TARGET_DB, text: "{value}" }],
+    command:
+      "Rscript rmir_targets.R {in} {ref} {set.targetDb} {out}",
+    script: { name: "rmir_targets.R", code: `
+# RmiR: pairs miRNA with their predicted targets among the measured genes.
+# args: gene table (gene_id, value), miRNA table (mirna, value), database, output TSV
+args <- commandArgs(trailingOnly = TRUE)
+suppressPackageStartupMessages(library(RmiR))
+genes <- read.delim(args[1]); mirna <- read.delim(args[2])
+db <- args[3]; out <- args[length(args)]
+genes <- genes[, 1:2]; mirna <- mirna[, 1:2]
+res <- RmiR(mirna = mirna, genes = genes, annotation = "org.Hs.eg.db",
+            dbname = db, org = "Hs", id = "genes", id.out = "symbol")
+write.table(res, out, sep = "\\t", quote = FALSE, row.names = FALSE)
+cat("RmiR wrote", nrow(res), "miRNA-target pairs from", db, "\\n")
+` },
+    license: "Artistic-2.0",
+    language: "R",
+    homepage: "http://bioconductor.org/packages/release/bioc/html/RmiR.html",
+    citation: "Favero F. (2009) RmiR: package to work with miRNAs and miRNA targets with R. R package version 1.49.0, Bioconductor.",
+    popularity: 25,
   },
 ];

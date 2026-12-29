@@ -625,6 +625,19 @@ export const PIPELINE_READY: Record<string, { testedOn: string; version: string 
   seqplots: { testedOn: "2026-12-29", version: "1.27.0" },
   immunebuilder: { testedOn: "2026-12-29", version: "1.2" },
   mirtop: { testedOn: "2026-12-29", version: "0.4.30" },
+  // Lot 23 of the complete records: chromatin, peaks, Hi-C, splicing, methylation, miRNA, QTL
+  segway: { testedOn: "2026-12-29", version: "3.0.4" },
+  "f-seq": { testedOn: "2026-12-29", version: "1.84" },
+  gtrellis: { testedOn: "2026-12-29", version: "1.42.1" },
+  sictools: { testedOn: "2026-12-29", version: "1.30.0" },
+  ramr: { testedOn: "2026-12-29", version: "1.18.0" },
+  selex: { testedOn: "2026-12-29", version: "1.42.0" },
+  tadbit: { testedOn: "2026-12-29", version: "1.0.1" },
+  splicesites: { testedOn: "2026-12-29", version: "1.31.0" },
+  wiggleplotr: { testedOn: "2026-12-29", version: "1.34.1" },
+  rcas: { testedOn: "2026-12-29", version: "1.36.0" },
+  doqtl: { testedOn: "2026-12-29", version: "1.19.0" },
+  rmir: { testedOn: "2026-12-29", version: "1.49.0" },
 };
 
 export function isPipelineReady(id: string): boolean {
