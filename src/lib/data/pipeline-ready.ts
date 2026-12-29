@@ -664,6 +664,19 @@ export const PIPELINE_READY: Record<string, { testedOn: string; version: string 
   prize: { testedOn: "2026-12-29", version: "1.17.0" },
   massir: { testedOn: "2026-12-29", version: "1.46.0" },
   te_finder: { testedOn: "2026-12-29", version: "2.32" },
+  // Lot 26 of the complete catalogue records, tested on 2026-12-29
+  pirs: { testedOn: "2026-12-29", version: "2.0.0" },
+  "brew3r.r": { testedOn: "2026-12-29", version: "1.6.0" },
+  hilbertcurve: { testedOn: "2026-12-29", version: "2.4.2" },
+  mdgsa: { testedOn: "2026-12-29", version: "1.22.0" },
+  ebcoexpress: { testedOn: "2026-12-29", version: "1.54.0" },
+  networkbma: { testedOn: "2026-12-29", version: "2.34.0" },
+  ibbig: { testedOn: "2026-12-29", version: "1.54.0" },
+  pint: { testedOn: "2026-12-29", version: "1.36.0" },
+  preda: { testedOn: "2026-12-29", version: "1.56.0" },
+  multimed: { testedOn: "2026-12-29", version: "2.32.0" },
+  matchbox: { testedOn: "2026-12-29", version: "1.52.0" },
+  genebreak: { testedOn: "2026-12-29", version: "1.40.0" },
 };
 
 export function isPipelineReady(id: string): boolean {

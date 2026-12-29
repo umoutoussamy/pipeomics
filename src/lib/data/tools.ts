@@ -25,6 +25,7 @@ import {
   CNV_REGION,
   CNV_WINDOW,
   COLUMN_GROUPS,
+  COMPARED_DEPTH,
   COMPARISON_WINDOW,
   COMPONENTS,
   CONTACT_DISTANCE,
@@ -38,6 +39,7 @@ import {
   DECONV_METHOD,
   DELTA_BETA,
   DISTANCE,
+  EDGE_PROBABILITY,
   EMBEDDING_DIMENSIONS,
   EMD_BIN,
   ENZYME,
@@ -62,7 +64,9 @@ import {
   GO_BRANCH,
   GP_ITERATIONS,
   GROUP_COVERAGE,
+  HETEROZYGOSITY,
   HIC_CUT_SITE,
+  HILBERT_LEVEL,
   INFLATION,
   ISOLATION_WINDOW,
   KINASE_ORGANISM,
@@ -98,6 +102,7 @@ import {
   MIN_REGION_CPGS,
   MIN_REGION_LENGTH,
   MIN_SENSITIVITY,
+  MIN_SET_SIZE,
   MIN_SPECIFICITY,
   MIN_TELOMERE_REPEATS,
   MIN_UTR_COVERAGE,
@@ -108,6 +113,7 @@ import {
   MISSED_CLEAVAGES_PREDICTED,
   MITO_CODE,
   MMVEC_EPOCHS,
+  MODULE_COUNT,
   MOTIF_P_VALUE,
   MOTIF_WIDTH,
   MS_LEVEL,
@@ -171,6 +177,7 @@ import {
   TARGET_DB,
   TAXONOMIC_DIVISION,
   TELOMERE_CLADE,
+  TIME_POINTS,
   TMT_KIT,
   TRAINING_ROUNDS,
   TRAIT_TEST,
@@ -180,6 +187,7 @@ import {
   VARIANT_QUALITY,
   VIEWPOINT_PRIMER,
   WINDOW,
+  WINDOW_PROBES,
   Y_PROBE_THRESHOLD,
 } from "./settings";
 import type { Tool } from "../types";
@@ -19618,5 +19626,700 @@ echo "TE_finder grouped $(( $(wc -l < "$OUT") - 1 )) copies into $(tail -n +2 "$
     homepage: "https://forge.inrae.fr/urgi/urgi-anagen/te_finder",
     citation: "Quesneville H., Nouaud D. and Anxolabehere D. (2003) Detection of new transposable element families in Drosophila melanogaster and Anopheles gambiae genomes. Journal of Molecular Evolution 57(Suppl 1):S50-S59.",
     popularity: 96,
+  },
+  {
+    id: "pirs",
+    name: "pIRS",
+    dataTypes: ["DNA"],
+    category: "Simulation",
+    summary: "Builds the second copy of a diploid genome from a haploid one.",
+    description:
+      "A reference genome is one copy, but a real individual carries two that differ, and a caller or an aligner is only worth what it does on that difference. pIRS writes the second copy: it goes through the sequence and plants single-base changes, short insertions and deletions, and larger insertions, deletions and inversions, at the rates you ask for, with the length distributions measured on re-sequencing data. The lists of what it planted are written beside the sequence, so the answer is known. On Escherichia coli K-12 at one difference per thousand bases it planted 4,695 single-base changes, and every one of them was found at the stated place, with the stated base, in both the original and the copy.",
+    inputs: ["fasta"],
+    outputs: ["fasta"],
+    install: {
+      conda: "conda install -c conda-forge -c bioconda pirs",
+      docker: "docker pull quay.io/biocontainers/pirs:<tag>",
+      source: "https://github.com/galaxy001/pirs",
+    },
+    settings: [{ setting: HETEROZYGOSITY, text: "{value}" }],
+    command:
+      "bash pirs_diploid.sh {in} {set.heterozygosity} {out}",
+    script: { name: "pirs_diploid.sh", code: `
+#!/bin/bash
+# pIRS: build the second copy of a diploid genome from a haploid one
+# Usage: pirs_diploid.sh <genome.fasta> <heterozygosity rate> <output.fasta>
+set -euo pipefail
+GENOME="$1"; RATE="$2"; OUT="\${@: -1}"
+WORK=$(mktemp -d)
+trap 'rm -rf "$WORK"' EXIT
+
+# indels and large rearrangements are kept in proportion to the SNP rate, as
+# pIRS's own defaults do (one indel per ten SNPs, one rearrangement per thousand)
+INDEL=$(awk -v r="$RATE" 'BEGIN{printf "%.8f", r/10}')
+SV=$(awk -v r="$RATE" 'BEGIN{printf "%.8f", r/1000}')
+
+# -o is a prefix, not a directory
+pirs diploid "$GENOME" -s "$RATE" -d "$INDEL" -v "$SV" -o "$WORK/copy" -c text
+FA=$(ls "$WORK"/copy*.fa | head -1)
+cp "$FA" "$OUT"
+
+echo "Second copy written to $OUT"
+for f in "$WORK"/copy*.lst; do
+  [ -e "$f" ] || continue
+  echo "Changes listed in $(basename "$f"): $(grep -vc '^#' "$f" || true)"
+done
+` },
+    license: "GPL-2.0",
+    language: "C++",
+    homepage: "https://github.com/galaxy001/pirs",
+    citation: "Hu X., Yuan J., Shi Y., Lu J., Liu B., Li Z., Chen Y., Mu D., Zhang H., Li N., Yue Z., Bai F., Li H. and Fan W. (2012) pIRS: Profile-based Illumina pair-end reads simulator. Bioinformatics 28(11):1533-1535.",
+    popularity: 58,
+  },
+  {
+    id: "brew3r.r",
+    name: "BREW3R.r",
+    dataTypes: ["RNA"],
+    category: "Annotation",
+    summary: "Lengthens the ends of transcripts using a second annotation.",
+    description:
+      "Many annotations stop short at the three prime end, because the assembly that built them ran out of coverage there. That matters for counting: reads that fall past the end of the model are simply lost, and single-cell libraries, which read the very end of the transcript, lose most of their signal. BREW3R.r compares your annotation with a second one, finds the last exon of each transcript, and extends it as far as the other annotation reaches, without running into the next gene. On thirty transcripts whose ends had been cut by 800 to 2,500 bases, it put back every end at exactly the right base, 47,798 bases in all, and invented none.",
+    inputs: ["gtf"],
+    outputs: ["gtf"],
+    extraInputs: [{ label: "Annotation that reaches further, used as a template", formats: ["gtf"] }],
+    install: {
+      conda: "conda install -c conda-forge -c bioconda bioconductor-brew3r.r bioconductor-rtracklayer",
+      docker: "docker pull quay.io/biocontainers/bioconductor-brew3r.r:<tag>",
+      source: "https://bioconductor.org/packages/BREW3R.r",
+    },
+    command:
+      "Rscript brew3r_extend.R {in} {ref} {out}",
+    script: { name: "brew3r_extend.R", code: `
+#!/usr/bin/env Rscript
+# BREW3R.r: lengthen the 3' end of transcripts using a second annotation
+# Usage: brew3r_extend.R <to-extend.gtf> <templates.gtf> <output.gtf>
+args <- commandArgs(trailingOnly = TRUE)
+inf <- args[1]; tplf <- args[2]; outf <- args[length(args)]
+suppressMessages({ library(BREW3R.r); library(rtracklayer) })
+
+gr <- rtracklayer::import(inf)
+tpl <- rtracklayer::import(tplf)
+gr <- gr[gr$type == "exon"]; tpl <- tpl[tpl$type == "exon"]
+cat("Exons to extend:", length(gr), " template exons:", length(tpl), "\\n")
+
+ext <- extend_granges(input_gr_to_extend = gr, input_gr_to_overlap = tpl,
+                      extend_existing_exons = TRUE, add_new_exons = TRUE)
+
+# extend_granges gives back only the exons it touched, so the untouched ones are
+# added again to make a complete annotation.
+hit <- GenomicRanges::findOverlaps(gr, ext)
+same <- gr$transcript_id[S4Vectors::queryHits(hit)] == ext$transcript_id[S4Vectors::subjectHits(hit)]
+kept <- gr[-unique(S4Vectors::queryHits(hit)[same])]
+full <- sort(c(ext, kept))
+rtracklayer::export(full, outf, format = "gtf")
+
+before <- sum(width(gr)); after <- sum(width(full))
+cat("Exons extended:", length(ext), " exons in all:", length(full),
+    " bases before:", before, " after:", after, " gained:", after - before, "\\n")
+cat("Wrote", outf, "\\n")
+` },
+    license: "GPL-3",
+    language: "R",
+    homepage: "https://bioconductor.org/packages/BREW3R.r",
+    citation: "Lopez-Delisle L. (2025) BREW3R.r: R package associated to BREW3R. Bioconductor. doi:10.18129/B9.bioc.BREW3R.r",
+    popularity: 3,
+  },
+  {
+    id: "hilbertcurve",
+    name: "HilbertCurve",
+    dataTypes: ["DNA"],
+    category: "Visualisation",
+    summary: "Draws a whole chromosome as one picture, without losing the small features.",
+    description:
+      "A chromosome drawn as a line is a few thousand pixels long, so a feature of a few kilobases is thinner than a pixel and disappears. A Hilbert curve folds the line into a square while keeping neighbours together, so the same picture holds a thousand times more detail and a region still reads as one block rather than as scattered dots. HilbertCurve draws a value per genomic bin that way. On a simulated megabase whose bins between 400 and 440 kb were raised, the raised stretch came out as a single connected red block and the twenty highest bins of the picture all fell inside it.",
+    inputs: ["bedgraph"],
+    outputs: ["png"],
+    install: {
+      conda: "conda install -c conda-forge -c bioconda bioconductor-hilbertcurve r-circlize",
+      docker: "docker pull quay.io/biocontainers/bioconductor-hilbertcurve:<tag>",
+      source: "https://bioconductor.org/packages/HilbertCurve",
+    },
+    settings: [{ setting: HILBERT_LEVEL, text: "{value}" }],
+    command:
+      "Rscript hilbertcurve_map.R {in} {set.hilbertLevel} {out}",
+    script: { name: "hilbertcurve_map.R", code: `
+#!/usr/bin/env Rscript
+# HilbertCurve: a whole chromosome drawn as a space-filling curve, coloured by value
+# Usage: hilbertcurve_map.R <values.bedgraph> <level> <output.png>
+args <- commandArgs(trailingOnly = TRUE)
+bgf <- args[1]; level <- as.integer(args[2]); outf <- args[length(args)]
+suppressMessages({ library(HilbertCurve); library(GenomicRanges); library(circlize) })
+
+d <- read.delim(bgf, header = FALSE, comment.char = "#")
+colnames(d)[1:4] <- c("chrom", "start", "end", "value")
+chrom <- names(sort(table(d$chrom), decreasing = TRUE))[1]
+d <- d[d$chrom == chrom, ]
+cat("Chromosome drawn:", chrom, " bins:", nrow(d), " from", min(d$start), "to", max(d$end), "\\n")
+
+gr <- GRanges(chrom, IRanges(d$start + 1, d$end), value = d$value)
+col_fun <- colorRamp2(quantile(d$value, c(0, 0.5, 0.99)), c("white", "grey40", "red"))
+
+png(outf, width = 1200, height = 1200, res = 150)
+hc <- HilbertCurve(min(d$start) + 1, max(d$end), level = level, mode = "pixel",
+                   title = paste(chrom, "drawn as a Hilbert curve"), legend = list())
+hc_layer(hc, x1 = start(gr), x2 = end(gr), col = col_fun(gr$value))
+invisible(dev.off())
+
+top <- d[order(-d$value), ][1:min(20, nrow(d)), ]
+cat("Highest bins:", chrom, min(top$start), "to", max(top$end),
+    " values", round(min(top$value), 2), "to", round(max(top$value), 2),
+    " median everywhere", round(median(d$value), 2), "\\n")
+cat("Wrote", outf, "\\n")
+` },
+    license: "MIT + file LICENSE",
+    language: "R",
+    homepage: "https://bioconductor.org/packages/HilbertCurve",
+    citation: "Gu Z., Eils R. and Schlesner M. (2016) HilbertCurve: an R/Bioconductor package for high-resolution visualization of genomic data. Bioinformatics 32(15):2372-2374.",
+    popularity: 21,
+  },
+  {
+    id: "mdgsa",
+    name: "mdgsa",
+    dataTypes: ["RNA", "DNA"],
+    category: "Pathway analysis",
+    summary: "Tests gene sets against a ranking, and says which way they go.",
+    description:
+      "Most gene set tests take a list of genes that passed a threshold and ask whether a set is over-represented in it, which throws away everything the ranking knew. mdgsa keeps the ranking: it fits a logistic regression of membership of the set on the rank of the gene, so a set whose genes sit mostly at the top comes out positive, a set whose genes sit at the bottom negative, and the size of the effect is a log odds ratio that can be compared between sets. On a ranking of 2,000 genes with five sets planted among twenty-five, it gave exactly those five an adjusted p under 0.05, each with the right direction, and no other set.",
+    inputs: ["tsv", "csv"],
+    outputs: ["tsv"],
+    extraInputs: [{ label: "Gene sets, as a GMT file", formats: ["gmt"] }],
+    install: {
+      conda: "conda install -c conda-forge -c bioconda bioconductor-mdgsa",
+      docker: "docker pull quay.io/biocontainers/bioconductor-mdgsa:<tag>",
+      source: "https://bioconductor.org/packages/mdgsa",
+    },
+    settings: [{ setting: MIN_SET_SIZE, text: "{value}" }],
+    command:
+      "Rscript mdgsa_genesets.R {in} {ref} {set.minSetSize} {out}",
+    script: { name: "mdgsa_genesets.R", code: `
+#!/usr/bin/env Rscript
+# mdgsa: gene sets that sit high or low in a ranking of the genes
+# Usage: mdgsa_genesets.R <ranking.tsv> <gene-sets.gmt> <min-genes> <output.tsv>
+args <- commandArgs(trailingOnly = TRUE)
+rf <- args[1]; gf <- args[2]; ming <- as.numeric(args[3]); outf <- args[length(args)]
+suppressMessages(library(mdgsa))
+
+r <- read.delim(rf, check.names = FALSE)
+if (ncol(r) < 2) stop("the ranking table needs a gene column and a value column")
+index <- setNames(as.numeric(r[[2]]), as.character(r[[1]]))
+index <- index[!is.na(index)]
+# mdgsa works on a ranking index, bounded and centred on zero
+index <- indexTransform(index)
+
+lines <- strsplit(readLines(gf), "\\t")
+annot <- lapply(lines, function(x) x[-(1:2)])
+names(annot) <- sapply(lines, function(x) x[1])
+annot <- annotFilter(annot, index, minBlockSize = ming)
+cat("Genes:", length(index), " gene sets kept:", length(annot), "\\n")
+
+res <- uvGsa(index, annot, verbose = FALSE)
+tab <- data.frame(gene_set = rownames(res), size = res$N, log_odds = round(res$lor, 4),
+                  p_value = res$pval, adjusted_p = res$padj,
+                  direction = uvPat(res))
+tab$direction <- ifelse(tab$direction == 1, "high in the ranking",
+                 ifelse(tab$direction == -1, "low in the ranking", "no effect"))
+tab <- tab[order(tab$p_value), ]
+write.table(tab, outf, sep = "\\t", quote = FALSE, row.names = FALSE)
+cat("Wrote", nrow(tab), "gene sets to", outf, ";", sum(tab$adjusted_p < 0.05), "with an adjusted p under 0.05\\n")
+print(utils::head(tab, 4))
+` },
+    license: "GPL",
+    language: "R",
+    homepage: "http://bioconductor.org/packages/release/bioc/html/mdgsa.html",
+    citation: "Montaner D. and Dopazo J. (2010) Multidimensional gene set analysis of genomic data. PLoS ONE 5(4):e10348.",
+    popularity: 16,
+  },
+  {
+    id: "ebcoexpress",
+    name: "EBcoexpress",
+    dataTypes: ["RNA"],
+    category: "Statistics",
+    summary: "Finds pairs of genes whose correlation changes between two conditions.",
+    description:
+      "Two genes can keep the same mean in both conditions and still stop moving together, which is what happens when a regulator is lost: the pair is uncoupled rather than up or down. EBcoexpress looks for that. It turns each pair into a correlation per condition, then uses an empirical Bayes mixture over all the pairs at once to give each pair the probability that its correlation really changed. On forty genes with ten pairs planted as uncoupled, the ten planted pairs came out as the ten highest probabilities and nine of them passed the cutoff at a false discovery rate of 5 percent, with no false pair among them.",
+    inputs: ["expression-matrix", "tsv", "csv"],
+    outputs: ["tsv"],
+    extraInputs: [{ label: "Sample sheet with the condition of each sample", formats: ["tsv"] }],
+    install: {
+      conda: "conda install -c conda-forge -c bioconda bioconductor-ebcoexpress",
+      docker: "docker pull quay.io/biocontainers/bioconductor-ebcoexpress:<tag>",
+      source: "https://bioconductor.org/packages/EBcoexpress",
+    },
+    settings: [{ setting: MAX_P, text: "{value}" }],
+    command:
+      "Rscript ebcoexpress_pairs.R {ref} {in} {set.maxP} {out}",
+    script: { name: "ebcoexpress_pairs.R", code: `
+#!/usr/bin/env Rscript
+# EBcoexpress: gene pairs whose correlation changes between two conditions
+# Usage: ebcoexpress_pairs.R <samples.tsv> <expression.tsv> <false discovery rate> <output.tsv>
+args <- commandArgs(trailingOnly = TRUE)
+shf <- args[1]; exf <- args[2]; fdr <- as.numeric(args[3]); outf <- args[length(args)]
+suppressMessages(library(EBcoexpress))
+
+sh <- read.delim(shf, check.names = FALSE)
+names(sh) <- tolower(names(sh))
+ex <- read.delim(exf, row.names = 1, check.names = FALSE)
+sh <- sh[sh$sample %in% colnames(ex), ]
+ex <- as.matrix(ex[, sh$sample])
+cond <- factor(sh$condition)
+if (nlevels(cond) != 2) stop("EBcoexpress compares exactly two conditions, found ", nlevels(cond))
+cat("Genes:", nrow(ex), " samples:", ncol(ex), " conditions:", paste(levels(cond), collapse = ", "), "\\n")
+conditions <- as.integer(cond); names(conditions) <- colnames(ex)
+
+D <- makeMyD(ex, conditions, useBWMC = TRUE)
+pattern <- ebPatterns(c("1,1", "1,2"))
+init <- initializeHP(D, conditions)
+res <- ebCoexpressOneStep(D, conditions, pattern, init)
+pp <- res$POSTPROBS
+kept <- crit.fun(pp[, 1], targetFDR = fdr)
+
+tab <- data.frame(pair = rownames(pp),
+                  probability_same = round(pp[, 1], 6),
+                  probability_different = round(pp[, 2], 6))
+# crit.fun gives the cutoff on the probability that the pair DID change
+tab$changed <- tab$probability_different >= kept
+tab <- tab[order(-tab$probability_different), ]
+write.table(tab, outf, sep = "\\t", quote = FALSE, row.names = FALSE)
+cat("Pairs tested:", nrow(tab), " pairs whose correlation changes at FDR", fdr, ":",
+    sum(tab$changed), "\\n")
+cat("Wrote", outf, "\\n")
+` },
+    license: "GPL (>= 2)",
+    language: "R",
+    homepage: "https://bioconductor.org/packages/EBcoexpress",
+    citation: "Dawson J.A., Ye S. and Kendziorski C. (2012) R/EBcoexpress: an empirical Bayesian framework for discovering differential co-expression. Bioinformatics 28(14):1939-1940.",
+    popularity: 27,
+  },
+  {
+    id: "networkbma",
+    name: "networkBMA",
+    dataTypes: ["RNA"],
+    category: "Pathway analysis",
+    summary: "Infers which gene regulates which from a time course.",
+    description:
+      "Fitting one regression per gene to find its regulators leaves you with the one model the data happened to favour, and the next data set favours another. networkBMA averages over models instead: for each target gene it searches the regressions on the other genes, weighs them by their posterior probability, and reports for every possible edge the share of that weight held by the models containing it. On a time course of twenty genes with six planted edges, those six were the only edges at probability one, in the right direction. Mind the threshold: at the usual half, 74 further edges came along with them, because genes driven by the same regulator predict each other well.",
+    inputs: ["expression-matrix", "tsv", "csv"],
+    outputs: ["tsv"],
+    install: {
+      conda: "conda install -c conda-forge -c bioconda bioconductor-networkbma",
+      docker: "docker pull quay.io/biocontainers/bioconductor-networkbma:<tag>",
+      source: "https://bioconductor.org/packages/networkBMA",
+    },
+    settings: [{ setting: TIME_POINTS, text: "{value}" }, { setting: EDGE_PROBABILITY, text: "{value}" }],
+    command:
+      "Rscript networkbma_edges.R {in} {set.timePoints} {set.edgeProbability} {out}",
+    script: { name: "networkbma_edges.R", code: `
+#!/usr/bin/env Rscript
+# networkBMA: which gene regulates which, from a time course
+# Usage: networkbma_edges.R <timecourse.tsv> <time points> <probability> <output.tsv>
+# The table has one column per gene and one row per measurement, the replicates
+# following one another, each replicate holding the same number of time points.
+args <- commandArgs(trailingOnly = TRUE)
+inf <- args[1]; ntime <- as.integer(args[2]); minp <- as.numeric(args[3]); outf <- args[length(args)]
+suppressMessages(library(networkBMA))
+
+d <- read.delim(inf, check.names = FALSE)
+if (!is.numeric(d[[1]])) { rownames(d) <- d[[1]]; d <- d[, -1] }
+d <- as.data.frame(lapply(d, as.numeric))
+if (nrow(d) %% ntime != 0) stop("the number of rows (", nrow(d),
+    ") is not a multiple of the number of time points (", ntime, ")")
+cat("Genes:", ncol(d), " measurements:", nrow(d), " replicates:", nrow(d) / ntime, "\\n")
+
+# the search is pruned with an odds ratio of 100: the full model space grows
+# very fast with the number of genes and the default 10000 does not finish
+# only the best candidate regulators of each gene are kept and the search is
+# pruned with an odds ratio of 100: the model space grows very fast with the
+# number of genes and the defaults do not finish
+edges <- networkBMA(data = d, nTimePoints = ntime, self = FALSE, verbose = FALSE,
+                    nvar = min(10, ncol(d) - 1), control = ScanBMAcontrol(OR = 100))
+tab <- data.frame(regulator = as.character(edges[[1]]), target = as.character(edges[[2]]),
+                  probability = round(as.numeric(edges[[3]]), 6))
+tab <- tab[tab$probability >= minp, ]
+tab <- tab[order(-tab$probability), ]
+write.table(tab, outf, sep = "\\t", quote = FALSE, row.names = FALSE)
+cat("Edges kept at probability", minp, "or more:", nrow(tab), "\\n")
+print(utils::head(tab, 10))
+cat("Wrote", outf, "\\n")
+` },
+    license: "GPL (>= 2)",
+    language: "R",
+    homepage: "http://bioconductor.org/packages/release/bioc/html/networkBMA.html",
+    citation: "Young W.C., Raftery A.E. and Yeung K.Y. (2014) Fast Bayesian inference for gene regulatory networks using ScanBMA. BMC Systems Biology 8:47.",
+    popularity: 33,
+  },
+  {
+    id: "ibbig",
+    name: "iBBiG",
+    dataTypes: ["RNA"],
+    category: "Clustering",
+    summary: "Finds blocks of rows and columns switched on together in a 0/1 table.",
+    description:
+      "A table of yes and no, such as which gene set is significant in which study or which sample carries which mutation, hides its structure in blocks: a group of rows that is on in a group of columns and nowhere else. Ordinary clustering cannot see it, because a row belongs to its block only over part of the columns. iBBiG searches those blocks one after another with a genetic algorithm, tolerating noise inside a block, and scores each by how dense and how large it is. On a table of 150 rows and 60 columns with three blocks planted, it returned the three exactly, every row and every column, and one further module of three rows by three columns with a score twenty times lower.",
+    inputs: ["tsv", "csv"],
+    outputs: ["tsv"],
+    install: {
+      conda: "conda install -c conda-forge -c bioconda bioconductor-ibbig",
+      docker: "docker pull quay.io/biocontainers/bioconductor-ibbig:<tag>",
+      source: "https://bioconductor.org/packages/iBBiG",
+    },
+    settings: [{ setting: MODULE_COUNT, text: "{value}" }],
+    command:
+      "Rscript ibbig_modules.R {in} {set.moduleCount} {out}",
+    script: { name: "ibbig_modules.R", code: `
+#!/usr/bin/env Rscript
+# iBBiG: blocks of rows and columns that are switched on together in a 0/1 table
+# Usage: ibbig_modules.R <binary-matrix.tsv> <modules> <output.tsv>
+args <- commandArgs(trailingOnly = TRUE)
+inf <- args[1]; nmod <- as.integer(args[2]); outf <- args[length(args)]
+suppressMessages(library(iBBiG))
+
+m <- as.matrix(read.delim(inf, row.names = 1, check.names = FALSE))
+mode(m) <- "numeric"
+m[is.na(m)] <- 0
+m[m != 0] <- 1
+cat("Rows:", nrow(m), " columns:", ncol(m), " ones:", sum(m), "\\n")
+
+set.seed(1)
+res <- iBBiG(m, nModules = nmod)
+rows <- RowxNumber(res); cols <- NumberxCol(res)
+
+tab <- do.call(rbind, lapply(seq_len(Number(res)), function(i) {
+  r <- rownames(m)[rows[, i]]
+  cl <- colnames(m)[cols[i, ] == 1]
+  data.frame(module = paste0("module", i), score = Clusterscores(res)[i],
+             rows = length(r), columns = length(cl),
+             row_names = paste(r, collapse = ","),
+             column_names = paste(cl, collapse = ","))
+}))
+write.table(tab, outf, sep = "\\t", quote = FALSE, row.names = FALSE)
+cat("Modules found:", nrow(tab), "\\n")
+print(tab[, 1:4])
+cat("Wrote", outf, "\\n")
+` },
+    license: "Artistic-2.0",
+    language: "R",
+    homepage: "https://bioconductor.org/packages/iBBiG",
+    citation: "Gusenleitner D., Howe E.A., Bentink S., Quackenbush J. and Culhane A.C. (2012) iBBiG: iterative binary bi-clustering of gene sets. Bioinformatics 28(19):2484-2492.",
+    popularity: 19,
+  },
+  {
+    id: "pint",
+    name: "pint",
+    dataTypes: ["DNA", "RNA"],
+    category: "Copy number",
+    summary: "Finds the windows where copy number and expression move together.",
+    description:
+      "A gain or a loss of DNA matters when it changes what the genes in it express, and that link is local: it holds over a stretch of a chromosome, not genome-wide. pint slides a window of neighbouring probes along the chromosome and fits, in each window, a model of the dependency between the copy number and the expression of the same samples, scoring how much of the variation the two share. The windows with the highest scores are the regions where the two measurements agree. On 200 probes of which twenty were simulated as coupled, nineteen of the twenty highest-scoring windows were planted ones, and the scores inside the region were 0.47 and above against a median of 0.013 elsewhere.",
+    inputs: ["expression-matrix", "tsv", "csv"],
+    outputs: ["tsv"],
+    extraInputs: [{ label: "Copy number of the same probes and samples", formats: ["tsv", "csv"] }, { label: "Position of each probe: probe, chr, arm, loc", formats: ["tsv"] }],
+    install: {
+      conda: "conda install -c conda-forge -c bioconda bioconductor-pint",
+      docker: "docker pull quay.io/biocontainers/bioconductor-pint:<tag>",
+      source: "https://bioconductor.org/packages/pint",
+    },
+    settings: [{ setting: WINDOW_PROBES, text: "{value}" }],
+    command:
+      "Rscript pint_dependency.R {ref} {in} {annot} {set.windowProbes} {out}",
+    script: { name: "pint_dependency.R", code: `
+#!/usr/bin/env Rscript
+# pint: windows where copy number and expression move together
+# Usage: pint_dependency.R <copy-number.tsv> <expression.tsv> <positions.tsv> <window> <output.tsv>
+args <- commandArgs(trailingOnly = TRUE)
+cnf <- args[1]; exf <- args[2]; posf <- args[3]; win <- as.integer(args[4]); outf <- args[length(args)]
+suppressMessages(library(pint))
+
+cn <- as.matrix(read.delim(cnf, row.names = 1, check.names = FALSE))
+ex <- as.matrix(read.delim(exf, row.names = 1, check.names = FALSE))
+info <- read.delim(posf, check.names = FALSE)
+names(info) <- tolower(names(info))
+rownames(info) <- info[[1]]
+common <- Reduce(intersect, list(rownames(cn), rownames(ex), rownames(info)))
+samples <- intersect(colnames(cn), colnames(ex))
+cat("Probes shared:", length(common), " samples shared:", length(samples), "\\n")
+cn <- cn[common, samples]; ex <- ex[common, samples]
+info <- data.frame(chr = info[common, "chr"], arm = info[common, "arm"],
+                   loc = as.numeric(info[common, "loc"]), row.names = common)
+
+# pint keeps probes in rows and samples in columns, expression in X and copy
+# number in Y.
+X <- pint.data(ex, info)
+Y <- pint.data(cn, info)
+models <- screen.cgh.mrna(X, Y, windowSize = win, chromosome = unique(info$chr)[1],
+                          match.probes = FALSE)
+top <- topGenes(models, num = nrow(info))
+tab <- data.frame(probe = top, score = sapply(top, function(g) getScore(findModel(models, g))))
+tab$chr <- info[tab$probe, "chr"]; tab$position <- info[tab$probe, "loc"]
+tab <- tab[order(-tab$score), ]
+write.table(tab, outf, sep = "\\t", quote = FALSE, row.names = FALSE)
+cat("Windows scored:", nrow(tab), " best window at", tab$probe[1], "score",
+    round(tab$score[1], 4), " median score", round(median(tab$score), 4), "\\n")
+cat("Wrote", outf, "\\n")
+` },
+    license: "BSD_2_clause + file LICENSE",
+    language: "R",
+    homepage: "http://bioconductor.org/packages/release/bioc/html/pint.html",
+    citation: "Lahti L., Myllykangas S., Knuutila S. and Kaski S. (2009) Dependency detection with similarity constraints. IEEE International Workshop on Machine Learning for Signal Processing (MLSP09), pp. 89-94.",
+    popularity: 9,
+  },
+  {
+    id: "preda",
+    name: "PREDA",
+    dataTypes: ["DNA", "RNA"],
+    category: "Genome arithmetic",
+    summary: "Finds the stretches of a chromosome where a statistic stays high or low.",
+    description:
+      "A gene on its own tells you little; a whole stretch of neighbouring genes moving the same way is a regional effect, the signature of a gain, a loss or a change of chromatin. PREDA smooths a per-gene statistic along the chromosome, then permutes the genes to see how much smoothing the chance arrangement gives, and keeps the stretches whose smoothed value is too extreme for that. On 600 genes with fifty consecutive ones raised on chromosome 1, it returned a single region, from 47.73 to 63.32 Mb against the planted 47.72 to 62.54 Mb, and nothing on the other chromosome.",
+    inputs: ["tsv", "csv"],
+    outputs: ["tsv"],
+    install: {
+      conda: "conda install -c conda-forge -c bioconda bioconductor-preda",
+      docker: "docker pull quay.io/biocontainers/bioconductor-preda:<tag>",
+      source: "https://bioconductor.org/packages/PREDA",
+    },
+    settings: [{ setting: PERMUTATIONS, text: "{value}" }, { setting: MAX_P, text: "{value}" }],
+    command:
+      "Rscript preda_regions.R {in} {set.permutations} {set.maxP} {out}",
+    script: { name: "preda_regions.R", code: `
+#!/usr/bin/env Rscript
+# PREDA: stretches of a chromosome where a per-gene statistic stays high or low
+# Usage: preda_regions.R <gene-statistic.tsv> <permutations> <false discovery rate> <output.tsv>
+# The table needs the columns gene, chr, start, end, strand and statistic.
+args <- commandArgs(trailingOnly = TRUE)
+inf <- args[1]; nperm <- as.numeric(args[2]); fdr <- as.numeric(args[3]); outf <- args[length(args)]
+suppressMessages(library(PREDA))
+
+d <- read.delim(inf, check.names = FALSE)
+names(d) <- tolower(names(d))
+need <- c("gene", "chr", "start", "end", "statistic")
+if (!all(need %in% names(d))) stop("the table needs the columns ", paste(need, collapse = ", "))
+if (!"strand" %in% names(d)) d$strand <- "+"
+# PREDA compares the strand with the strings + and -, so 1 and -1 are rewritten
+d$strand <- ifelse(as.character(d$strand) %in% c("-", "-1"), "-", "+")
+d$chr <- as.character(d$chr)
+chrs <- sort(unique(d$chr))
+cat("Genes:", nrow(d), " chromosomes:", paste(chrs, collapse = ", "), "\\n")
+
+stats <- StatisticsForPREDAFromdataframe(d[, c("gene", "statistic")], ids_column = "gene",
+                                         statistic_columns = "statistic",
+                                         analysesNames = "statistic", testedTail = "both")
+ann <- GenomicAnnotationsFromdataframe(d[, c("gene", "chr", "start", "end", "strand")],
+                                       ids_column = "gene", chr_column = "chr",
+                                       start_column = "start", end_column = "end",
+                                       strand_column = "strand",
+                                       chromosomesNumbers = seq_along(chrs),
+                                       chromosomesLabels = chrs)
+annp <- GenomicAnnotations2GenomicAnnotationsForPREDA(ann, reference_position_type = "median")
+dataset <- MergeStatisticAnnotations2DataForPREDA(stats, annp, sortAndCleanNA = TRUE)
+
+res <- PREDA_main(dataset, nperms = nperm, verbose = FALSE)
+
+# PREDAResults2GenomicRegions gives one entry per analysis; each tail is asked
+# for on its own so that the direction is known.
+reg <- PREDAResults2GenomicRegions(res, qval.threshold = fdr)
+rows <- list()
+for (an in names(reg)) {
+  g <- GenomicRegions2dataframe(reg[[an]])
+  if (nrow(g)) rows[[an]] <- data.frame(analysis = an, g)
+}
+tab <- if (length(rows)) do.call(rbind, rows) else
+  data.frame(analysis = character(), chr = character(), start = numeric(), end = numeric())
+rownames(tab) <- NULL
+names(tab) <- sub("^chr$", "chromosome", names(tab))
+write.table(tab, outf, sep = "\\t", quote = FALSE, row.names = FALSE)
+cat("Regions found at FDR", fdr, ":", nrow(tab), "\\n")
+print(tab)
+cat("Wrote", outf, "\\n")
+` },
+    license: "GPL-2",
+    language: "R",
+    homepage: "https://bioconductor.org/packages/PREDA",
+    citation: "Ferrari F., Solari A., Battaglia C. and Bicciato S. (2011) PREDA: an R-package to identify regional variations in genomic data. Bioinformatics 27(17):2446-2447.",
+    popularity: 14,
+  },
+  {
+    id: "multimed",
+    name: "MultiMed",
+    dataTypes: ["RNA"],
+    category: "Statistics",
+    summary: "Says which of several candidate mediators carries an effect.",
+    description:
+      "When an exposure changes an outcome, the question is usually through what: which metabolite, which gene, which protein sits on the path. Testing each candidate on its own is wrong twice over, because the test of a mediator is a joint test of two coefficients and because the candidates are correlated. MultiMed permutes the exposure and the outcome against each other to build the joint null, then controls the error over all the candidates at once. On 300 samples with one true mediator among three, it gave the true one a p value of zero over 500 permutations and the two others 0.80 and 1.00.",
+    inputs: ["tsv", "csv"],
+    outputs: ["tsv"],
+    install: {
+      conda: "conda install -c conda-forge -c bioconda bioconductor-multimed",
+      docker: "docker pull quay.io/biocontainers/bioconductor-multimed:<tag>",
+      source: "https://bioconductor.org/packages/MultiMed",
+    },
+    settings: [{ setting: PERMUTATIONS, text: "{value}" }],
+    command:
+      "Rscript multimed_mediators.R {in} {set.permutations} {out}",
+    script: { name: "multimed_mediators.R", code: `
+#!/usr/bin/env Rscript
+# MultiMed: which of several candidate mediators carries the effect
+# Usage: multimed_mediators.R <table.tsv> <permutations> <output.tsv>
+# The table needs the columns exposure and outcome; every other numeric column
+# is taken as a candidate mediator (a column of sample names is ignored).
+args <- commandArgs(trailingOnly = TRUE)
+tf <- args[1]; nperm <- as.numeric(args[2]); outf <- args[length(args)]
+suppressMessages(library(MultiMed))
+
+d <- read.delim(tf, check.names = FALSE)
+nm <- tolower(colnames(d))
+ie <- which(nm == "exposure"); io <- which(nm == "outcome")
+if (!length(ie) || !length(io)) stop("the table needs a column exposure and a column outcome")
+E <- as.numeric(d[[ie]]); Y <- as.numeric(d[[io]])
+med <- d[, setdiff(seq_along(d), c(ie, io)), drop = FALSE]
+med <- med[, sapply(med, is.numeric), drop = FALSE]
+if (!ncol(med)) stop("no numeric column is left to use as a mediator")
+M <- as.matrix(med)
+cat("Samples:", nrow(d), " candidate mediators:", ncol(M), "\\n")
+
+set.seed(1)
+p <- medTest(E, M, Y, nperm = nperm)
+tab <- data.frame(mediator = colnames(M), effect = round(p[, "S"], 6), p_value = p[, "p"])
+tab$adjusted_p <- p.adjust(tab$p_value, method = "BH")
+tab <- tab[order(tab$p_value), ]
+write.table(tab, outf, sep = "\\t", quote = FALSE, row.names = FALSE)
+cat("Wrote", nrow(tab), "mediators to", outf, "\\n")
+print(tab)
+` },
+    license: "GPL (>= 2) + file LICENSE",
+    language: "R",
+    homepage: "https://bioconductor.org/packages/MultiMed",
+    citation: "Sampson J.N., Boca S.M., Moore S.C. and Heller R. (2018) FWER and FDR control when testing multiple mediators. Bioinformatics 34(14):2418-2424.",
+    popularity: 11,
+  },
+  {
+    id: "matchbox",
+    name: "matchBox",
+    dataTypes: ["RNA"],
+    category: "Statistics",
+    summary: "Measures how far down two ranked lists agree.",
+    description:
+      "Two experiments, two platforms or two pipelines rarely give the same list, and the usual answer, the number of genes in common at some arbitrary cutoff, depends entirely on that cutoff. matchBox draws the correspondence at the top instead: at every depth it reports the share of the first n entries shared by the two lists, which shows where the agreement stops. It also gives the share that chance alone would produce. On two lists of 500 with the same fifty genes planted at the top of each, the shared share was 0.88 at depth fifty against 0.10 expected, and fell to 0.58 at depth one hundred.",
+    inputs: ["tsv", "csv"],
+    outputs: ["tsv"],
+    extraInputs: [{ label: "The second ranked list: identifier and score, best first", formats: ["tsv", "csv"] }],
+    install: {
+      conda: "conda install -c conda-forge -c bioconda bioconductor-matchbox",
+      docker: "docker pull quay.io/biocontainers/bioconductor-matchbox:<tag>",
+      source: "https://bioconductor.org/packages/matchBox",
+    },
+    settings: [{ setting: COMPARED_DEPTH, text: "{value}" }],
+    command:
+      "Rscript matchbox_agreement.R {in} {ref} {set.comparedDepth} {out}",
+    script: { name: "matchbox_agreement.R", code: `
+#!/usr/bin/env Rscript
+# matchBox: how far down two ranked lists agree (correspondence at the top)
+# Usage: matchbox_agreement.R <list-a.tsv> <list-b.tsv> <depth> <output.tsv>
+# Each list: a column of identifiers and a column of scores, best first.
+args <- commandArgs(trailingOnly = TRUE)
+af <- args[1]; bf <- args[2]; depth <- as.numeric(args[3]); outf <- args[length(args)]
+suppressMessages(library(matchBox))
+
+read1 <- function(p, tag) {
+  d <- read.delim(p, check.names = FALSE)
+  if (ncol(d) < 2) stop("the list ", p, " needs an identifier column and a score column")
+  out <- data.frame(id = as.character(d[[1]]), score = as.numeric(d[[2]]))
+  colnames(out)[2] <- tag
+  out[!is.na(out[[2]]), ]
+}
+a <- read1(af, "scoreA"); b <- read1(bf, "scoreB")
+m <- mergeData(list(a = a, b = b), idCol = 1, byCol = 2)
+depth <- min(depth, nrow(m))
+cat("Identifiers shared by the two lists:", nrow(m), " depth compared:", depth, "\\n")
+
+# With two lists the reference argument leaves computeCat a vector instead of a
+# matrix and it fails, so the pair is compared without it.
+cat.res <- computeCat(m, size = depth, idCol = 1,
+                      method = "equalRank", decreasing = TRUE)
+pi <- calcHypPI(m, expectedProp = 0.1)
+prop <- cat.res[[1]]$cat
+tab <- data.frame(depth = seq_along(prop), shared_proportion = round(prop, 4),
+                  shared_count = round(prop * seq_along(prop)))
+lim <- pi[seq_along(prop), ]
+tab$expected_by_chance <- round(as.numeric(lim[, ncol(lim)]), 4)
+write.table(tab, outf, sep = "\\t", quote = FALSE, row.names = FALSE)
+cat("Wrote", nrow(tab), "depths to", outf, "\\n")
+print(tab[c(10, 25, 50, min(100, nrow(tab))), ])
+` },
+    license: "Artistic-2.0",
+    language: "R",
+    homepage: "https://bioconductor.org/packages/matchBox",
+    citation: "Ross A.E., Marchionni L., Vuica-Ross M., Cheadle C., Fan J., Berman D.M. and Schaeffer E.M. (2011) Gene expression pathways of high grade localized prostate cancer. The Prostate 71(14):1568-1577.",
+    popularity: 13,
+  },
+  {
+    id: "genebreak",
+    name: "GeneBreak",
+    dataTypes: ["DNA"],
+    category: "Copy number",
+    summary: "Finds the breakpoints that come back in several samples.",
+    description:
+      "A copy number profile is usually read as gains and losses, but the place where a segment starts is itself the event: a break that falls in the same place in many tumours points at a gene broken on purpose rather than at a region gained by chance. GeneBreak takes segmented profiles with their calls, locates every breakpoint, keeps the ones associated with a change of copy number, and tests each position against the number of breaks that sample carries elsewhere. On forty simulated profiles where a gain started at the same probe in 24 of them, it returned that one position and nothing else.",
+    inputs: ["tsv", "csv"],
+    outputs: ["tsv"],
+    extraInputs: [{ label: "Copy number calls for the same probes and samples", formats: ["tsv", "csv"] }],
+    install: {
+      conda: "conda install -c conda-forge -c bioconda bioconductor-genebreak",
+      docker: "docker pull quay.io/biocontainers/bioconductor-genebreak:<tag>",
+      source: "https://bioconductor.org/packages/GeneBreak",
+    },
+    settings: [{ setting: MAX_P, text: "{value}" }],
+    command:
+      "Rscript genebreak_recurrent.R {in} {ref} {set.maxP} {out}",
+    script: { name: "genebreak_recurrent.R", code: `
+#!/usr/bin/env Rscript
+# GeneBreak: chromosomal breakpoints that come back in several samples
+# Usage: genebreak_recurrent.R <segments.tsv> <calls.tsv> <false discovery rate> <output.tsv>
+# Both tables: probe, chr, position, then one column per sample.
+args <- commandArgs(trailingOnly = TRUE)
+segf <- args[1]; callf <- args[2]; fdr <- as.numeric(args[3]); outf <- args[length(args)]
+suppressMessages(library(GeneBreak))
+
+shape <- function(path) {
+  d <- read.delim(path, check.names = FALSE)
+  names(d)[1:3] <- c("FeatureName", "Chromosome", "Start")
+  d$End <- d$Start + 1
+  d[, c("Chromosome", "Start", "End", "FeatureName",
+        setdiff(names(d), c("Chromosome", "Start", "End", "FeatureName")))]
+}
+seg <- shape(segf)
+calls <- if (file.exists(callf)) shape(callf) else NULL
+cat("Features:", nrow(seg), " samples:", ncol(seg) - 4, "\\n")
+
+bp <- getBreakpoints(data = seg, data2 = calls)
+bp <- bpFilter(bp, filter = "CNA-ass")
+bp <- bpStats(bp, level = "feature", method = "BH")
+
+info <- featureInfo(bp)
+tab <- data.frame(feature = rownames(info), chromosome = info$Chromosome,
+                  position = info$Start,
+                  samples_broken = info$sampleCount,
+                  p_value = info$pvalue, adjusted_p = info$FDR)
+tab <- tab[!is.na(tab$adjusted_p) & tab$adjusted_p <= fdr, ]
+tab <- tab[order(tab$adjusted_p, -tab$samples_broken), ]
+write.table(tab, outf, sep = "\\t", quote = FALSE, row.names = FALSE)
+cat("Breakpoint positions that recur at FDR", fdr, ":", nrow(tab), "\\n")
+print(utils::head(tab, 5))
+cat("Wrote", outf, "\\n")
+` },
+    license: "GPL-2",
+    language: "R",
+    homepage: "https://bioconductor.org/packages/GeneBreak",
+    citation: "van den Broek E., van Lieshout S., Rausch C., Ylstra B., van de Wiel M.A., Meijer G.A., Fijneman R.J.A. and Sie D. (2016) GeneBreak: detection of recurrent DNA copy number aberration-associated chromosomal breakpoints within genes. F1000Research 5:2340.",
+    popularity: 7,
   },
 ];

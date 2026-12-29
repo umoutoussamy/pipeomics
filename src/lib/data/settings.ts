@@ -2052,3 +2052,84 @@ export const MIN_COPIES: Setting = {
   max: 100,
   default: "3",
 };
+export const MIN_SET_SIZE: Setting = {
+  id: "minSetSize",
+  kind: "number",
+  label: "Smallest gene set tested",
+  help: "A gene set with fewer genes than this in your ranking is dropped. Ten is the usual floor: below it a single gene decides the result and the p-values become unstable.",
+  min: 2,
+  max: 1000,
+  default: "10",
+};
+
+export const COMPARED_DEPTH: Setting = {
+  id: "comparedDepth",
+  kind: "number",
+  label: "How far down the lists are compared",
+  help: "The two rankings are compared from their first entry down to this depth, one depth at a time. Set it to the part of the list you would actually look at, a few hundred entries at most, since agreement far down the list says little.",
+  min: 5,
+  max: 100000,
+  default: "100",
+};
+
+export const HILBERT_LEVEL: Setting = {
+  id: "hilbertLevel",
+  kind: "number",
+  label: "Level of the curve",
+  help: "The curve has four to the power of this number of cells, so level 9 gives 262,144 cells and level 11 gives 4,194,304. Choose the level so that a cell holds about as many bases as the resolution of your data; a level too high draws single bins as specks, a level too low hides them.",
+  min: 3,
+  max: 11,
+  default: "9",
+};
+
+export const HETEROZYGOSITY: Setting = {
+  id: "heterozygosity",
+  kind: "number",
+  label: "Rate of difference between the two copies",
+  help: "The share of bases that differ between the two copies of the genome: 0.001 means one base in a thousand, which is about what a human carries. Indels are added at a tenth of that rate and large rearrangements at a thousandth, as pIRS itself does.",
+  min: 0.00001,
+  max: 0.1,
+  decimals: true,
+  default: "0.001",
+};
+
+export const MODULE_COUNT: Setting = {
+  id: "moduleCount",
+  kind: "number",
+  label: "Number of modules looked for",
+  help: "How many blocks of rows and columns the search tries to pull out, one after another. Ask for a few more than you expect: a module found on noise has a low score and is easy to drop afterwards.",
+  min: 1,
+  max: 100,
+  default: "10",
+};
+
+export const WINDOW_PROBES: Setting = {
+  id: "windowProbes",
+  kind: "number",
+  label: "Probes in a window",
+  help: "Each window holds this many neighbouring probes, and one dependency model is fitted per window. Ten is the usual choice: fewer probes make the model noisy, more spread a local dependency over a region too wide to interpret.",
+  min: 3,
+  max: 100,
+  default: "10",
+};
+
+export const EDGE_PROBABILITY: Setting = {
+  id: "edgeProbability",
+  kind: "number",
+  label: "Smallest probability an edge must reach",
+  help: "An edge is kept when the models that include it hold at least this much of the posterior weight. Half is a reasonable floor and 0.9 keeps only the edges the data make hard to doubt.",
+  min: 0.01,
+  max: 1,
+  decimals: true,
+  default: "0.5",
+};
+
+export const TIME_POINTS: Setting = {
+  id: "timePoints",
+  kind: "number",
+  label: "Time points per replicate",
+  help: "How many measurements each replicate holds, in order. The rows of the table are read as one replicate after another, so the total number of rows must be a multiple of this number.",
+  min: 2,
+  max: 1000,
+  default: "12",
+};
