@@ -2339,3 +2339,104 @@ export const METHYLATION_ANALYSES: Setting = {
   ],
   default: "DiffMean",
 };
+export const MIN_PROBABILITY: Setting = {
+  id: "minProbability",
+  kind: "number",
+  label: "Probability a call must reach",
+  help: "The model gives every gene or subject a probability, and only those above this line are called. 0.9 is the usual choice; lower it to see the borderline cases as well.",
+  min: 0.5,
+  max: 0.999,
+  decimals: true,
+  default: "0.9",
+};
+
+export const INFERENCE_METHOD: Setting = {
+  id: "inferenceMethod",
+  kind: "choice",
+  label: "How the model is fitted",
+  help: "The expectation-maximisation fit is quick and steady and is enough to rank the subjects. Sampling takes much longer and gives a spread around each probability as well.",
+  options: [
+    { value: "EM", label: "Expectation-maximisation" },
+    { value: "mcmc", label: "Sampling" },
+  ],
+  default: "EM",
+};
+
+export const MIN_OBSERVED_GENES: Setting = {
+  id: "minObservedGenes",
+  kind: "number",
+  label: "Genes a set must share with the list",
+  help: "A set holding fewer than this many of the genes on the list is not tested at all. Three keeps the test honest: below it a single gene decides the p-value.",
+  min: 1,
+  max: 100,
+  default: "3",
+};
+
+export const SIGNAL_TO_NOISE_CUTOFF: Setting = {
+  id: "signalToNoiseCutoff",
+  kind: "number",
+  label: "Signal to noise a link must reach",
+  help: "Each possible link is scored by how much more likely it is under the signal than under the noise. 50 keeps the links that stand out clearly; 5 keeps far more of them, true ones and false ones alike.",
+  min: 2,
+  max: 10000,
+  default: "50",
+};
+
+export const BLOCK_METHOD: Setting = {
+  id: "blockMethod",
+  kind: "choice",
+  label: "Way of splitting the blocks",
+  help: "DISCO-SCA rotates one joint decomposition until the shared and the separate parts fall apart, JIVE fits them one after the other, and O2PLS works from the covariance between the two blocks. All three answer the same question in a different way.",
+  options: [
+    { value: "DISCOSCA", label: "DISCO-SCA" },
+    { value: "JIVE", label: "JIVE" },
+    { value: "O2PLS", label: "O2PLS" },
+  ],
+  default: "DISCOSCA",
+};
+
+export const SPECIFIC_COMPONENTS: Setting = {
+  id: "specificComponents",
+  kind: "number",
+  label: "Components kept for each block alone",
+  help: "How many directions of variation are left to each block on its own, beside the shared ones. Two is a sensible start; raise it when a block clearly carries more of its own structure.",
+  min: 1,
+  max: 10,
+  default: "2",
+};
+
+export const SCORING_METHOD: Setting = {
+  id: "scoringMethod",
+  kind: "choice",
+  label: "Way of scoring a set in a sample",
+  help: "GSVA and ssGSEA both rank the genes inside each sample, which makes the scores comparable between samples; singscore and Plage are quicker, the Z-score is the plainest of all, and AUCell asks instead how high the set sits in the sample's own ranking.",
+  options: [
+    { value: "GSVA", label: "GSVA" },
+    { value: "ssGSEA", label: "ssGSEA" },
+    { value: "singscore", label: "singscore" },
+    { value: "Plage", label: "Plage" },
+    { value: "Z-score", label: "Z-score" },
+    { value: "AUCell", label: "AUCell" },
+  ],
+  default: "GSVA",
+};
+
+export const BUFFER_SIZE: Setting = {
+  id: "bufferSize",
+  kind: "size",
+  label: "Buffer around each window",
+  help: "Each window is widened by this much on both sides, so that a variant near the edge is still worked back from its neighbours. A quarter of the window is the usual choice.",
+  required: true,
+  default: "250k",
+};
+
+export const IMPUTATION_R2: Setting = {
+  id: "imputationR2",
+  kind: "number",
+  label: "Quality a restored value must reach",
+  help: "Every value put back comes with the share of its variance the neighbours explain. Under this line it is dropped, because too little of it is really known. 0.6 is the usual floor.",
+  min: 0.1,
+  max: 0.99,
+  decimals: true,
+  default: "0.6",
+};
