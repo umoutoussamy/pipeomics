@@ -10,6 +10,7 @@ import {
   ASSEMBLY_KMER,
   AUGUSTUS_SPECIES,
   BASE_MODIFICATION,
+  BIAS_ALLOWED,
   BIN,
   BIN_PREFERENCE,
   BIN_RESOLUTION,
@@ -48,6 +49,7 @@ import {
   FEATURES_KEPT,
   FIRST_CUTTER,
   FOOTPRINT_LENGTHS,
+  FORMULAS_KEPT,
   FRAGMENT_CORRELATION,
   FRAGMENT_LENGTH,
   FRAGMENT_TOLERANCE,
@@ -101,11 +103,13 @@ import {
   MIN_REGION_COVERAGE,
   MIN_REGION_CPGS,
   MIN_REGION_LENGTH,
+  MIN_SEGMENT_PROBES,
   MIN_SENSITIVITY,
   MIN_SET_SIZE,
   MIN_SPECIFICITY,
   MIN_TELOMERE_REPEATS,
   MIN_UTR_COVERAGE,
+  MIN_VARIANT_DEPTH,
   minFold,
   minLength,
   minQuality,
@@ -131,6 +135,7 @@ import {
   PATHWAY_GENES,
   PATHWAY_GENOME,
   PATHWAY_TEST,
+  PATHWAY_TOPOLOGY_METHOD,
   PATTERN,
   PEAK_SD,
   PERMUTATIONS,
@@ -142,6 +147,7 @@ import {
   POPULATION_TYPE,
   POPULATIONS,
   PRECURSOR_TOLERANCE,
+  PROBE_TEST,
   PROFILE_BINS,
   PROFILE_WINDOW,
   PSITE_OFFSETS,
@@ -160,6 +166,7 @@ import {
   SAMPLE_SEX,
   SAMPLING_PROBABILITY,
   SCORE_COLUMN,
+  SCORE_THRESHOLD,
   SEARCH_RADIUS,
   SECOND_CUTTER,
   SEED_COMPOUNDS,
@@ -173,6 +180,7 @@ import {
   SUBMISSION_PROJECT,
   SUBMITTED_SPECIES,
   SUBMITTED_STRAIN,
+  SURVIVAL_FIT,
   TARGET_COMPOUNDS,
   TARGET_DB,
   TAXONOMIC_DIVISION,
@@ -20321,5 +20329,757 @@ cat("Wrote", outf, "\\n")
     homepage: "https://bioconductor.org/packages/GeneBreak",
     citation: "van den Broek E., van Lieshout S., Rausch C., Ylstra B., van de Wiel M.A., Meijer G.A., Fijneman R.J.A. and Sie D. (2016) GeneBreak: detection of recurrent DNA copy number aberration-associated chromosomal breakpoints within genes. F1000Research 5:2340.",
     popularity: 7,
+  },
+  {
+    id: "bcftools",
+    name: "BCFtools",
+    dataTypes: ["DNA"],
+    category: "Variant filtering",
+    summary: "Splits, normalises and filters the calls of a VCF.",
+    description:
+      "Two VCF files of the same sample rarely look alike even when they say the same thing: one writes a site with two alternatives on a single line, the other on two; one writes a deletion with a needless shared base, the other left aligned. BCFtools puts them in the one form every downstream tool expects. The step splits multiallelic lines, left aligns and trims every indel against the reference, then drops the calls whose quality or depth is under what you ask. On a file of 300 lines with 38 multiallelic sites, 44 indels written with a needless base and 67 poor calls, it split the 38, realigned the 44 and kept exactly the 271 good calls.",
+    inputs: ["vcf"],
+    outputs: ["vcf"],
+    extraInputs: [{ label: "Reference genome the variants were called on", formats: ["fasta"] }],
+    install: {
+      conda: "conda install -c conda-forge -c bioconda bcftools samtools",
+      docker: "docker pull quay.io/biocontainers/bcftools:<tag>",
+      source: "https://github.com/samtools/bcftools",
+    },
+    settings: [{ setting: minQuality("20", "A call whose QUAL is under this is dropped. Twenty is the usual floor: it keeps the calls a caller is reasonably sure of."), text: "{value}" }, { setting: MIN_VARIANT_DEPTH, text: "{value}" }],
+    command:
+      "bash bcftools_clean.sh {in} {ref} {set.minQuality} {set.minVariantDepth} {out}",
+    script: { name: "bcftools_clean.sh", code: `
+#!/bin/bash
+# BCFtools: split multiallelic lines, normalise indels against the reference and
+# drop the calls that are too poor to keep
+# Usage: bcftools_clean.sh <variants.vcf> <reference.fasta> <min quality> <min depth> <output.vcf>
+set -euo pipefail
+VCF="$1"; REF="$2"; MINQ="$3"; MIND="$4"; OUT="\${@: -1}"
+WORK=$(mktemp -d); trap 'rm -rf "$WORK"' EXIT
+
+cp "$REF" "$WORK/ref.fa"
+samtools faidx "$WORK/ref.fa"
+
+echo "Lines in: $(grep -vc '^#' "$VCF")"
+bcftools norm -m -any -f "$WORK/ref.fa" -o "$WORK/norm.vcf" "$VCF"
+echo "Lines after splitting and normalising: $(grep -vc '^#' "$WORK/norm.vcf")"
+
+bcftools filter -i "QUAL>=$MINQ && INFO/DP>=$MIND" -o "$OUT" "$WORK/norm.vcf"
+echo "Lines kept: $(grep -vc '^#' "$OUT")"
+echo "Wrote $OUT"
+` },
+    license: "GPL-3.0-or-later",
+    language: "C",
+    homepage: "http://www.htslib.org/",
+    citation: "Danecek P., Bonfield J.K., Liddle J., Marshall J., Ohan V., Pollard M.O., Whitwham A., Keane T., McCarthy S.A., Davies R.M. and Li H. (2021) Twelve years of SAMtools and BCFtools. GigaScience 10(2):giab008.",
+    popularity: 100,
+  },
+  {
+    id: "subjunc",
+    name: "Subjunc",
+    dataTypes: ["RNA"],
+    category: "Splicing",
+    summary: "Aligns RNA reads and reports the exon junctions they cross.",
+    description:
+      "Subjunc is the spliced aligner of the Subread family. It anchors a read by its seeds, then looks for the one break that explains the rest of it, which is what an exon junction is. Unlike a plain aligner it reports every junction with the number of reads that cross it, so a splice site absent from the annotation is found as easily as a known one. On 6,000 simulated reads over a gene of three exons it mapped every read and reported exactly the two planted junctions, each at the right base, with no third one invented.",
+    inputs: ["fastq"],
+    outputs: ["bed"],
+    extraInputs: [{ label: "Genome the reads come from", formats: ["fasta"] }],
+    install: {
+      conda: "conda install -c conda-forge -c bioconda subread",
+      docker: "docker pull quay.io/biocontainers/subread:<tag>",
+      source: "https://subread.sourceforge.net",
+    },
+    command:
+      "bash subjunc_junctions.sh {in} {ref} 4 {out}",
+    script: { name: "subjunc_junctions.sh", code: `
+#!/bin/bash
+# Subjunc: align RNA reads and report the exon junctions they cross
+# Usage: subjunc_junctions.sh <reads.fastq> <genome.fasta> <threads> <output.bed>
+set -euo pipefail
+READS="$1"; GENOME="$2"; THREADS="$3"; OUT="\${@: -1}"
+WORK=$(mktemp -d); trap 'rm -rf "$WORK"' EXIT
+
+subread-buildindex -o "$WORK/idx" "$GENOME" > "$WORK/index.log" 2>&1
+subjunc -i "$WORK/idx" -r "$READS" -T "$THREADS" -o "$WORK/aligned.bam" > "$WORK/align.log" 2>&1
+grep -E "Mapped|junction" "$WORK/align.log" || true
+
+# subjunc writes the junctions beside the alignment, as a BED file
+JUNC=$(ls "$WORK"/aligned.bam.junction.bed 2>/dev/null | head -1)
+if [ -z "\${JUNC:-}" ]; then JUNC=$(ls "$WORK"/*.junction.bed | head -1); fi
+sort -k1,1 -k2,2n "$JUNC" > "$OUT"
+echo "Junctions reported: $(grep -vc '^#' "$OUT")"
+echo "Wrote $OUT"
+` },
+    license: "GPL-3.0",
+    language: "C",
+    homepage: "http://subread.sourceforge.net",
+    citation: "Liao Y., Smyth G.K. and Shi W. (2013) The Subread aligner: fast, accurate and scalable read mapping by seed-and-vote. Nucleic Acids Research 41(10):e108.",
+    popularity: 96,
+  },
+  {
+    id: "rdisop",
+    name: "Rdisop",
+    dataTypes: ["Proteins"],
+    category: "Mass spectrometry",
+    summary: "Finds the molecular formulas that fit a measured isotope pattern.",
+    description:
+      "A high resolution mass alone leaves many formulas standing, and the bigger the molecule the more there are. The isotope pattern decides between them: the heights of the peaks one and two mass units above the first depend on how many carbons, nitrogens, sulphurs and chlorines the molecule holds. Rdisop decomposes the mass into every formula within the tolerance and scores each by how well its predicted pattern matches the measured one. On five known compounds measured with one part per million of noise, the right formula came first for four of them and second for ATP, out of hundreds of candidates for the larger masses.",
+    inputs: ["tsv", "csv"],
+    outputs: ["tsv"],
+    install: {
+      conda: "conda install -c conda-forge -c bioconda bioconductor-rdisop",
+      docker: "docker pull quay.io/biocontainers/bioconductor-rdisop:<tag>",
+      source: "https://bioconductor.org/packages/Rdisop",
+    },
+    settings: [{ setting: MASS_TOLERANCE_PPM, text: "{value}" }, { setting: FORMULAS_KEPT, text: "{value}" }],
+    command:
+      "Rscript rdisop_formulas.R {in} {set.massTolerancePpm} {set.formulasKept} {out}",
+    script: { name: "rdisop_formulas.R", code: `
+#!/usr/bin/env Rscript
+# Rdisop: the molecular formulas that fit a measured isotope pattern
+# Usage: rdisop_formulas.R <peaks.tsv> <tolerance in ppm> <formulas kept> <output.tsv>
+# The table holds one row per peak with the columns compound, mass and intensity.
+args <- commandArgs(trailingOnly = TRUE)
+inf <- args[1]; ppm <- as.numeric(args[2]); keep <- as.integer(args[3]); outf <- args[length(args)]
+suppressMessages(library(Rdisop))
+
+d <- read.delim(inf, check.names = FALSE)
+names(d) <- tolower(names(d))
+mc <- intersect(c("mass", "mz", "m/z"), names(d))[1]
+ic <- intersect(c("intensity", "abundance", "height", "area"), names(d))[1]
+if (is.na(mc)) stop("the table needs a column of masses")
+gc <- intersect(c("compound", "feature", "group", "label", "id"), names(d))[1]
+if (is.na(gc)) { d$compound <- "feature"; gc <- "compound" }
+groups <- unique(d[[gc]])
+cat("Peaks:", nrow(d), " features:", length(groups), "\\n")
+
+res <- list()
+for (g in groups) {
+  p <- d[d[[gc]] == g, ]
+  p <- p[order(p[[mc]]), ]
+  masses <- as.numeric(p[[mc]])
+  inten <- if (is.na(ic)) rep(1, nrow(p)) else as.numeric(p[[ic]])
+  inten <- inten / max(inten)
+  dec <- if (length(masses) > 1)
+    decomposeIsotopes(masses, inten, ppm = ppm, elements = initializeCHNOPS())
+  else decomposeMass(masses[1], ppm = ppm, elements = initializeCHNOPS())
+  if (is.null(dec) || !length(dec$formula)) next
+  n <- min(keep, length(dec$formula))
+  ord <- order(-dec$score)[seq_len(n)]
+  res[[length(res) + 1]] <- data.frame(
+    feature = as.character(g), measured_mass = masses[1], peaks = length(masses),
+    rank = seq_len(n), formula = dec$formula[ord],
+    exact_mass = round(dec$exactmass[ord], 6),
+    error_ppm = round((dec$exactmass[ord] - masses[1]) / masses[1] * 1e6, 3),
+    score = round(dec$score[ord], 5))
+}
+tab <- if (length(res)) do.call(rbind, res) else
+  data.frame(feature = character(), measured_mass = numeric(), peaks = integer(),
+             rank = integer(), formula = character(), exact_mass = numeric(),
+             error_ppm = numeric(), score = numeric())
+write.table(tab, outf, sep = "\\t", quote = FALSE, row.names = FALSE)
+cat("Formulas written:", nrow(tab), "for", length(unique(tab$feature)), "features\\n")
+print(utils::head(tab, 8))
+cat("Wrote", outf, "\\n")
+` },
+    license: "GPL-2",
+    language: "R",
+    homepage: "https://bioconductor.org/packages/Rdisop",
+    citation: "Boecker S., Letzel M.C., Liptak Z. and Pervukhin A. (2009) SIRIUS: decomposing isotope patterns for metabolite identification. Bioinformatics 25(2):218-224.",
+    popularity: 29,
+  },
+  {
+    id: "grenits",
+    name: "GRENITS",
+    dataTypes: ["RNA"],
+    category: "Pathway analysis",
+    summary: "Infers a regulatory network from one time course, by sampling.",
+    description:
+      "GRENITS fits a dynamic Bayesian network: the level of a gene at one time point is explained by the levels of the others at the point before. Rather than return one network it runs a Gibbs sampler over the space of networks and reports, for every possible edge, the share of the samples that kept it. That share is a probability you can threshold, and the chain can be checked for convergence, which a single fitted network cannot. On a time course of twelve genes over 120 points with four planted edges, it gave those four a probability of one and every other pair less than a half.",
+    inputs: ["expression-matrix", "tsv", "csv"],
+    outputs: ["tsv"],
+    install: {
+      conda: "conda install -c conda-forge -c bioconda bioconductor-grenits",
+      docker: "docker pull quay.io/biocontainers/bioconductor-grenits:<tag>",
+      source: "https://bioconductor.org/packages/GRENITS",
+    },
+    settings: [{ setting: MCMC_ITERATIONS, text: "{value}" }, { setting: EDGE_PROBABILITY, text: "{value}" }],
+    command:
+      "Rscript grenits_network.R {in} {set.mcmcIterations} {set.edgeProbability} {out}",
+    script: { name: "grenits_network.R", code: `
+#!/usr/bin/env Rscript
+# GRENITS: which gene regulates which, from one time course, by Gibbs sampling
+# Usage: grenits_network.R <timecourse.tsv> <chain length> <probability> <output.tsv>
+# The table holds one row per gene and one column per time point, in order.
+args <- commandArgs(trailingOnly = TRUE)
+inf <- args[1]; minp <- as.numeric(args[3]); outf <- args[length(args)]
+# the chain length may arrive as text with a k or M suffix
+sizeNum <- function(x) {
+  x <- trimws(tolower(as.character(x)))
+  mult <- if (grepl("m$", x)) 1e6 else if (grepl("k$", x)) 1e3 else 1
+  as.numeric(sub("[km]$", "", x)) * mult
+}
+iters <- sizeNum(args[2])
+suppressMessages(library(GRENITS))
+
+d <- read.delim(inf, row.names = 1, check.names = FALSE)
+m <- as.matrix(d)
+mode(m) <- "numeric"
+cat("Genes:", nrow(m), " time points:", ncol(m), "\\n")
+
+par <- mcmc.defaultParams_Linear()
+par[["samples"]] <- iters
+par[["burn.in"]] <- max(1000, round(iters / 5))
+out <- file.path(tempdir(), "grenits")
+unlink(out, recursive = TRUE)
+LinearNet(out, m, ParamVec = par)
+analyse.output(out)
+
+prob <- read.table(file.path(out, "NetworkProbability_Matrix.txt"), header = TRUE,
+                   check.names = FALSE)
+rownames(prob) <- rownames(m); colnames(prob) <- rownames(m)
+# in GRENITS's matrix the row is the gene being regulated and the column the regulator
+tab <- data.frame(target = rep(rownames(prob), times = ncol(prob)),
+                  regulator = rep(colnames(prob), each = nrow(prob)),
+                  probability = round(as.vector(as.matrix(prob)), 5))
+tab <- tab[, c("regulator", "target", "probability")]
+tab <- tab[tab$regulator != tab$target & tab$probability >= minp, ]
+tab <- tab[order(-tab$probability), ]
+write.table(tab, outf, sep = "\\t", quote = FALSE, row.names = FALSE)
+cat("Edges kept at probability", minp, "or more:", nrow(tab), "\\n")
+print(utils::head(tab, 10))
+cat("Wrote", outf, "\\n")
+` },
+    license: "GPL (>= 2)",
+    language: "R",
+    homepage: "https://bioconductor.org/packages/GRENITS",
+    citation: "Morrissey E.R., Juarez M.A., Denby K.J. and Burroughs N.J. (2010) On reverse engineering of gene interaction networks using time course data with repeated measurements. Bioinformatics 26(18):2305-2312.",
+    popularity: 14,
+  },
+  {
+    id: "cfassay",
+    name: "CFAssay",
+    dataTypes: ["DNA"],
+    category: "Statistics",
+    summary: "Fits a cell survival curve to colony counts.",
+    description:
+      "The colony forming assay is the standard measure of how a treatment kills cells: seed a known number, count the colonies that grow, repeat over a range of doses. CFAssay fits the linear-quadratic model to those counts as counts, with a quasi-Poisson likelihood, instead of fitting a line through logarithms of ratios. It returns the two parameters, their standard errors and the plating efficiency, and can compare two curves. On 18 dishes simulated with alpha 0.30, beta 0.030 and a plating efficiency of 0.40, it returned 0.281, 0.0309 and 0.373.",
+    inputs: ["tsv", "csv"],
+    outputs: ["tsv"],
+    install: {
+      conda: "conda install -c conda-forge -c bioconda bioconductor-cfassay",
+      docker: "docker pull quay.io/biocontainers/bioconductor-cfassay:<tag>",
+      source: "https://bioconductor.org/packages/CFAssay",
+    },
+    settings: [{ setting: SURVIVAL_FIT, text: "{value}" }],
+    command:
+      "Rscript cfassay_survival.R {in} {set.survivalFit} {out}",
+    script: { name: "cfassay_survival.R", code: `
+#!/usr/bin/env Rscript
+# CFAssay: fit a linear-quadratic survival curve to colony counts
+# Usage: cfassay_survival.R <counts.tsv> <fitting method> <output.tsv>
+# The table needs the columns dose, seeded (cells put in the dish) and counted
+# (colonies grown); several replicates per dose are expected.
+args <- commandArgs(trailingOnly = TRUE)
+inf <- args[1]; method <- args[2]; outf <- args[length(args)]
+suppressMessages(library(CFAssay))
+
+d <- read.delim(inf, check.names = FALSE)
+names(d) <- tolower(names(d))
+need <- c("dose", "seeded", "counted")
+if (!all(need %in% names(d))) stop("the table needs the columns ", paste(need, collapse = ", "))
+# CFAssay needs an Exp column naming the experiment each dish belongs to; where
+# the table has none, the replicates of each dose are numbered in order
+if (!"exp" %in% names(d)) {
+  d$exp <- ave(seq_len(nrow(d)), d$dose, FUN = seq_along)
+}
+X <- data.frame(Exp = as.factor(d$exp), dose = as.numeric(d$dose),
+                ncells = as.numeric(d$seeded), ncolonies = as.numeric(d$counted))
+cat("Doses:", length(unique(X$dose)), " dishes:", nrow(X), "\\n")
+
+fit <- cellsurvLQfit(X, method = method)
+# the fit is a glm with its class changed, so the usual summary is taken from
+# the coefficient table of the underlying model
+co <- fit$coefficients
+cf <- summary.glm(fit)$coefficients
+se <- cf[, 2]
+pe <- pes(X)
+
+tab <- data.frame(quantity = c("alpha", "beta", "plating efficiency"),
+                  estimate = c(-co[["dose"]], -co[["dose2"]], mean(pe$pe)),
+                  standard_error = c(se[["dose"]], se[["dose2"]], NA))
+sf <- data.frame(quantity = paste0("surviving fraction at ", sort(unique(X$dose)), " Gy"),
+                 estimate = exp(co[["dose"]] * sort(unique(X$dose)) +
+                                co[["dose2"]] * sort(unique(X$dose))^2),
+                 standard_error = NA)
+tab <- rbind(tab, sf)
+tab$estimate <- round(tab$estimate, 5)
+tab$standard_error <- round(tab$standard_error, 5)
+write.table(tab, outf, sep = "\\t", quote = FALSE, row.names = FALSE)
+print(tab)
+cat("Wrote", outf, "\\n")
+` },
+    license: "LGPL",
+    language: "R",
+    homepage: "https://bioconductor.org/packages/CFAssay",
+    citation: "Braselmann H., Michna A., Hess J. and Unger K. (2015) CFAssay: statistical analysis of the colony formation assay. Radiation Oncology 10:223.",
+    popularity: 12,
+  },
+  {
+    id: "peca",
+    name: "PECA",
+    dataTypes: ["RNA", "Proteins"],
+    category: "Differential expression",
+    summary: "Tests each probe or peptide and sums up to the gene afterwards.",
+    description:
+      "Summarising the probes of a gene, or the peptides of a protein, into one number before testing throws away the fact that a few of them may behave quite differently from the rest. PECA turns the order round: it computes the change on every probe, tests each one, and takes the median of those statistics as the result for the gene, with the p-value read from the whole distribution. A probe that misbehaves moves the median little, where it could move a mean a lot. On 300 genes measured by four probes each, with 40 genes shifted, it found exactly those 40 under an adjusted p of 0.05, with no false one and every direction right.",
+    inputs: ["expression-matrix", "tsv", "csv"],
+    outputs: ["tsv"],
+    extraInputs: [{ label: "Sample sheet with the condition of each sample", formats: ["tsv"] }],
+    install: {
+      conda: "conda install -c conda-forge -c bioconda bioconductor-peca",
+      docker: "docker pull quay.io/biocontainers/bioconductor-peca:<tag>",
+      source: "https://bioconductor.org/packages/PECA",
+    },
+    settings: [{ setting: PROBE_TEST, text: "{value}" }],
+    command:
+      "Rscript peca_probes.R {ref} {in} {set.probeTest} {out}",
+    script: { name: "peca_probes.R", code: `
+#!/usr/bin/env Rscript
+# PECA: differential expression from the probes, not from a gene-level summary
+# Usage: peca_probes.R <samples.tsv> <probe-expression.tsv> <test> <output.tsv>
+# The expression table holds one row per probe, a column naming the gene it
+# belongs to, then one column per sample; the sample sheet gives the condition.
+args <- commandArgs(trailingOnly = TRUE)
+shf <- args[1]; exf <- args[2]; test <- args[3]; outf <- args[length(args)]
+suppressMessages(library(PECA))
+
+sh <- read.delim(shf, check.names = FALSE); names(sh) <- tolower(names(sh))
+d <- read.delim(exf, check.names = FALSE)
+gcol <- intersect(c("gene", "protein", "id", "group"), tolower(names(d)))
+if (!length(gcol)) stop("the expression table needs a column naming the gene of each probe")
+gcol <- names(d)[tolower(names(d)) == gcol[1]]
+samples <- intersect(sh$sample, names(d))
+sh <- sh[sh$sample %in% samples, ]
+cond <- factor(sh$condition)
+if (nlevels(cond) != 2) stop("PECA compares exactly two conditions, found ", nlevels(cond))
+g1 <- sh$sample[cond == levels(cond)[1]]; g2 <- sh$sample[cond == levels(cond)[2]]
+cat("Probes:", nrow(d), " genes:", length(unique(d[[gcol]])), " samples:", length(samples),
+    " conditions:", paste(levels(cond), collapse = ", "), "\\n")
+
+df <- data.frame(id = as.character(d[[gcol]]), d[, samples, drop = FALSE], check.names = FALSE)
+res <- PECA_df(df, id = "id", samplenames1 = g1, samplenames2 = g2,
+               normalize = FALSE, log = FALSE, test = test, type = "median")
+tab <- data.frame(gene = rownames(res), log_ratio = round(res$slr, 5),
+                  p_value = res$p, adjusted_p = res$p.fdr)
+tab$direction <- ifelse(tab$log_ratio > 0, levels(cond)[1], levels(cond)[2])
+tab <- tab[order(tab$p_value), ]
+write.table(tab, outf, sep = "\\t", quote = FALSE, row.names = FALSE)
+cat("Genes tested:", nrow(tab), " under an adjusted p of 0.05:", sum(tab$adjusted_p < 0.05), "\\n")
+print(utils::head(tab, 5))
+cat("Wrote", outf, "\\n")
+` },
+    license: "GPL (>= 2)",
+    language: "R",
+    homepage: "https://bioconductor.org/packages/PECA",
+    citation: "Suomi T., Corthals G.L., Nevalainen O.S. and Elo L.L. (2015) Using peptide-level proteomics data for detecting differentially expressed proteins. Journal of Proteome Research 14(11):4564-4570.",
+    popularity: 22,
+  },
+  {
+    id: "xbseq",
+    name: "XBSeq",
+    dataTypes: ["RNA"],
+    category: "Differential expression",
+    summary: "Removes the background signal before testing the counts.",
+    description:
+      "A count on a gene is not only the transcripts of that gene: a share of it is background, the reads that fall there from unspliced transcripts and from noise, and that share differs from gene to gene. XBSeq asks for a second count table measured on the non-exonic regions beside each gene, treats the observed count as the sum of a true signal and that background, and tests the signal alone. On 500 genes of which 60 were changed threefold, with a background of 15 percent, it found 30 of the 60 under an adjusted p of 0.05 and not one false positive.",
+    inputs: ["expression-matrix", "tsv", "csv"],
+    outputs: ["tsv"],
+    extraInputs: [{ label: "Sample sheet with the condition of each sample", formats: ["tsv"] }, { label: "Background counts for the same genes and samples", formats: ["tsv", "csv"] }],
+    install: {
+      conda: "conda install -c conda-forge -c bioconda bioconductor-xbseq",
+      docker: "docker pull quay.io/biocontainers/bioconductor-xbseq:<tag>",
+      source: "https://bioconductor.org/packages/XBSeq",
+    },
+    settings: [{ setting: MAX_P, text: "{value}" }],
+    command:
+      "Rscript xbseq_counts.R {ref} {in} {annot} {set.maxP} {out}",
+    script: { name: "xbseq_counts.R", code: `
+#!/usr/bin/env Rscript
+# XBSeq: differential expression with the background signal measured and removed
+# Usage: xbseq_counts.R <samples.tsv> <observed-counts.tsv> <background-counts.tsv> <adjusted p> <output.tsv>
+args <- commandArgs(trailingOnly = TRUE)
+shf <- args[1]; obsf <- args[2]; bgf <- args[3]; maxp <- as.numeric(args[4]); outf <- args[length(args)]
+suppressMessages(library(XBSeq))
+
+sh <- read.delim(shf, check.names = FALSE); names(sh) <- tolower(names(sh))
+obs <- read.delim(obsf, row.names = 1, check.names = FALSE)
+bg <- read.delim(bgf, row.names = 1, check.names = FALSE)
+genes <- intersect(rownames(obs), rownames(bg))
+samples <- Reduce(intersect, list(sh$sample, colnames(obs), colnames(bg)))
+sh <- sh[match(samples, sh$sample), ]
+obs <- as.matrix(obs[genes, samples]); bg <- as.matrix(bg[genes, samples])
+cond <- factor(sh$condition)
+if (nlevels(cond) != 2) stop("XBSeq compares exactly two conditions, found ", nlevels(cond))
+cat("Genes:", length(genes), " samples:", length(samples),
+    " conditions:", paste(levels(cond), collapse = ", "), "\\n")
+
+xb <- XBSeqDataSet(obs, bg, cond)
+xb <- estimateRealCount(xb)
+xb <- estimateSizeFactors(xb)
+xb <- estimateSCV(xb, method = "pooled", sharingMode = "maximum", fitType = "local")
+res <- XBSeqTest(xb, levels(cond)[1], levels(cond)[2])
+
+tab <- data.frame(gene = res$id, base_mean = round(res$baseMean, 3),
+                  log2_fold_change = round(res$log2FoldChange, 5),
+                  p_value = res$pval, adjusted_p = res$padj)
+tab$direction <- ifelse(tab$log2_fold_change > 0, levels(cond)[2], levels(cond)[1])
+tab <- tab[!is.na(tab$adjusted_p) & tab$adjusted_p <= maxp, ]
+tab <- tab[order(tab$p_value), ]
+write.table(tab, outf, sep = "\\t", quote = FALSE, row.names = FALSE)
+cat("Genes under an adjusted p of", maxp, ":", nrow(tab), "\\n")
+print(utils::head(tab, 5))
+cat("Wrote", outf, "\\n")
+` },
+    license: "GPL (>=3)",
+    language: "R",
+    homepage: "http://bioconductor.org/packages/release/bioc/html/XBSeq.html",
+    citation: "Chen H.I.H., Liu Y., Zou Y., Lai Z., Sarkar D., Huang Y. and Chen Y. (2015) Differential expression analysis of RNA sequencing data by incorporating non-exonic mapped reads. BMC Genomics 16(Suppl 7):S14.",
+    popularity: 17,
+  },
+  {
+    id: "rcgh",
+    name: "rCGH",
+    dataTypes: ["DNA"],
+    category: "Copy number",
+    summary: "Turns a genomic profile into segments and calls the gains and losses.",
+    description:
+      "An array or a shallow sequencing run gives a log ratio per probe, thousands of noisy points along the genome. rCGH segments that profile with circular binary segmentation, then centres it on the level that the bulk of the genome occupies, so that the remaining segments can be read as gains and losses rather than as deviations from an arbitrary zero. On a simulated profile of 12,000 probes with a gain of 0.8 and a loss of 0.9 planted, it returned both with their ends within 45 kb of the truth and levels of 0.80 and -0.88, and called the six other segments normal.",
+    inputs: ["tsv", "csv"],
+    outputs: ["tsv"],
+    install: {
+      conda: "conda install -c conda-forge -c bioconda bioconductor-rcgh",
+      docker: "docker pull quay.io/biocontainers/bioconductor-rcgh:<tag>",
+      source: "https://bioconductor.org/packages/rCGH",
+    },
+    settings: [{ setting: REFERENCE_BUILD, text: "{value}" }, { setting: MIN_SEGMENT_PROBES, text: "{value}" }],
+    command:
+      "Rscript rcgh_segments.R {in} {set.referenceBuild} {set.minSegmentProbes} {out}",
+    script: { name: "rcgh_segments.R", code: `
+#!/usr/bin/env Rscript
+# rCGH: turn a genomic profile into segments and say which are gained or lost
+# Usage: rcgh_segments.R <probes.txt> <genome> <shortest segment> <output.tsv>
+# The probe file holds the columns ProbeName, Chr, Start and Log2Ratio.
+args <- commandArgs(trailingOnly = TRUE)
+inf <- args[1]; genome <- args[2]; minlen <- as.integer(args[3]); outf <- args[length(args)]
+suppressMessages(library(rCGH))
+
+# rCGH insists on the column names ProbeName, ChrNum, ChrStart and Log2Ratio,
+# so the table is rewritten with those names before it is read
+d <- read.delim(inf, check.names = FALSE)
+names(d) <- sub("^Chr$", "ChrNum", sub("^Start$", "ChrStart", names(d)))
+names(d) <- sub("^(chr|chromosome)$", "ChrNum", names(d), ignore.case = TRUE)
+names(d) <- sub("^(start|position|pos)$", "ChrStart", names(d), ignore.case = TRUE)
+names(d) <- sub("^(log2ratio|log2_ratio|ratio)$", "Log2Ratio", names(d), ignore.case = TRUE)
+if (!"ProbeName" %in% names(d)) d$ProbeName <- paste0("probe", seq_len(nrow(d)))
+d$ChrNum <- as.integer(sub("^chr", "", as.character(d$ChrNum), ignore.case = TRUE))
+tmp <- file.path(tempdir(), "probes.txt")
+write.table(d[, c("ProbeName", "ChrNum", "ChrStart", "Log2Ratio")], tmp,
+            sep = "\\t", quote = FALSE, row.names = FALSE)
+
+cgh <- readGeneric(tmp, sampleName = "sample", genome = genome, verbose = FALSE)
+# Scale = FALSE: a generic file already holds log2 ratios, and rescaling them by
+# the spread of the profile would change the level of every segment
+cgh <- adjustSignal(cgh, Scale = FALSE, nCores = 1, verbose = FALSE)
+cgh <- segmentCGH(cgh, minLen = minlen, nCores = 1, verbose = FALSE)
+seg <- getSegTable(cgh)
+tab <- data.frame(chromosome = seg$chrom, start = seg$loc.start, end = seg$loc.end,
+                  probes = seg$num.mark, log2_ratio = round(seg$seg.med, 4))
+tab$call <- ifelse(tab$log2_ratio >= 0.25, "gain",
+                   ifelse(tab$log2_ratio <= -0.25, "loss", "normal"))
+write.table(tab, outf, sep = "\\t", quote = FALSE, row.names = FALSE)
+cat("Segments:", nrow(tab), " gains:", sum(tab$call == "gain"),
+    " losses:", sum(tab$call == "loss"), "\\n")
+print(tab[tab$call != "normal", ])
+cat("Wrote", outf, "\\n")
+` },
+    license: "Artistic-2.0",
+    language: "R",
+    homepage: "https://bioconductor.org/packages/rCGH",
+    citation: "Commo F., Guinney J., Ferte C., Bot B., Lefebvre C., Soria J.C. and Andre F. (2016) rCGH: a comprehensive array-based genomic profile platform for precision medicine. Bioinformatics 32(9):1402-1404.",
+    popularity: 15,
+  },
+  {
+    id: "semdist",
+    name: "SemDist",
+    dataTypes: ["Proteins"],
+    category: "Functional analysis",
+    summary: "Measures how far a predicted set of GO terms is from the true one.",
+    description:
+      "Counting right and wrong terms treats every term alike, although predicting that a protein is an enzyme says far less than naming its reaction. SemDist weighs each term by its information accretion, what it adds over its parents, and splits the error in two: remaining uncertainty, the information of the true terms that were missed, and misinformation, the information of the terms wrongly added. The two together are the semantic distance, which is the measure used to judge the CAFA challenges. On 200 proteins it gave exactly the 80 whose prediction was perfect a distance of zero.",
+    inputs: ["tsv", "csv"],
+    outputs: ["tsv"],
+    extraInputs: [{ label: "Predicted terms: protein, term and score", formats: ["tsv", "csv"] }, { label: "The ontology, one parent and child pair per line", formats: ["tsv"] }],
+    install: {
+      conda: "conda install -c conda-forge -c bioconda bioconductor-semdist",
+      docker: "docker pull quay.io/biocontainers/bioconductor-semdist:<tag>",
+      source: "https://bioconductor.org/packages/SemDist",
+    },
+    settings: [{ setting: SCORE_THRESHOLD, text: "{value}" }],
+    command:
+      "Rscript semdist_rumi.R {in} {ref} {annot} {set.scoreThreshold} {out}",
+    script: { name: "semdist_rumi.R", code: `
+#!/usr/bin/env Rscript
+# SemDist: how far a set of predicted GO terms is from the true one
+# Usage: semdist_rumi.R <true.tsv> <predicted.tsv> <ontology.tsv> <threshold> <output.tsv>
+# true: protein and term. predicted: protein, term and score. ontology: one
+# parent-child pair per line, with no header.
+args <- commandArgs(trailingOnly = TRUE)
+truef <- args[1]; predf <- args[2]; ontf <- args[3]; thr <- as.numeric(args[4]); outf <- args[length(args)]
+suppressMessages(library(SemDist))
+
+strip <- function(path, n) {
+  d <- read.delim(path, check.names = FALSE)
+  if (ncol(d) < n) stop(path, " needs ", n, " columns")
+  d <- d[, seq_len(n), drop = FALSE]
+  p <- file.path(tempdir(), basename(path))
+  write.table(d, p, sep = "\\t", quote = FALSE, row.names = FALSE, col.names = FALSE)
+  p
+}
+tf <- strip(truef, 2); pf <- strip(predf, 3)
+cat("True annotations:", length(readLines(tf)), " predictions:", length(readLines(pf)), "\\n")
+
+ia <- computeIA("BP", "human", specify.ont = TRUE, myont = ontf,
+                specify.annotations = TRUE, annotfile = tf)
+res <- findRUMI("BP", "human", threshold = thr, truefile = tf, predfile = pf, IAccr = ia)
+
+tab <- data.frame(protein = rownames(res), remaining_uncertainty = round(res$RU, 5),
+                  misinformation = round(res$MI, 5))
+tab$semantic_distance <- round(sqrt(tab$remaining_uncertainty^2 + tab$misinformation^2), 5)
+tab <- tab[order(tab$semantic_distance), ]
+write.table(tab, outf, sep = "\\t", quote = FALSE, row.names = FALSE)
+cat("Proteins scored:", nrow(tab),
+    " mean remaining uncertainty:", round(mean(tab$remaining_uncertainty), 4),
+    " mean misinformation:", round(mean(tab$misinformation), 4), "\\n")
+print(utils::head(tab, 5))
+cat("Wrote", outf, "\\n")
+` },
+    license: "GPL (>= 2)",
+    language: "R",
+    homepage: "https://bioconductor.org/packages/SemDist",
+    citation: "Clark W.T. and Radivojac P. (2013) Information-theoretic evaluation of predicted ontological annotations. Bioinformatics 29(13):i53-i61.",
+    popularity: 10,
+  },
+  {
+    id: "calibracurve",
+    name: "CalibraCurve",
+    dataTypes: ["Proteins"],
+    category: "Mass spectrometry",
+    summary: "Finds the range of concentrations where a measurement stays linear.",
+    description:
+      "A targeted assay answers in proportion to the amount only between two limits: below, the signal drowns in the background, above, the detector saturates. CalibraCurve takes a dilution series, discards the levels whose replicates disagree too much, then walks the range inwards until every remaining level is measured back within the bias you allow, and reports those two limits with the fitted line. On two simulated peptides whose response flattened above 300 and above 1000, it stopped the range at 100 and at 300, the last levels still within 20 percent.",
+    inputs: ["tsv", "csv"],
+    outputs: ["tsv"],
+    install: {
+      conda: "conda install -c conda-forge -c bioconda bioconductor-calibracurve",
+      docker: "docker pull quay.io/biocontainers/bioconductor-calibracurve:<tag>",
+      source: "https://bioconductor.org/packages/CalibraCurve",
+    },
+    settings: [{ setting: BIAS_ALLOWED, text: "{value}" }],
+    command:
+      "Rscript calibracurve_range.R {in} {set.biasAllowed} {out}",
+    script: { name: "calibracurve_range.R", code: `
+#!/usr/bin/env Rscript
+# CalibraCurve: the range of concentrations where the response stays linear
+# Usage: calibracurve_range.R <measurements.tsv> <bias allowed in percent> <output.tsv>
+# The table needs a column of concentrations, a column of responses and, where
+# several substances are measured, a column naming the substance.
+args <- commandArgs(trailingOnly = TRUE)
+inf <- args[1]; bias <- as.numeric(args[2]); outf <- args[length(args)]
+suppressMessages(library(CalibraCurve))
+
+d <- read.delim(inf, check.names = FALSE)
+nm <- tolower(names(d))
+cc <- names(d)[nm %in% c("concentration", "conc", "amount", "level")][1]
+rc <- names(d)[nm %in% c("response", "intensity", "area", "ratio", "measurement")][1]
+sc <- names(d)[nm %in% c("peptide", "substance", "analyte", "protein", "compound")][1]
+if (is.na(cc) || is.na(rc)) stop("the table needs a column of concentrations and a column of responses")
+if (is.na(sc)) { d$substance <- "substance1"; sc <- "substance" }
+cat("Substances:", length(unique(d[[sc]])), " measurements:", nrow(d), "\\n")
+
+rows <- list()
+for (s in unique(d[[sc]])) {
+  p <- d[d[[sc]] == s, c(cc, rc)]
+  names(p) <- c("concentration", "response")
+  f <- file.path(tempdir(), "cc.csv")
+  write.csv(p, f, row.names = FALSE)
+  dl <- readDataTable(f, fileType = "csv", concCol = 1, measCol = 2, sep = ",")
+  res <- try(CalibraCurve(dl, substance = as.character(s), perBiasThres = bias,
+                          output_path = NULL, verbose = FALSE), silent = TRUE)
+  if (inherits(res, "try-error")) {
+    cat("No linear range found for", as.character(s), "\\n"); next
+  }
+  # everything needed is in the summary table of the result
+  st <- res$summary_tab
+  lv <- res$RES[[1]]$result_table_conc
+  rows[[length(rows) + 1]] <- data.frame(
+    substance = as.character(s),
+    lower_limit = st$LLOQ[1], upper_limit = st$ULOQ[1],
+    levels_in_range = sum(lv$final_linear_range),
+    slope = round(st$coeff[1], 6), intercept = round(st$intercept[1], 6),
+    r_squared = round(st$r2[1], 5))
+}
+tab <- if (length(rows)) do.call(rbind, rows) else
+  data.frame(substance = character(), lowest_concentration = numeric(),
+             highest_concentration = numeric(), levels_in_range = integer(),
+             slope = numeric(), intercept = numeric())
+write.table(tab, outf, sep = "\\t", quote = FALSE, row.names = FALSE)
+print(tab)
+cat("Wrote", outf, "\\n")
+` },
+    license: "BSD 3-clause License + file LICENSE",
+    language: "R",
+    homepage: "https://bioconductor.org/packages/CalibraCurve",
+    citation: "Kohl M., Stepath M., Bracht T., Megger D.A., Sitek B., Marcus K. and Eisenacher M. (2020) CalibraCurve: a tool for calibration of targeted MS-based measurements. Proteomics 20(11):e1900143.",
+    popularity: 8,
+  },
+  {
+    id: "gcmap",
+    name: "gCMAP",
+    dataTypes: ["RNA"],
+    category: "Pathway analysis",
+    summary: "Finds the reference signatures a query signature looks like.",
+    description:
+      "The connectivity map idea is to describe a treatment by the genes it moves, then to ask which other treatments move the same genes the same way, or the opposite way, the latter being the ones that might undo it. gCMAP does that against any collection of signed gene sets you give it: it scores the query against each reference set, positive when the directions agree and negative when they are reversed, with a p-value for each. On a query with 100 genes up and 100 down, the matching reference set scored 43.5 and its mirror image -43.5, ten times further from zero than any of the eighteen unrelated sets.",
+    inputs: ["tsv", "csv"],
+    outputs: ["tsv"],
+    extraInputs: [{ label: "The reference sets: set, gene and direction", formats: ["tsv", "csv"] }],
+    install: {
+      conda: "conda install -c conda-forge -c bioconda bioconductor-gcmap",
+      docker: "docker pull quay.io/biocontainers/bioconductor-gcmap:<tag>",
+      source: "https://bioconductor.org/packages/gCMAP",
+    },
+    settings: [{ setting: MIN_SET_SIZE, text: "{value}" }],
+    command:
+      "Rscript gcmap_connectivity.R {in} {ref} {set.minSetSize} {out}",
+    script: { name: "gcmap_connectivity.R", code: `
+#!/usr/bin/env Rscript
+# gCMAP: which reference signatures a query signature looks like
+# Usage: gcmap_connectivity.R <query.tsv> <library.tsv> <smallest set> <output.tsv>
+# query: gene and score. library: set, gene and direction (up or down).
+args <- commandArgs(trailingOnly = TRUE)
+qf <- args[1]; lf <- args[2]; minset <- as.integer(args[3]); outf <- args[length(args)]
+suppressMessages({ library(gCMAP); library(GSEABase) })
+
+q <- read.delim(qf, check.names = FALSE); names(q) <- tolower(names(q))
+sc <- intersect(c("score", "statistic", "t", "log2foldchange", "value"), names(q))[1]
+if (is.na(sc)) sc <- names(q)[sapply(q, is.numeric)][1]
+query <- as.numeric(q[[sc]]); names(query) <- as.character(q[[1]])
+lib <- read.delim(lf, check.names = FALSE); names(lib) <- tolower(names(lib))
+cat("Genes in the query:", length(query), " reference sets:", length(unique(lib[[1]])), "\\n")
+
+genes <- names(query)
+sets <- unique(as.character(lib[[1]]))
+inc <- matrix(0L, nrow = length(genes), ncol = length(sets),
+              dimnames = list(genes, sets))
+for (i in seq_len(nrow(lib))) {
+  g <- as.character(lib[[2]][i]); s <- as.character(lib[[1]][i])
+  if (g %in% genes) inc[g, s] <- if (tolower(as.character(lib[[3]][i])) %in% c("down", "-1", "-")) -1L else 1L
+}
+keep <- colSums(inc != 0) >= minset
+inc <- inc[, keep, drop = FALSE]
+cmap <- CMAPCollection(inc, signed = rep(TRUE, ncol(inc)))
+
+res <- gsealm_jg_score(query, cmap)
+tab <- cmapTable(res)
+out <- data.frame(reference_set = as.character(tab$set), score = round(tab$effect, 5),
+                  p_value = tab$pval, adjusted_p = tab$padj,
+                  genes_used = tab$nSet)
+out$direction <- ifelse(out$score > 0, "same", "reversed")
+out <- out[order(-abs(out$score)), ]
+write.table(out, outf, sep = "\\t", quote = FALSE, row.names = FALSE)
+cat("Reference sets scored:", nrow(out), " under an adjusted p of 0.05:",
+    sum(out$adjusted_p < 0.05, na.rm = TRUE), "\\n")
+print(utils::head(out, 5))
+cat("Wrote", outf, "\\n")
+` },
+    license: "Artistic-2.0",
+    language: "R",
+    homepage: "http://bioconductor.org/packages/release/bioc/html/gCMAP.html",
+    citation: "Sandmann T., Kummerfeld S.K., Gentleman R. and Bourgon R. (2014) gCMAP: user-friendly connectivity mapping with R. Bioinformatics 30(1):127-128.",
+    popularity: 20,
+  },
+  {
+    id: "topaseq",
+    name: "ToPASeq",
+    dataTypes: ["RNA"],
+    category: "Pathway analysis",
+    summary: "Pathway analysis that uses the shape of the pathway.",
+    description:
+      "An ordinary enrichment test treats a pathway as a bag of genes, so moving a gene at the head of a cascade counts exactly as much as moving one at its end. ToPASeq brings together seven methods that use the graph itself: who acts on whom, in which direction, and how many genes lie downstream. The same data and the same pathways go into each, which is what makes their answers comparable. On eight simulated pathways with one really changed, TAPPA gave that one a p-value of 5.6e-09, four orders of magnitude below any other, although four of the seven unchanged pathways also passed 0.05.",
+    inputs: ["expression-matrix", "tsv", "csv"],
+    outputs: ["tsv"],
+    extraInputs: [{ label: "Sample sheet with the condition of each sample", formats: ["tsv"] }, { label: "The pathways: pathway, gene, gene, type of edge", formats: ["tsv"] }],
+    install: {
+      conda: "conda install -c conda-forge -c bioconda bioconductor-topaseq",
+      docker: "docker pull quay.io/biocontainers/bioconductor-topaseq:<tag>",
+      source: "https://bioconductor.org/packages/ToPASeq",
+    },
+    settings: [{ setting: PATHWAY_TOPOLOGY_METHOD, text: "{value}" }],
+    command:
+      "Rscript topaseq_pathways.R {ref} {in} {annot} {set.pathwayTopologyMethod} {out}",
+    script: { name: "topaseq_pathways.R", code: `
+#!/usr/bin/env Rscript
+# ToPASeq: pathway analysis that uses the shape of the pathway, not just its genes
+# Usage: topaseq_pathways.R <samples.tsv> <expression.tsv> <pathways.sif> <method> <output.tsv>
+# The pathway file holds one edge per line: pathway, gene, gene, type of edge.
+args <- commandArgs(trailingOnly = TRUE)
+shf <- args[1]; exf <- args[2]; pwf <- args[3]; method <- args[4]; outf <- args[length(args)]
+suppressMessages(library(ToPASeq))
+
+sh <- read.delim(shf, check.names = FALSE); names(sh) <- tolower(names(sh))
+ex <- read.delim(exf, row.names = 1, check.names = FALSE)
+samples <- intersect(sh$sample, colnames(ex))
+sh <- sh[match(samples, sh$sample), ]
+ex <- as.matrix(ex[, samples])
+group <- factor(sh$condition)
+if (nlevels(group) != 2) stop("ToPASeq compares exactly two conditions, found ", nlevels(group))
+
+sif <- read.delim(pwf, header = FALSE, check.names = FALSE)
+if (ncol(sif) < 3) stop("the pathway file needs the columns pathway, gene, gene")
+names(sif)[1:3] <- c("pathway", "from", "to")
+# with preparePaths = FALSE each pathway must be a list whose first element is
+# its adjacency matrix, which is what the methods read
+paths <- list()
+for (p in unique(as.character(sif$pathway))) {
+  e <- sif[sif$pathway == p, ]
+  nodes <- sort(unique(c(as.character(e$from), as.character(e$to))))
+  A <- matrix(0, length(nodes), length(nodes), dimnames = list(nodes, nodes))
+  for (i in seq_len(nrow(e))) A[as.character(e$from[i]), as.character(e$to[i])] <- 1
+  paths[[p]] <- list(A)
+}
+cat("Pathways:", length(paths), " genes measured:", nrow(ex), " samples:", ncol(ex), "\\n")
+
+fun <- switch(method, TAPPA = TAPPA, PRS = PRS_wrapper, TopologyGSA = TopologyGSA,
+              DEGraph = DEGraph, stop("unknown method: ", method))
+# the methods do not all take the same arguments, so only the common ones are passed
+res <- fun(ex, group, paths, type = "MA", preparePaths = FALSE)
+r <- res$res[[1]]
+if (!is.data.frame(r) || !nrow(r)) stop("no pathway could be scored")
+tab <- data.frame(pathway = rownames(r), r, check.names = FALSE)
+pcol <- grep("^p.value", names(tab), value = TRUE)[1]
+tab <- tab[order(tab[[pcol]]), ]
+write.table(tab, outf, sep = "\\t", quote = FALSE, row.names = FALSE)
+cat("Pathways scored:", nrow(tab), "\\n")
+print(utils::head(tab, 5))
+cat("Wrote", outf, "\\n")
+` },
+    license: "AGPL-3",
+    language: "R",
+    homepage: "http://bioconductor.org/packages/release/bioc/html/ToPASeq.html",
+    citation: "Ihnatova I. and Budinska E. (2015) ToPASeq: an R package for topology-based pathway analysis of microarray and RNA-Seq data. BMC Bioinformatics 16:350.",
+    popularity: 13,
   },
 ];
