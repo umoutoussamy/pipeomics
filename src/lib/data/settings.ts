@@ -1867,3 +1867,188 @@ export const MIN_M_DIFFERENCE: Setting = {
   decimals: true,
   default: "1.4",
 };
+
+export const COLUMN_GROUPS: Setting = {
+  id: "columnGroups",
+  kind: "text",
+  label: "Groups of columns compared",
+  help: "How the column variables, such as tissues or time points, are grouped before the mean is tested, written as sizes separated by commas. With 3,3 the first three columns are expected to share a mean and the last three another; with a single number all the columns are expected to share one mean. The sizes must add up to the number of column variables.",
+  pattern: "[0-9]{1,3}([,; ][0-9]{1,3}){0,19}",
+  format: "sizes separated by commas, such as 3,3",
+  required: true,
+  default: "3,3",
+};
+
+export const MIN_REGION_COVERAGE: Setting = {
+  id: "minRegionCoverage",
+  kind: "number",
+  label: "Coverage a region must reach",
+  help: "A stretch counts as a region only where this many reads cover each base. Set it a few times above the background depth of the library: too low and the whole chromosome becomes one region, too high and the quieter exons are lost.",
+  min: 1,
+  max: 10000,
+  default: "15",
+};
+
+export const MIN_REGION_LENGTH: Setting = {
+  id: "minRegionLength",
+  kind: "number",
+  label: "Shortest region kept, in bases",
+  help: "A region shorter than this is dropped. Fifty bases is about half a read and keeps single-read spikes out; raise it to exon length when you only want whole features.",
+  min: 10,
+  max: 100000,
+  default: "50",
+};
+
+export const ALLELE_BIN: Setting = {
+  id: "alleleBin",
+  kind: "number",
+  label: "Width of the bins around a SNP, in bases",
+  help: "The neighbourhood of each SNP is cut into bins this wide, which is how the read counts are summarised around it. Twenty-five bases is the published default; the allele counts at the SNP itself do not depend on it.",
+  min: 5,
+  max: 1000,
+  default: "25",
+};
+
+export const EMD_BIN: Setting = {
+  id: "emdBin",
+  kind: "number",
+  label: "Width of the histogram bins",
+  help: "The two distributions are turned into histograms with bins this wide before the earth mover's distance is measured, in the units of the table. Keep it small against the spread of the values, since the distance is counted in bins.",
+  min: 0.01,
+  max: 10,
+  decimals: true,
+  default: "0.2",
+};
+
+export const MIN_SENSITIVITY: Setting = {
+  id: "minSensitivity",
+  kind: "number",
+  label: "Sensitivity required",
+  help: "The share of the first group a single gene must catch for its threshold to count as a classifier. Asking for 0.9 with the same specificity is a hard test, which is the point: few genes pass, and those that do separate the groups on their own.",
+  min: 0.5,
+  max: 0.99,
+  decimals: true,
+  default: "0.9",
+};
+
+export const MIN_SPECIFICITY: Setting = {
+  id: "minSpecificity",
+  kind: "number",
+  label: "Specificity required",
+  help: "The share of the second group the same threshold must leave out. Lower it when one group is mixed and a marker only needs to be sure in one direction.",
+  min: 0.5,
+  max: 0.99,
+  decimals: true,
+  default: "0.9",
+};
+
+export const PATHWAY_GENOME: Setting = {
+  id: "pathwayGenome",
+  kind: "choice",
+  label: "Genome the regions belong to",
+  help: "Which gene annotation the positions are read against. Only these four builds are shipped with the tool, so regions from another assembly have to be lifted over first.",
+  options: [
+    { value: "hg38", label: "Human hg38" },
+    { value: "hg19", label: "Human hg19" },
+    { value: "mm10", label: "Mouse mm10" },
+    { value: "mm9", label: "Mouse mm9" },
+  ],
+  default: "hg38",
+};
+
+export const SEARCH_RADIUS: Setting = {
+  id: "searchRadius",
+  kind: "number",
+  label: "Distance searched around a region, in bases",
+  help: "A region is linked to the genes whose body or promoter lies within this distance. A hundred and fifty thousand bases is the published default and catches the distant enhancers; shorten it to a few thousand when you only want the gene a peak sits on.",
+  min: 1000,
+  max: 1000000,
+  default: "150000",
+};
+
+export const CNV_REGION: Setting = {
+  id: "cnvRegion",
+  kind: "text",
+  label: "Region whose copies are counted",
+  help: "The sequence name, then the first and last positions of the gene or segment to judge, as in chr1:161592986-161601753. The step counts the reads in a wider stretch around it so that the segment stands out against its neighbourhood.",
+  pattern: "[A-Za-z0-9_.|-]{1,60}:[0-9]{1,10}-[0-9]{1,10}",
+  format: "a region, such as chr1:161592986-161601753",
+  required: true,
+  default: "",
+};
+
+export const CNV_WINDOW: Setting = {
+  id: "cnvWindow",
+  kind: "number",
+  label: "Width of the counting windows, in bases",
+  help: "Reads are counted in windows this wide before the segments are drawn. A thousand bases suits a gene of a few kilobases; widen it for a whole-genome scan, where narrow windows only add noise.",
+  min: 100,
+  max: 100000,
+  default: "1000",
+};
+
+export const COPY_GROUPS: Setting = {
+  id: "copyGroups",
+  kind: "number",
+  label: "Number of copy number groups",
+  help: "How many groups the samples are sorted into, which is the number of different copy numbers you expect to see. Three covers one, two and three copies; add one for every further state.",
+  min: 2,
+  max: 8,
+  default: "3",
+};
+
+export const AHP_SIMULATIONS: Setting = {
+  id: "ahpSimulations",
+  kind: "number",
+  label: "Simulations for the inconsistency ratio",
+  help: "How many random matrices are drawn to judge whether the judgements are consistent. Five hundred is the usual number; more only steadies the last digits of the ratio.",
+  min: 0,
+  max: 5000,
+  default: "500",
+};
+
+export const Y_PROBE_THRESHOLD: Setting = {
+  id: "yProbeThreshold",
+  kind: "number",
+  label: "Variation a Y probe must show",
+  help: "Only the Y chromosome probes whose variation across the samples is in the top share are kept, which is how probes that say nothing are dropped. The value is a divisor: 3 keeps the most variable third, 4 the most variable quarter.",
+  min: 2,
+  max: 10,
+  default: "3",
+};
+
+export const REPEAT_SENSITIVITY: Setting = {
+  id: "repeatSensitivity",
+  kind: "choice",
+  label: "Sensitivity of the self-alignment",
+  help: "How hard the aligner looks for similar stretches before the families are built. Low is quick and finds the recent, well preserved copies; high finds the old and diverged ones and costs much more time on a large genome.",
+  options: [
+    { value: "0", label: "Lowest, quickest" },
+    { value: "1", label: "Low" },
+    { value: "2", label: "Middle" },
+    { value: "3", label: "High" },
+    { value: "4", label: "Highest, slowest" },
+  ],
+  default: "2",
+};
+
+export const GROUP_COVERAGE: Setting = {
+  id: "groupCoverage",
+  kind: "number",
+  label: "Overlap needed to join a family",
+  help: "The share of its length that two copies must share before they are put in the same family. Near one the families are tight and a truncated copy starts its own; around 0.8 the truncated copies join the family they came from.",
+  min: 0.1,
+  max: 1,
+  decimals: true,
+  default: "0.8",
+};
+
+export const MIN_COPIES: Setting = {
+  id: "minCopies",
+  kind: "number",
+  label: "Copies needed for a family",
+  help: "A family is reported only when it has at least this many copies. Three keeps the pairs out, which is useful because two similar stretches are often a segmental duplication rather than a repeated element.",
+  min: 2,
+  max: 100,
+  default: "3",
+};
