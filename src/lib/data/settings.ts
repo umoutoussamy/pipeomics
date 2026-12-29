@@ -2133,3 +2133,95 @@ export const TIME_POINTS: Setting = {
   max: 1000,
   default: "12",
 };
+
+export const MIN_VARIANT_DEPTH: Setting = {
+  id: "minVariantDepth",
+  kind: "number",
+  label: "Reads a variant must be covered by",
+  help: "A call whose DP field is under this is dropped. Ten reads is the usual floor for a confident genotype on a diploid sample; raise it on deep data, lower it only if you mean to keep thin evidence.",
+  min: 1,
+  max: 10000,
+  default: "10",
+};
+
+export const FORMULAS_KEPT: Setting = {
+  id: "formulasKept",
+  kind: "number",
+  label: "Formulas kept per feature",
+  help: "How many candidate formulas are written for each measured feature, best score first. Keep a handful: the right one is rarely alone, and seeing the runners up tells you how much the mass alone decides.",
+  min: 1,
+  max: 100,
+  default: "5",
+};
+
+export const SURVIVAL_FIT: Setting = {
+  id: "survivalFit",
+  kind: "choice",
+  label: "How the curve is fitted",
+  options: [
+    { value: "ml", label: "Maximum likelihood" },
+    { value: "ls", label: "Least squares" },
+    { value: "franken", label: "Weighted least squares (Franken)" },
+  ],
+  help: "Maximum likelihood treats the colony counts as counts, which is what they are, and is the usual choice. Least squares works on the logarithm of the surviving fraction and gives more weight to the high doses, where the counts are small.",
+  default: "ml",
+};
+
+export const PROBE_TEST: Setting = {
+  id: "probeTest",
+  kind: "choice",
+  label: "Test used on each probe",
+  options: [
+    { value: "t", label: "Ordinary t test" },
+    { value: "modt", label: "Moderated t test" },
+    { value: "rots", label: "Reproducibility optimised (ROTS)" },
+  ],
+  help: "The moderated test borrows variance across probes and is the safer choice on few samples. The ordinary test assumes nothing of the kind. ROTS picks its own statistic to make the result as reproducible as possible, and takes much longer.",
+  default: "modt",
+};
+
+export const MIN_SEGMENT_PROBES: Setting = {
+  id: "minSegmentProbes",
+  kind: "number",
+  label: "Probes a segment must hold",
+  help: "A segment supported by fewer probes than this is merged into its neighbour. Ten is a sensible floor on an array; raise it when the profile is noisy and you only want the large events.",
+  min: 2,
+  max: 1000,
+  default: "10",
+};
+
+export const SCORE_THRESHOLD: Setting = {
+  id: "scoreThreshold",
+  kind: "number",
+  label: "Score a prediction must reach",
+  help: "Predictions scoring under this are left out of the comparison. Moving it draws the whole trade-off: a low threshold keeps the uncertain predictions, which lowers what remains unknown but raises what is said wrongly.",
+  min: 0,
+  max: 1,
+  decimals: true,
+  default: "0.5",
+};
+
+export const BIAS_ALLOWED: Setting = {
+  id: "biasAllowed",
+  kind: "number",
+  label: "Bias allowed, in percent",
+  help: "A concentration stays in the linear range while the measured value differs from the expected one by less than this. Twenty percent is the usual rule for a lower limit of quantification; fifteen is stricter and shortens the range.",
+  min: 1,
+  max: 100,
+  decimals: true,
+  default: "20",
+};
+
+export const PATHWAY_TOPOLOGY_METHOD: Setting = {
+  id: "pathwayTopologyMethod",
+  kind: "choice",
+  label: "Method used on the pathway",
+  options: [
+    { value: "TAPPA", label: "TAPPA, connectivity index per sample" },
+    { value: "PRS", label: "PRS, weight by downstream genes" },
+    { value: "TopologyGSA", label: "TopologyGSA, means and covariances" },
+    { value: "DEGraph", label: "DEGraph, test in the graph Fourier basis" },
+  ],
+  help: "Each method uses the shape of the pathway differently. TAPPA scores every sample from the expression of connected genes, PRS weighs a changed gene by how many genes lie downstream of it, TopologyGSA compares means and covariance structures, and DEGraph tests in a basis built from the graph itself.",
+  default: "TAPPA",
+};

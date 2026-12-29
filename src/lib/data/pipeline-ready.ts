@@ -677,6 +677,19 @@ export const PIPELINE_READY: Record<string, { testedOn: string; version: string 
   multimed: { testedOn: "2026-12-29", version: "2.32.0" },
   matchbox: { testedOn: "2026-12-29", version: "1.52.0" },
   genebreak: { testedOn: "2026-12-29", version: "1.40.0" },
+  // Lot 27 of the complete catalogue records, tested on 2026-12-29
+  bcftools: { testedOn: "2026-12-29", version: "1.22" },
+  subjunc: { testedOn: "2026-12-29", version: "2.1.1" },
+  rdisop: { testedOn: "2026-12-29", version: "1.70.0" },
+  grenits: { testedOn: "2026-12-29", version: "1.62.0" },
+  cfassay: { testedOn: "2026-12-29", version: "1.44.0" },
+  peca: { testedOn: "2026-12-29", version: "1.46.0" },
+  xbseq: { testedOn: "2026-12-29", version: "1.30.0" },
+  rcgh: { testedOn: "2026-12-29", version: "1.40.0" },
+  semdist: { testedOn: "2026-12-29", version: "1.44.0" },
+  calibracurve: { testedOn: "2026-12-29", version: "1.0.0" },
+  gcmap: { testedOn: "2026-12-29", version: "1.48.0" },
+  topaseq: { testedOn: "2026-12-29", version: "1.20.0" },
 };
 
 export function isPipelineReady(id: string): boolean {
