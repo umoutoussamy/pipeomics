@@ -586,6 +586,19 @@ export const PIPELINE_READY: Record<string, { testedOn: string; version: string 
   chipcomp: { testedOn: "2026-12-28", version: "1.30.0" },
   alpine: { testedOn: "2026-12-28", version: "1.26.0" },
   msmstests: { testedOn: "2026-12-28", version: "1.38.0" },
+  // Lot 20 of the trials of the complete records, 2026-12-29
+  gsea: { testedOn: "2026-12-29", version: "4.3.2" },
+  pathfindr: { testedOn: "2026-12-29", version: "3.0.2" },
+  ptxqc: { testedOn: "2026-12-29", version: "1.1.6" },
+  scbio: { testedOn: "2026-12-29", version: "0.1.4" },
+  spicyr: { testedOn: "2026-12-29", version: "1.22.0" },
+  metaseqr: { testedOn: "2026-12-29", version: "1.28.0" },
+  beclear: { testedOn: "2026-12-29", version: "2.26.0" },
+  undo: { testedOn: "2026-12-29", version: "1.52.0" },
+  celltree: { testedOn: "2026-12-29", version: "1.27.0" },
+  roleswitch: { testedOn: "2026-12-29", version: "1.25.0" },
+  psea: { testedOn: "2026-12-29", version: "1.36.0" },
+  fourcseq: { testedOn: "2026-12-29", version: "1.24.0" },
 };
 
 export function isPipelineReady(id: string): boolean {
