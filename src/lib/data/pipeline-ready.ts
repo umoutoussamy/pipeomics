@@ -651,6 +651,19 @@ export const PIPELINE_READY: Record<string, { testedOn: string; version: string 
   inpas: { testedOn: "2026-12-29", version: "2.18.1" },
   regionreport: { testedOn: "2026-12-29", version: "1.44.0" },
   dmrforpairs: { testedOn: "2026-12-29", version: "1.30.0" },
+  // Lot 25 of the complete records, tried on 2026-12-29
+  macaron: { testedOn: "2026-12-29", version: "1.0" },
+  hdtd: { testedOn: "2026-12-29", version: "1.24.0" },
+  rnaseqmap: { testedOn: "2026-12-29", version: "2.46.0" },
+  snphood: { testedOn: "2026-12-29", version: "1.40.0" },
+  emdomics: { testedOn: "2026-12-29", version: "2.40.0" },
+  messina: { testedOn: "2026-12-29", version: "1.38.0" },
+  ebseqhmm: { testedOn: "2026-12-29", version: "1.35.0" },
+  seq2pathway: { testedOn: "2026-12-29", version: "1.34.0" },
+  cnvrd2: { testedOn: "2026-12-29", version: "1.40.0" },
+  prize: { testedOn: "2026-12-29", version: "1.17.0" },
+  massir: { testedOn: "2026-12-29", version: "1.46.0" },
+  te_finder: { testedOn: "2026-12-29", version: "2.32" },
 };
 
 export function isPipelineReady(id: string): boolean {

@@ -1,6 +1,8 @@
 import {
   ACTIVITY_METHOD,
   ADAPTER,
+  AHP_SIMULATIONS,
+  ALLELE_BIN,
   AMPLICON,
   ANALYSED_REGION,
   ANNOTATION_BUILD,
@@ -20,10 +22,14 @@ import {
   CIRCOS_TRACK,
   CLUSTER_IDENTITY,
   CNV_BIN,
+  CNV_REGION,
+  CNV_WINDOW,
+  COLUMN_GROUPS,
   COMPARISON_WINDOW,
   COMPONENTS,
   CONTACT_DISTANCE,
   CONTROL,
+  COPY_GROUPS,
   CORE_SHARE,
   COUNT_TEST_ENGINE,
   COVERAGE,
@@ -33,6 +39,7 @@ import {
   DELTA_BETA,
   DISTANCE,
   EMBEDDING_DIMENSIONS,
+  EMD_BIN,
   ENZYME,
   EPIALLELE_THRESHOLD,
   FEATURE,
@@ -54,6 +61,7 @@ import {
   GENOTYPE_FIELD,
   GO_BRANCH,
   GP_ITERATIONS,
+  GROUP_COVERAGE,
   HIC_CUT_SITE,
   INFLATION,
   ISOLATION_WINDOW,
@@ -81,11 +89,16 @@ import {
   MIN_BLOCK,
   MIN_CLUSTER_HEIGHT,
   MIN_CONTIG,
+  MIN_COPIES,
   MIN_GENES,
   MIN_JUNCTION_READS,
   MIN_M_DIFFERENCE,
   MIN_METH_DEPTH,
+  MIN_REGION_COVERAGE,
   MIN_REGION_CPGS,
+  MIN_REGION_LENGTH,
+  MIN_SENSITIVITY,
+  MIN_SPECIFICITY,
   MIN_TELOMERE_REPEATS,
   MIN_UTR_COVERAGE,
   minFold,
@@ -110,6 +123,7 @@ import {
   ORGANISM,
   OUTGROUP,
   PATHWAY_GENES,
+  PATHWAY_GENOME,
   PATHWAY_TEST,
   PATTERN,
   PEAK_SD,
@@ -133,12 +147,14 @@ import {
   REARRANGEMENT_DISTANCE,
   REFERENCE_BUILD,
   REGION,
+  REPEAT_SENSITIVITY,
   REPORTED_GENES,
   REQUIRED_GENOME_SIZE,
   RESOLUTION,
   SAMPLE_SEX,
   SAMPLING_PROBABILITY,
   SCORE_COLUMN,
+  SEARCH_RADIUS,
   SECOND_CUTTER,
   SEED_COMPOUNDS,
   SEGMENT_LABELS,
@@ -164,6 +180,7 @@ import {
   VARIANT_QUALITY,
   VIEWPOINT_PRIMER,
   WINDOW,
+  Y_PROBE_THRESHOLD,
 } from "./settings";
 import type { Tool } from "../types";
 import {
@@ -18878,5 +18895,728 @@ cat("differentially methylated regions (adjusted p < 0.05):", nrow(sig), "\\n")
     homepage: "http://bioconductor.org/packages/release/bioc/html/DMRforPairs.html",
     citation: "Rijlaarsdam M.A., van der Zwan Y.G., Dorssers L.C.J. and Looijenga L.H.J. (2014) DMRforPairs: identifying differentially methylated regions between unique samples using array based methylation profiles. BMC Bioinformatics 15:141.",
     popularity: 13,
+  },
+  {
+    id: "macaron",
+    name: "MACARON",
+    dataTypes: ["DNA"],
+    category: "Variant annotation",
+    summary: "Finds the variants that share a codon and reads them together.",
+    description:
+      "Two variants in the same codon are usually annotated one by one, and the two single changes are not what the protein sees: the codon carries both at once and often ends up as a third amino acid altogether, sometimes a stop. MACARON looks through a VCF for variants that fall in the same codon of the same transcript, rebuilds the codon with all of them, and reports the amino acid that really results beside the ones each variant would have given alone. It keeps the clusters whose joint change differs from each single change, which are the ones worth a second look. The step builds the annotation database from the reference and the annotation you pass, so nothing is downloaded.",
+    inputs: ["vcf"],
+    outputs: ["tsv"],
+    extraInputs: [{ label: "Reference genome the variants were called on", formats: ["fasta"] }, { label: "Gene annotation of that genome", formats: ["gtf", "gff3"] }],
+    install: {
+      conda: "conda install -c conda-forge -c bioconda macaron gatk4 snpeff \"openjdk=21.*\" samtools",
+      docker: "docker pull quay.io/biocontainers/macaron:<tag>",
+      source: "https://github.com/waqasuddinkhan/MACARON",
+    },
+    command:
+      "bash macaron_clusters.sh {in} {ref} {annot} {out}",
+    script: { name: "macaron_clusters.sh", code: `
+#!/bin/bash
+# MACARON: SNPs that fall in the same codon (SnpClusters)
+# Usage: macaron_clusters.sh <variants.vcf> <reference.fasta> <annotation.gtf> <output.tsv>
+set -euo pipefail
+VCF=$(readlink -f "$1")
+REF=$(readlink -f "$2")
+GTF=$(readlink -f "$3")
+OUT=$(readlink -f "$4")
+WORK=$(dirname "$OUT")/macaron_work
+rm -rf "$WORK"; mkdir -p "$WORK"
+
+# the reference needs a .fai and a .dict beside it
+cp "$REF" "$WORK/ref.fa"
+samtools faidx "$WORK/ref.fa"
+gatk CreateSequenceDictionary -R "$WORK/ref.fa" -O "$WORK/ref.dict" > /dev/null
+
+# MACARON calls snpEff without -c, so the database is built inside snpEff's own
+# share directory under a fixed name
+SNPEFF_DIR=$(dirname "$(readlink -f "$(command -v snpEff)")")
+mkdir -p "$SNPEFF_DIR/data/pipeomics"
+cp "$GTF" "$SNPEFF_DIR/data/pipeomics/genes.gtf"
+cp "$REF" "$SNPEFF_DIR/data/pipeomics/sequences.fa"
+grep -q "^pipeomics.genome" "$SNPEFF_DIR/snpEff.config" || \\
+  echo "pipeomics.genome : pipeomics" >> "$SNPEFF_DIR/snpEff.config"
+snpEff build -gtf22 -noCheckCds -noCheckProtein pipeomics > /dev/null 2>&1
+
+cd "$WORK"
+MACARON -i "$VCF" -o "$WORK/clusters.txt" \\
+  --HG_REF "$WORK/ref.fa" \\
+  --GATK "$(readlink -f "$(command -v gatk)")" \\
+  --SNPEFF "$SNPEFF_DIR" \\
+  --SNPEFF_HG pipeomics
+cp "$WORK/clusters.txt" "$OUT"
+echo "MACARON wrote $(( $(wc -l < "$OUT") - 1 )) variant lines to $OUT"
+` },
+    license: "LGPL-3",
+    language: "Python",
+    homepage: "http://www.genmed.fr/index.php/fr/recherche/publications",
+    citation: "Khan W., Varma Saripella G., Ludwig T., Cuppens T., Thibord F., Genin E., Deleuze J.F. and Tregouet D.A. (2018) MACARON: a python framework to identify and re-annotate multi-base affected codons in whole genome/exome sequence data. Bioinformatics 34(19):3396-3398.",
+    popularity: 12,
+  },
+  {
+    id: "hdtd",
+    name: "HDTD",
+    dataTypes: ["RNA"],
+    category: "Statistics",
+    summary: "Tests the means and the covariances of a genes-by-tissues table.",
+    description:
+      "When every subject is measured for many genes in several tissues, the data are a matrix per subject, not a vector, and the usual tests do not apply: the genes are correlated with each other and the tissues with each other at the same time. HDTD works on that double structure directly. It tests whether groups of columns share a mean vector, and whether the covariance between columns, or between rows, is diagonal, spherical or the identity, which is what tells you if the tissues can be treated as independent repeats. It needs no more subjects than variables, which is the point of the method. The table has one row per gene and one column per subject and tissue, named tissue.subject.",
+    inputs: ["expression-matrix", "tsv", "csv"],
+    outputs: ["tsv"],
+    install: {
+      conda: "conda install -c conda-forge -c bioconda bioconductor-hdtd",
+      docker: "docker pull quay.io/biocontainers/bioconductor-hdtd:<tag>",
+      source: "https://bioconductor.org/packages/HDTD",
+    },
+    settings: [{ setting: COLUMN_GROUPS, text: "{value}" }],
+    command:
+      "Rscript hdtd_tests.R {in} {set.columnGroups} {out}",
+    script: { name: "hdtd_tests.R", code: `
+#!/usr/bin/env Rscript
+# HDTD: mean and covariance tests for transposable data (rows x columns per subject)
+# Usage: hdtd_tests.R <matrix.tsv> <column-groups> <output.tsv>
+# The matrix has one row per row-variable (gene) and one column per
+# subject-and-column-variable, named <column variable>.<subject>.
+args <- commandArgs(trailingOnly = TRUE)
+inf <- args[1]; groups <- args[2]; outf <- args[length(args)]
+suppressMessages(library(HDTD))
+
+m <- read.delim(inf, row.names = 1, check.names = FALSE)
+cn <- colnames(m)
+colvar <- sub("\\\\.[^.]+$", "", cn)
+subj <- sub("^.*\\\\.", "", cn)
+T <- length(unique(colvar)); N <- length(unique(subj))
+cat("Row variables:", nrow(m), " column variables:", T, " subjects:", N, "\\n")
+# HDTD wants the columns ordered subject by subject, each in the same order
+ord <- order(match(subj, unique(subj)), match(colvar, unique(colvar)))
+m <- as.matrix(m[, ord])
+
+gs <- as.numeric(strsplit(groups, "[,; ]+")[[1]])
+res <- list()
+if (sum(gs) == T) {
+  mt <- meanmat.ts(m, N = N, group.sizes = gs, voi = "columns")
+  res[[length(res) + 1]] <- data.frame(test = "mean matrix (groups of columns)",
+                                       statistic = mt$statistic, p_value = mt$p.value)
+} else {
+  cat("Column groups", groups, "do not add up to", T, "column variables: mean test skipped\\n")
+}
+ct <- covmat.ts(m, N = N, voi = "columns")
+for (nm in c("diagonality", "sphericity", "identity")) {
+  h <- ct[[paste0(nm, ".ts")]]
+  res[[length(res) + 1]] <- data.frame(test = paste("column covariance:", nm),
+                                       statistic = h$statistic, p_value = h$p.value)
+}
+rt <- covmat.ts(m, N = N, voi = "rows")
+for (nm in c("diagonality", "sphericity", "identity")) {
+  h <- rt[[paste0(nm, ".ts")]]
+  res[[length(res) + 1]] <- data.frame(test = paste("row covariance:", nm),
+                                       statistic = h$statistic, p_value = h$p.value)
+}
+out <- do.call(rbind, res)
+write.table(out, outf, sep = "\\t", quote = FALSE, row.names = FALSE)
+cat("Wrote", nrow(out), "tests to", outf, "\\n")
+print(out)
+` },
+    license: "GPL-3.0-only",
+    language: "R",
+    homepage: "https://bioconductor.org/packages/HDTD",
+    citation: "Touloumis A., Marioni J.C. and Tavare S. (2016) HDTD: analyzing multi-tissue gene expression data. Bioinformatics 32(14):2193-2195.",
+    popularity: 11,
+  },
+  {
+    id: "rnaseqmap",
+    name: "rnaSeqMap",
+    dataTypes: ["RNA"],
+    category: "Coverage",
+    summary: "Turns an alignment into the stretches that are really covered.",
+    description:
+      "Counting reads per gene assumes you already know where the genes are. rnaSeqMap starts from the coverage itself: it reads the alignment base by base, chromosome by chromosome, and reports every stretch where the depth stays above a threshold for long enough. What comes out is the transcribed part of the genome as the library actually shows it, which is how an unannotated exon, a longer untranslated end or a stretch of intron retained in the transcripts gets noticed. The regions are written as BED, ready to be given to a counting or an annotation step.",
+    inputs: ["bam"],
+    outputs: ["bed"],
+    install: {
+      conda: "conda install -c conda-forge -c bioconda bioconductor-rnaseqmap",
+      docker: "docker pull quay.io/biocontainers/bioconductor-rnaseqmap:<tag>",
+      source: "https://bioconductor.org/packages/rnaSeqMap",
+    },
+    settings: [{ setting: MIN_REGION_COVERAGE, text: "{value}" }, { setting: MIN_REGION_LENGTH, text: "{value}" }],
+    command:
+      "Rscript rnaseqmap_regions.R {in} {set.minRegionCoverage} {set.minRegionLength} {out}",
+    script: { name: "rnaseqmap_regions.R", code: `
+#!/usr/bin/env Rscript
+# rnaSeqMap: regions of high coverage along a chromosome
+# Usage: rnaseqmap_regions.R <alignments.bam> <min-coverage> <min-length> <output.bed>
+args <- commandArgs(trailingOnly = TRUE)
+bam <- normalizePath(args[1]); mincov <- as.numeric(args[2])
+minsup <- as.numeric(args[3]); outf <- args[length(args)]
+suppressMessages(library(rnaSeqMap))
+
+hdr <- scanBamHeader(bam)[[1]]$targets
+regions <- list()
+for (chr in names(hdr)) {
+  rs <- newSeqReads(chr, 1, as.numeric(hdr[[chr]]), 1)
+  cvd <- data.frame(row.names = bam, sample = "s1")
+  rs <- getBamData(rs, 1, cvd = cvd)
+  if (length(rs@data[[1]]) == 0) next
+  nd <- getCoverageFromRS(rs, 1)
+  ir <- findRegionsAsIR(nd, mincov, minsup = minsup, exp = 1)
+  if (is.null(ir) || length(ir) == 0) next
+  regions[[chr]] <- data.frame(chrom = chr,
+                               start = start(ir) + as.numeric(rs@start) - 1,
+                               end = end(ir) + as.numeric(rs@start) - 1,
+                               width = width(ir))
+  cat(chr, ":", length(ir), "regions\\n")
+}
+out <- if (length(regions)) do.call(rbind, regions) else
+  data.frame(chrom = character(), start = numeric(), end = numeric(), width = numeric())
+write.table(out, outf, sep = "\\t", quote = FALSE, row.names = FALSE, col.names = FALSE)
+cat("Wrote", nrow(out), "regions above", mincov, "x to", outf, "\\n")
+` },
+    license: "GPL-2",
+    language: "R",
+    homepage: "http://bioconductor.org/packages/release/bioc/html/rnaSeqMap.html",
+    citation: "Lesniewska A. and Okoniewski M.J. (2011) rnaSeqMap: a Bioconductor package for RNA sequencing data exploration. BMC Bioinformatics 12:200.",
+    popularity: 14,
+  },
+  {
+    id: "snphood",
+    name: "SNPhood",
+    dataTypes: ["DNA"],
+    category: "Variant analysis",
+    summary: "Counts the reads carrying each allele at every SNP.",
+    description:
+      "At a heterozygous site the two alleles should be read about equally often; when one is read much more than the other the signal is allele specific, which is the usual sign of an effect on binding or on expression in that very sample. SNPhood takes the alignment and the genotypes, reads the base of every read over each SNP, and gives back the count for the reference and the alternative allele together with the reads that carry neither. The step adds a binomial test against the even split and the share of errors over all the sites, so the imbalanced ones can be picked out.",
+    inputs: ["bam"],
+    outputs: ["tsv"],
+    extraInputs: [{ label: "Genotypes of the sample, as a VCF", formats: ["vcf"] }],
+    install: {
+      conda: "conda install -c conda-forge -c bioconda bioconductor-snphood",
+      docker: "docker pull quay.io/biocontainers/bioconductor-snphood:<tag>",
+      source: "https://bioconductor.org/packages/SNPhood",
+    },
+    settings: [{ setting: ALLELE_BIN, text: "{value}" }],
+    command:
+      "Rscript snphood_allelic.R {in} {ref} {set.alleleBin} {out}",
+    script: { name: "snphood_allelic.R", code: `
+#!/usr/bin/env Rscript
+# SNPhood: allele counts at each SNP of a VCF, read from the alignments
+# Usage: snphood_allelic.R <alignments.bam> <variants.vcf> <bin-size> <output.tsv>
+args <- commandArgs(trailingOnly = TRUE)
+bam <- normalizePath(args[1]); vcf <- normalizePath(args[2])
+binsize <- as.numeric(args[3]); outf <- args[length(args)]
+suppressMessages(library(SNPhood))
+work <- file.path(dirname(outf), "snphood_work")
+dir.create(work, showWarnings = FALSE, recursive = TRUE)
+
+# the user-region file is the SNP list, read from the VCF
+v <- read.delim(vcf, comment.char = "#", header = FALSE)
+names <- ifelse(v[[3]] == ".", paste0(v[[1]], ":", v[[2]]), v[[3]])
+reg <- data.frame(chrom = v[[1]], pos = v[[2]], name = names)
+regfile <- file.path(work, "regions.txt")
+write.table(reg, regfile, sep = "\\t", quote = FALSE, row.names = FALSE, col.names = FALSE)
+
+# SNPhood looks the genotypes up with the contig name stripped of "chr",
+# so the VCF it is given must use the bare names
+lines <- readLines(vcf)
+body <- !grepl("^#", lines)
+lines[body] <- sub("^chr", "", lines[body])
+lines <- sub("^##contig=<ID=chr", "##contig=<ID=", lines)
+vcf2 <- file.path(work, "genotypes.vcf")
+writeLines(lines, vcf2)
+
+sample <- sub("\\\\.bam$", "", basename(bam))
+hdr <- readLines(vcf2, n = 200)
+gtcol <- strsplit(tail(grep("^#CHROM", hdr, value = TRUE), 1), "\\t")[[1]][10]
+par.l <- getDefaultParameterList(path_userRegions = regfile, isPairedEndData = FALSE)
+par.l$zeroBasedCoordinates <- FALSE
+par.l$readGroupSpecific <- FALSE
+par.l$poolDatasets <- FALSE
+par.l$binSize <- binsize
+files.df <- data.frame(signal = bam, input = NA, individual = sample,
+                       genotype = paste0(vcf2, ":", gtcol), stringsAsFactors = FALSE)
+s <- analyzeSNPhood(par.l, files.df, verbose = FALSE)
+
+# base counts at each SNP position, as SNPhood read them from the BAM
+cnt <- s@annotation$genotype$readsDerived[["allReadGroups"]][[1]]
+ext <- s@annotation$genotype$external
+res <- data.frame(snp = reg$name, position = paste0(reg$chrom, ":", reg$pos),
+                  ref = ext$alleleRef, alt = ext$alleleAlt,
+                  ref_reads = NA_real_, alt_reads = NA_real_, other_reads = NA_real_)
+for (i in seq_len(nrow(res))) {
+  col <- cnt[, i]
+  res$ref_reads[i] <- col[[as.character(res$ref[i])]]
+  res$alt_reads[i] <- col[[as.character(res$alt[i])]]
+  res$other_reads[i] <- sum(col) - res$ref_reads[i] - res$alt_reads[i]
+}
+res$total <- res$ref_reads + res$alt_reads
+res$ref_fraction <- ifelse(res$total > 0, res$ref_reads / res$total, NA)
+res$binomial_p <- mapply(function(a, n) if (n > 0) binom.test(a, n, 0.5)$p.value else NA,
+                         res$ref_reads, res$total)
+res$fdr <- p.adjust(res$binomial_p, method = "BH")
+res <- res[order(res$binomial_p), ]
+write.table(res, outf, sep = "\\t", quote = FALSE, row.names = FALSE)
+cat("Wrote", nrow(res), "SNPs to", outf, "\\n")
+print(utils::head(res, 3))
+` },
+    license: "LGPL (>= 3)",
+    language: "R",
+    homepage: "https://bioconductor.org/packages/SNPhood",
+    citation: "Arnold C., Bhat P. and Zaugg J.B. (2016) SNPhood: investigate, quantify and visualise the epigenomic neighbourhood of SNPs using NGS data. Bioinformatics 32(15):2359-2360.",
+    popularity: 4,
+  },
+  {
+    id: "emdomics",
+    name: "EMDomics",
+    dataTypes: ["RNA"],
+    category: "Differential expression",
+    summary: "Finds genes whose whole distribution differs between two groups.",
+    description:
+      "A tumour cohort is rarely one population: a gene can be high in a third of the patients and ordinary in the rest, and a test on the means will see nothing at all because the averages match. EMDomics compares the two distributions as a whole, with the earth mover's distance, which measures how much of the histogram would have to be shifted to turn one group into the other. A gene that splits into two subgroups scores high even with the same mean. Permutations give the share of errors. Give a table of expression and a sample sheet with the columns sample and condition.",
+    inputs: ["expression-matrix", "tsv", "csv"],
+    outputs: ["tsv"],
+    extraInputs: [{ label: "Sample sheet with the condition of each sample", formats: ["tsv"] }],
+    install: {
+      conda: "conda install -c conda-forge -c bioconda bioconductor-emdomics",
+      docker: "docker pull quay.io/biocontainers/bioconductor-emdomics:<tag>",
+      source: "https://bioconductor.org/packages/EMDomics",
+    },
+    settings: [{ setting: PERMUTATIONS, text: "{value}" }, { setting: EMD_BIN, text: "{value}" }],
+    command:
+      "Rscript emdomics_distributions.R {in} {ref} {set.permutations} {set.emdBin} {out}",
+    script: { name: "emdomics_distributions.R", code: `
+#!/usr/bin/env Rscript
+# EMDomics: genes whose expression DISTRIBUTION differs between two groups
+# Usage: emdomics_distributions.R <expression.tsv> <samples.tsv> <permutations> <bin-size> <output.tsv>
+args <- commandArgs(trailingOnly = TRUE)
+expf <- args[1]; samf <- args[2]
+nperm <- as.numeric(args[3]); binsize <- as.numeric(args[4]); outf <- args[length(args)]
+suppressMessages(library(EMDomics))
+
+m <- as.matrix(read.delim(expf, row.names = 1, check.names = FALSE))
+sam <- read.delim(samf, check.names = FALSE)
+colnames(sam)[1:2] <- c("sample", "condition")
+sam <- sam[match(colnames(m), sam$sample), ]
+if (any(is.na(sam$sample))) stop("the sample sheet does not cover every column of the table")
+outcomes <- setNames(as.character(sam$condition), sam$sample)
+cat("Groups:", paste(names(table(outcomes)), table(outcomes), sep = "=", collapse = " "), "\\n")
+
+set.seed(1)
+res <- calculate_emd(m, outcomes, binSize = binsize, nperm = nperm,
+                     verbose = FALSE, parallel = FALSE)
+tab <- res$emd
+tab <- data.frame(gene = rownames(tab), emd = tab[, "emd"], q_value = tab[, "q-value"])
+tab <- tab[order(-tab$emd), ]
+write.table(tab, outf, sep = "\\t", quote = FALSE, row.names = FALSE)
+cat("Wrote", nrow(tab), "genes to", outf, "\\n")
+print(utils::head(tab, 3))
+` },
+    license: "MIT + file LICENSE",
+    language: "R",
+    homepage: "https://bioconductor.org/packages/EMDomics",
+    citation: "Nabavi S., Schmolze D., Maitituoheti M., Malladi S. and Beck A.H. (2016) EMDomics: a robust and powerful method for the identification of genes differentially expressed between heterogeneous classes. Bioinformatics 32(4):533-541.",
+    popularity: 37,
+  },
+  {
+    id: "messina",
+    name: "messina",
+    dataTypes: ["RNA"],
+    category: "Biomarkers",
+    summary: "Looks for single genes that separate two groups on their own.",
+    description:
+      "A clinical test usually reads one gene against one threshold, so the question is not which genes differ on average but which ones separate the groups by themselves and keep doing it on new samples. messina searches, for each gene, the threshold that reaches the sensitivity and the specificity you ask for, and keeps only the genes whose threshold survives resampling. The result gives the threshold, the direction and the margin around it, which is what tells a fragile marker from a robust one. Give a table of expression and a sample sheet naming the two groups.",
+    inputs: ["expression-matrix", "tsv", "csv"],
+    outputs: ["tsv"],
+    extraInputs: [{ label: "Sample sheet with the group of each sample", formats: ["tsv"] }],
+    install: {
+      conda: "conda install -c conda-forge -c bioconda bioconductor-messina",
+      docker: "docker pull quay.io/biocontainers/bioconductor-messina:<tag>",
+      source: "https://bioconductor.org/packages/messina",
+    },
+    settings: [{ setting: MIN_SENSITIVITY, text: "{value}" }, { setting: MIN_SPECIFICITY, text: "{value}" }],
+    command:
+      "Rscript messina_markers.R {in} {ref} {set.minSensitivity} {set.minSpecificity} {out}",
+    script: { name: "messina_markers.R", code: `
+#!/usr/bin/env Rscript
+# messina: single-gene classifiers that reach a required sensitivity and specificity
+# Usage: messina_markers.R <expression.tsv> <samples.tsv> <min-sensitivity> <min-specificity> <output.tsv>
+args <- commandArgs(trailingOnly = TRUE)
+expf <- args[1]; samf <- args[2]
+minsens <- as.numeric(args[3]); minspec <- as.numeric(args[4]); outf <- args[length(args)]
+suppressMessages(library(messina))
+
+m <- as.matrix(read.delim(expf, row.names = 1, check.names = FALSE))
+sam <- read.delim(samf, check.names = FALSE)
+colnames(sam)[1:2] <- c("sample", "condition")
+sam <- sam[match(colnames(m), sam$sample), ]
+if (any(is.na(sam$sample))) stop("the sample sheet does not cover every column of the table")
+y <- factor(as.character(sam$condition))
+if (nlevels(y) != 2) stop("messina compares exactly two groups, found ", nlevels(y))
+cat("Groups:", paste(levels(y), table(y), sep = "=", collapse = " "), "\\n")
+
+# messina wants a logical vector: TRUE for the second group in alphabetical order
+yl <- y == levels(y)[2]
+fit <- messina(m, yl, min_sens = minsens, min_spec = minspec,
+               seed = 1, progress = FALSE, silent = TRUE)
+r <- fit@fits
+tab <- data.frame(gene = rownames(m),
+                  passed = r@summary$passed,
+                  classifier = as.character(r@summary$type),
+                  threshold = r@summary$threshold,
+                  direction = ifelse(is.na(r@summary$posk), NA,
+                                     ifelse(r@summary$posk, paste("high in", levels(y)[2]),
+                                            paste("high in", levels(y)[1]))),
+                  margin = r@summary$margin,
+                  prob_successful = r@summary$psuccessful)
+tab <- tab[order(-tab$passed, -tab$prob_successful, -tab$margin), ]
+write.table(tab, outf, sep = "\\t", quote = FALSE, row.names = FALSE)
+cat("Wrote", nrow(tab), "genes to", outf, ";", sum(tab$passed), "passed\\n")
+print(utils::head(tab, 3))
+` },
+    license: "EPL (>= 1.0)",
+    language: "R",
+    homepage: "https://bioconductor.org/packages/messina",
+    citation: "Pinese M., Scarlett C.J., Kench J.G., Colvin E.K., Segara D., Henshall S.M., Sutherland R.L. and Biankin A.V. (2009) Messina: a novel analysis tool to identify biologically relevant molecules in disease. PLoS ONE 4(4):e5337.",
+    popularity: 9,
+  },
+  {
+    id: "ebseqhmm",
+    name: "EBSeqHMM",
+    dataTypes: ["RNA"],
+    category: "Differential expression",
+    summary: "Says which way each gene moves along a series of time points.",
+    description:
+      "In an ordered experiment the interesting answer is not that a gene changed but how: up all the way, down all the way, up then flat, and so on. EBSeqHMM models the series as a hidden Markov chain over the states up, down and equal, so each gene is given the most likely path across the whole course with a posterior probability attached, counts and all, without turning the series into a set of pairwise comparisons. Give a table of raw counts and a sample sheet whose condition column holds the time points in order.",
+    inputs: ["expression-matrix", "tsv", "csv"],
+    outputs: ["tsv"],
+    extraInputs: [{ label: "Sample sheet with the time point of each sample, in order", formats: ["tsv"] }],
+    install: {
+      conda: "conda install -c conda-forge -c bioconda bioconductor-ebseqhmm",
+      docker: "docker pull quay.io/biocontainers/bioconductor-ebseqhmm:<tag>",
+      source: "https://bioconductor.org/packages/EBSeqHMM",
+    },
+    settings: [{ setting: MAX_P, text: "{value}" }],
+    command:
+      "Rscript ebseqhmm_paths.R {in} {ref} {set.maxP} {out}",
+    script: { name: "ebseqhmm_paths.R", code: `
+#!/usr/bin/env Rscript
+# EBSeqHMM: the expression path each gene follows across ordered conditions
+# Usage: ebseqhmm_paths.R <counts.tsv> <samples.tsv> <fdr> <output.tsv>
+# The sample sheet gives the condition (time point) of each column, in order.
+args <- commandArgs(trailingOnly = TRUE)
+cf <- args[1]; samf <- args[2]; fdr <- as.numeric(args[3]); outf <- args[length(args)]
+suppressMessages(library(EBSeqHMM))
+
+m <- as.matrix(read.delim(cf, row.names = 1, check.names = FALSE))
+storage.mode(m) <- "numeric"
+sam <- read.delim(samf, check.names = FALSE)
+colnames(sam)[1:2] <- c("sample", "condition")
+sam <- sam[match(colnames(m), sam$sample), ]
+if (any(is.na(sam$sample))) stop("the sample sheet does not cover every column of the table")
+cond <- factor(as.character(sam$condition), levels = unique(as.character(sam$condition)))
+cat("Conditions in order:", paste(levels(cond), collapse = " -> "), "\\n")
+
+sizes <- MedianNorm(m)
+fit <- EBSeqHMMTest(Data = m, sizeFactors = sizes, Conditions = cond, UpdateRd = 5)
+de <- GetDECalls(fit, FDR = fdr)
+calls <- GetConfidentCalls(fit, FDR = fdr, cutoff = 0.5, OnlyDynamic = FALSE)$Overall
+tab <- data.frame(gene = rownames(calls),
+                  path = as.character(calls[, "Most_Likely_Path"]),
+                  max_posterior = as.numeric(calls[, "Max_PP"]))
+tab <- tab[order(tab$path, -tab$max_posterior), ]
+write.table(tab, outf, sep = "\\t", quote = FALSE, row.names = FALSE)
+cat("Differentially expressed genes:", nrow(de), "; genes given a confident path:", nrow(tab), "\\n")
+print(utils::head(tab, 3))
+` },
+    license: "Artistic-2.0",
+    language: "R",
+    homepage: "http://bioconductor.org/packages/release/bioc/html/EBSeqHMM.html",
+    citation: "Leng N., Li Y., McIntosh B.E., Nguyen B.K., Duffin B., Tian S., Thomson J.A., Dewey C.N., Stewart R. and Kendziorski C. (2015) EBSeq-HMM: a Bayesian approach for identifying gene-expression changes in ordered RNA-seq experiments. Bioinformatics 31(16):2614-2622.",
+    popularity: 48,
+  },
+  {
+    id: "seq2pathway",
+    name: "seq2pathway",
+    dataTypes: ["DNA", "RNA"],
+    category: "Functional analysis",
+    summary: "Links regions to their genes, then to the gene sets they enrich.",
+    description:
+      "A list of peaks or of mutated positions says nothing by itself; it becomes readable once the regions are attached to genes and the genes to the processes they belong to. seq2pathway does both steps in one go: every region is linked to the genes whose promoter or body lies within the distance you allow, and the resulting gene list is tested against the Gene Ontology, in its three branches at once. The result gives, for each term, the genes that were hit, the odds ratio, the p-value and the share of errors. The annotation ships with the tool, so nothing is downloaded.",
+    inputs: ["bed", "tsv", "csv"],
+    outputs: ["tsv"],
+    install: {
+      conda: "conda install -c conda-forge -c bioconda bioconductor-seq2pathway",
+      docker: "docker pull quay.io/biocontainers/bioconductor-seq2pathway:<tag>",
+      source: "https://bioconductor.org/packages/seq2pathway",
+    },
+    settings: [{ setting: PATHWAY_GENOME, text: "{value}" }, { setting: SEARCH_RADIUS, text: "{value}" }],
+    command:
+      "Rscript seq2pathway_terms.R {in} {set.pathwayGenome} {set.searchRadius} {out}",
+    script: { name: "seq2pathway_terms.R", code: `
+#!/usr/bin/env Rscript
+# seq2pathway: the genes near a set of regions, and the GO terms they enrich
+# Usage: seq2pathway_terms.R <peaks.tsv> <genome> <search-radius> <output.tsv>
+# peaks.tsv: peakID, chrom, start, end and one value column.
+args <- commandArgs(trailingOnly = TRUE)
+pf <- args[1]; genome <- args[2]; radius <- as.numeric(args[3]); outf <- args[length(args)]
+suppressMessages(library(seq2pathway))
+
+p <- read.delim(pf, check.names = FALSE)
+if (ncol(p) < 4) stop("the peak table needs peakID, chrom, start and end")
+colnames(p)[1:4] <- c("peakID", "chrom", "start", "end")
+p$start <- as.numeric(p$start); p$end <- as.numeric(p$end)
+rownames(p) <- p$peakID
+cat("Peaks:", nrow(p), "on", length(unique(p$chrom)), "chromosomes; genome", genome, "\\n")
+
+res <- runseq2pathway(p, search_radius = radius, promoter_radius = 200,
+                      genome = genome, DataBase = "GOterm",
+                      FisherTest = TRUE, FAIMETest = FALSE, min_Intersect_Count = 5)
+tabs <- res$gene2pathway_result.FET
+if (is.null(tabs)) tabs <- res[[length(res)]]
+rows <- list()
+for (nm in names(tabs)) {
+  t <- tabs[[nm]]
+  if (is.null(t) || !nrow(t)) next
+  t$ontology <- nm
+  rows[[nm]] <- t
+}
+tab <- do.call(rbind, rows)
+pcol <- grep("^pvalue$|p_value|Fisher", colnames(tab), ignore.case = TRUE)[1]
+tab <- tab[order(tab[[pcol]]), ]
+write.table(tab, outf, sep = "\\t", quote = FALSE, row.names = FALSE)
+cat("Wrote", nrow(tab), "gene sets to", outf, "\\n")
+print(utils::head(tab[, c("GOID", colnames(tab)[pcol], "ontology")], 5))
+` },
+    license: "GPL-2",
+    language: "R",
+    homepage: "https://bioconductor.org/packages/seq2pathway",
+    citation: "Wang B., Cunningham J.M. and Yang X.H. (2015) Seq2pathway: an R/Bioconductor package for pathway analysis of next-generation sequencing data. Bioinformatics 31(18):3043-3045.",
+    popularity: 22,
+  },
+  {
+    id: "cnvrd2",
+    name: "CNVrd2",
+    dataTypes: ["DNA"],
+    category: "Copy number",
+    summary: "Gives each sample the number of copies of one region.",
+    description:
+      "How many copies of a gene a person carries is read from the depth of the reads over it, but the depth also follows the library, so a single sample tells you little. CNVrd2 compares the samples with each other: it counts the reads in windows across the region and its surroundings, normalises them between samples, draws the segments, then sorts the samples into as many groups as there are copy numbers you expect. Each sample comes out with a segmentation score and the copy number of its group. The step takes a sample sheet whose first column holds the alignment files.",
+    inputs: ["tsv"],
+    outputs: ["tsv"],
+    comparesSamples: true,
+    ungrouped: true,
+    install: {
+      conda: "conda install -c conda-forge -c bioconda bioconductor-cnvrd2",
+      docker: "docker pull quay.io/biocontainers/bioconductor-cnvrd2:<tag>",
+      source: "https://bioconductor.org/packages/CNVrd2",
+    },
+    settings: [{ setting: CNV_REGION, text: "{value}" }, { setting: CNV_WINDOW, text: "{value}" }, { setting: COPY_GROUPS, text: "{value}" }],
+    command:
+      "Rscript cnvrd2_copynumber.R {in} {set.cnvRegion} {set.cnvWindow} {set.copyGroups} {out}",
+    script: { name: "cnvrd2_copynumber.R", code: `
+#!/usr/bin/env Rscript
+# CNVrd2: copy number of one region in several samples, from read depth
+# Usage: cnvrd2_copynumber.R <samples.tsv> <region> <window> <groups> <output.tsv>
+# samples.tsv: the sample sheet, one line per sample, with the BAM path in a column named file.
+# region: chr:start-end of the segment to judge.
+args <- commandArgs(trailingOnly = TRUE)
+samf <- args[1]; region <- args[2]; win <- as.numeric(args[3])
+k <- as.numeric(args[4]); outf <- args[length(args)]
+suppressMessages(library(CNVrd2))
+
+sam <- read.delim(samf, check.names = FALSE)
+col <- if ("file" %in% colnames(sam)) "file" else
+  colnames(sam)[which(sapply(sam, function(x) any(grepl("\\\\.bam$", as.character(x)))))[1]]
+if (is.na(col)) stop("no BAM file found in the sample sheet ", samf)
+bams <- as.character(sam[[col]])
+bams <- bams[nzchar(bams) & grepl("\\\\.bam$", bams)]
+if (!length(bams)) stop("no BAM file found in the sample sheet ", samf)
+work <- file.path(dirname(outf), "cnvrd2_bams")
+dir.create(work, showWarnings = FALSE, recursive = TRUE)
+for (b in bams) {
+  file.copy(normalizePath(b), file.path(work, basename(b)), overwrite = TRUE)
+  idx <- paste0(normalizePath(b), ".bai")
+  if (file.exists(idx)) file.copy(idx, file.path(work, paste0(basename(b), ".bai")), overwrite = TRUE)
+}
+chr <- sub(":.*", "", region)
+st <- as.numeric(sub("-.*", "", sub(".*:", "", region)))
+en <- as.numeric(sub(".*-", "", region))
+# the window grid runs over a wider stretch so the segment stands out
+flank <- max(10 * win, round((en - st) * 2))
+lo <- max(1, st - flank); hi <- en + flank
+cat("Samples:", length(bams), " region:", chr, st, "-", en, " windows of", win, "\\n")
+
+obj <- new("CNVrd2", windows = win, chr = chr, st = lo, en = hi,
+           dirBamFile = work, genes = c(st, en), geneNames = "region")
+counts <- countReadInWindow(Object = obj, correctGC = FALSE)
+seg <- segmentSamples(Object = obj, stdCntMatrix = counts)
+scores <- seg$segmentationScores[, 1]
+cl <- new("clusteringCNVs", x = scores, k = k, EV = TRUE)
+grp <- groupCNVs(Object = cl)
+all <- as.data.frame(grp$allGroups)
+res <- data.frame(sample = sub("\\\\.bam$", "", rownames(all)),
+                  segmentation_score = round(scores[rownames(all)], 4),
+                  copy_number = all[[2]])
+res <- res[order(res$copy_number, res$segmentation_score), ]
+write.table(res, outf, sep = "\\t", quote = FALSE, row.names = FALSE)
+cat("Wrote", nrow(res), "samples to", outf, "\\n")
+print(table(res$copy_number))
+` },
+    license: "GPL-2",
+    language: "R",
+    homepage: "https://bioconductor.org/packages/CNVrd2",
+    citation: "Nguyen H.T., Merriman T.R. and Black M.A. (2014) The CNVrd2 package: measurement of copy number at complex loci using high-throughput sequencing data. Frontiers in Genetics 5:248.",
+    popularity: 13,
+  },
+  {
+    id: "prize",
+    name: "Prize",
+    dataTypes: ["RNA"],
+    category: "Prioritisation",
+    summary: "Turns pairwise judgements into weights for a shortlist.",
+    description:
+      "At the end of an analysis there is usually a list of candidates and several criteria to weigh, and saying which criterion matters more is easier than giving each a number. Prize brings the analytic hierarchy process to that problem: you compare the criteria two at a time on Saaty's scale, and it turns the comparisons into weights, with an inconsistency ratio that says whether the judgements hold together. A matrix built from true ratios gives those ratios back exactly, so the weights can be trusted as far as the judgements are consistent. Give the comparison matrix as a table whose upper triangle is filled in.",
+    inputs: ["tsv", "csv"],
+    outputs: ["tsv"],
+    install: {
+      conda: "conda install -c conda-forge -c bioconda bioconductor-prize",
+      docker: "docker pull quay.io/biocontainers/bioconductor-prize:<tag>",
+      source: "https://bioconductor.org/packages/Prize",
+    },
+    settings: [{ setting: AHP_SIMULATIONS, text: "{value}" }],
+    command:
+      "Rscript prize_weights.R {in} {set.ahpSimulations} {out}",
+    script: { name: "prize_weights.R", code: `
+#!/usr/bin/env Rscript
+# Prize: weights of the criteria of a pairwise comparison matrix (AHP)
+# Usage: prize_weights.R <pcm.tsv> <simulations> <output.tsv>
+args <- commandArgs(trailingOnly = TRUE)
+pf <- args[1]; sim <- as.numeric(args[2]); outf <- args[length(args)]
+suppressMessages(library(Prize))
+
+pcm <- read.table(pf, sep = "\\t", header = TRUE, row.names = 1, check.names = FALSE)
+cat("Criteria:", nrow(pcm), "\\n")
+# ahp() takes the table itself, not the ahpmatrix object
+res <- ahp(pcm, simulation = sim)
+w <- weight(res)
+tab <- data.frame(criterion = names(w), weight = round(as.numeric(w), 6))
+tab <- tab[order(-tab$weight), ]
+cr <- saaty_inconsistency(res)
+tab$inconsistency_ratio <- round(as.numeric(cr), 6)
+write.table(tab, outf, sep = "\\t", quote = FALSE, row.names = FALSE)
+cat("Wrote", nrow(tab), "criteria to", outf, "; inconsistency ratio", cr, "\\n")
+print(tab)
+` },
+    license: "Artistic-2.0",
+    language: "R",
+    homepage: "http://bioconductor.org/packages/release/bioc/html/Prize.html",
+    citation: "Dargahi D. (2016) Prize: an R package for prioritization estimation based on analytic hierarchy process. Bioconductor package.",
+    popularity: 3,
+  },
+  {
+    id: "massir",
+    name: "massiR",
+    dataTypes: ["RNA"],
+    category: "Quality control",
+    summary: "Reads the sex of each sample from its Y chromosome probes.",
+    description:
+      "The recorded sex of a sample is wrong often enough to matter, and expression data can check it: the probes of the Y chromosome are read in males and sit at background in females, whatever the tissue. massiR keeps the Y probes that vary across the samples, clusters the samples on them, and calls each one male or female with the mean of its Y probes and a z-score beside it. It works on any platform as long as you say which probes are on the Y, and it is the quickest way to catch a swapped or mislabelled sample.",
+    inputs: ["expression-matrix", "tsv", "csv"],
+    outputs: ["tsv"],
+    extraInputs: [{ label: "List of the probes of the Y chromosome, one per line", formats: ["tsv"] }],
+    install: {
+      conda: "conda install -c conda-forge -c bioconda bioconductor-massir",
+      docker: "docker pull quay.io/biocontainers/bioconductor-massir:<tag>",
+      source: "https://bioconductor.org/packages/massiR",
+    },
+    settings: [{ setting: Y_PROBE_THRESHOLD, text: "{value}" }],
+    command:
+      "Rscript massir_sex.R {in} {ref} {set.yProbeThreshold} {out}",
+    script: { name: "massir_sex.R", code: `
+#!/usr/bin/env Rscript
+# massiR: the sex of each sample, from the expression of Y chromosome probes
+# Usage: massir_sex.R <expression.tsv> <y-probes.txt> <variation-threshold> <output.tsv>
+args <- commandArgs(trailingOnly = TRUE)
+expf <- args[1]; ypf <- args[2]; thr <- as.numeric(args[3]); outf <- args[length(args)]
+suppressMessages(library(massiR))
+
+m <- read.delim(expf, row.names = 1, check.names = FALSE)   # massiR wants a data.frame
+yp <- data.frame(row.names = trimws(readLines(ypf)))
+yp <- yp[rownames(yp) %in% rownames(m), , drop = FALSE]
+cat("Probes:", nrow(m), " samples:", ncol(m), " Y probes found:", nrow(yp), "\\n")
+if (!nrow(yp)) stop("none of the Y probes is in the expression table")
+
+y <- massi_y(expression_data = m, y_probes = yp)
+sel <- massi_select(expression_data = m, y_probes = yp, threshold = thr)
+res <- massi_cluster(sel)
+tab <- res$massi.results
+colnames(tab)[1] <- "sample"
+tab <- tab[, c("sample", "sex", "mean_y_probes_value", "y_probes_sd", "z_score")]
+write.table(tab, outf, sep = "\\t", quote = FALSE, row.names = FALSE)
+cat("Wrote", nrow(tab), "samples to", outf, "\\n")
+print(table(tab$sex))
+` },
+    license: "GPL-3",
+    language: "R",
+    homepage: "https://bioconductor.org/packages/massiR",
+    citation: "Buckberry S., Bent S.J., Bianco-Miotto T. and Roberts C.T. (2014) massiR: a method for predicting the sex of samples in gene expression microarray datasets. Bioinformatics 30(14):2084-2085.",
+    popularity: 25,
+  },
+  {
+    id: "te_finder",
+    name: "TE_finder",
+    dataTypes: ["DNA"],
+    category: "Repeats",
+    summary: "Groups the repeated elements of a genome into families.",
+    description:
+      "Transposable elements are found before they are named: a genome aligned against itself shows its repeated stretches, and the stretches that look like each other are copies of the same element. TE_finder is the engine of that search. BLASTER aligns the sequence against itself, MATCHER chains the matches into consistent paths, and GROUPER clusters the paths into families, each family being a candidate element with its copies and their positions. Nothing is compared with a library, so an element nobody has described yet is found like any other. The step reports every copy with the family it was put in.",
+    inputs: ["fasta"],
+    outputs: ["tsv"],
+    install: {
+      conda: "conda install -c conda-forge -c bioconda tefinder blast bedtools samtools",
+      docker: "docker pull quay.io/biocontainers/tefinder:<tag>",
+      source: "https://forge.inrae.fr/urgi/urgi-anagen/te_finder",
+    },
+    settings: [{ setting: REPEAT_SENSITIVITY, text: "{value}" }, { setting: GROUP_COVERAGE, text: "{value}" }, { setting: MIN_COPIES, text: "{value}" }],
+    command:
+      "bash tefinder_families.sh {in} {set.repeatSensitivity} {set.groupCoverage} {set.minCopies} {out}",
+    script: { name: "tefinder_families.sh", code: `
+#!/bin/bash
+# TE_finder: families of repeated elements found by self-alignment of a genome
+# Usage: tefinder_families.sh <genome.fasta> <sensitivity> <group-coverage> <min-copies> <output.tsv>
+set -euo pipefail
+GEN=$(readlink -f "$1")
+SENS="$2"; COV="$3"; MINC="$4"
+OUT=$(readlink -f "$5")
+WORK=$(dirname "$OUT")/tefinder_work
+rm -rf "$WORK"; mkdir -p "$WORK"
+cp "$GEN" "$WORK/genome.fa"
+cd "$WORK"
+
+# BLASTER: align the genome against itself
+blaster2.32 -q genome.fa -a -S "$SENS"
+ALIGN=$(ls genome.fa-*.align | head -1)
+# MATCHER: chain the pairwise matches into paths
+matcherThreads2.32 -m "$ALIGN" -q genome.fa -a
+PATHF=$(ls "$ALIGN".match.path | head -1)
+# GROUPER: cluster the paths into candidate families
+grouperThreads2.32 -p "$PATHF" -q genome.fa -C "$COV" -Z "$MINC" -B grp
+
+TXT=$(ls grp.group.*.set | head -1)
+{
+  echo -e "family\\tmember\\tchrom\\tstart\\tend\\tlength"
+  awk -F'\\t' 'NF>=5 {
+      split($2, a, "Gr"); split(a[2], b, "Cl");
+      printf "family%s\\t%s\\t%s\\t%s\\t%s\\t%d\\n", b[1], $2, $3, $4, $5, ($5 > $4 ? $5-$4+1 : $4-$5+1)
+  }' "$TXT"
+} > "$OUT"
+echo "TE_finder grouped $(( $(wc -l < "$OUT") - 1 )) copies into $(tail -n +2 "$OUT" | cut -f1 | sort -u | wc -l) families in $OUT"
+` },
+    license: "CeCILL",
+    language: "C++",
+    homepage: "https://forge.inrae.fr/urgi/urgi-anagen/te_finder",
+    citation: "Quesneville H., Nouaud D. and Anxolabehere D. (2003) Detection of new transposable element families in Drosophila melanogaster and Anopheles gambiae genomes. Journal of Molecular Evolution 57(Suppl 1):S50-S59.",
+    popularity: 96,
   },
 ];
